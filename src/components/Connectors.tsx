@@ -35,6 +35,44 @@ function prettyName(instance: McpInstance, template?: McpTemplate): string {
   return template && instance.name === slugName(template.name) ? template.name : instance.name;
 }
 
+// Official brand marks (Simple Icons, bundled locally under /public/integrations) for the
+// platform connectors. Local utility servers keep their neutral category icons.
+const LOGO_BY_TEMPLATE: Record<string, string> = {
+  github: "github",
+  "github-remote": "github",
+  "canva-remote": "canva",
+  "notion-remote": "notion",
+  "linear-remote": "linear",
+  "sentry-remote": "sentry",
+  "stripe-remote": "stripe",
+  "supabase-remote": "supabase",
+  "slack": "slack",
+  "slack-remote": "slack",
+  "figma-remote": "figma",
+  "atlassian-remote": "atlassian",
+  "google-gmail": "gmail",
+  "google-drive": "googledrive",
+  "google-calendar": "googlecalendar",
+  "google-docs": "googledocs",
+  "google-sheets": "googlesheets",
+  "google-tasks": "googletasks",
+  "google-chat": "googlechat",
+  "google-slides": "googleslides",
+  "google-people": "google",
+  "gdrive": "googledrive",
+  "brave-search": "brave",
+};
+
+function IntegrationLogo({ templateId, className }: { templateId: string; className?: string }) {
+  const slug = LOGO_BY_TEMPLATE[templateId];
+  if (!slug) return null;
+  return (
+    <span className={cls("integration-logo", className)} title="Official platform mark">
+      <img src={`/integrations/${slug}.svg`} alt="" />
+    </span>
+  );
+}
+
 export function Connectors({
   dashboard,
   bootstrap,
@@ -314,7 +352,11 @@ export function Connectors({
               return (
                 <article className="card connector-card" key={inst.id}>
                   <div className="connector-head">
-                    <div className="connector-icon">{initials(template?.name ?? inst.name)}</div>
+                    {LOGO_BY_TEMPLATE[inst.template_id] ? (
+                      <IntegrationLogo templateId={inst.template_id} className="connector-row-logo" />
+                    ) : (
+                      <div className="connector-icon">{initials(template?.name ?? inst.name)}</div>
+                    )}
                     <div className="grow">
                       <div className="connector-name">
                         {prettyName(inst, template)}
@@ -396,7 +438,10 @@ export function Connectors({
                   <span className="cc-cat">{template.category}</span>
                   <span className="badge badge-blue">{template.badge}</span>
                 </div>
-                <div className="connector-name" style={{ fontSize: 15 }}>{template.name}{installed ? <span className="badge badge-green">{installed} installed</span> : null}</div>
+                <div className="row gap-10" style={{ alignItems: "center" }}>
+                  <IntegrationLogo templateId={template.id} />
+                  <div className="connector-name grow" style={{ fontSize: 15 }}>{template.name}{installed ? <span className="badge badge-green">{installed} installed</span> : null}</div>
+                </div>
                 <div className="cc-desc">{template.description}</div>
                 <div className="connector-cmd">{template.command_preview}</div>
                 <div className="row-between mt-4">

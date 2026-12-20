@@ -4,8 +4,7 @@ import { openPath } from "@tauri-apps/plugin-opener";
 import {
   Bot,
   BrainCircuit,
-  ChevronDown,
-  ChevronUp,
+  ChevronRight,
   CircleAlert,
   Clock,
   Code2,
@@ -77,7 +76,7 @@ export function AediPage({
   const [error, setError] = useState("");
   const [running, setRunning] = useState<string | null>(null);
   const [busyAgent, setBusyAgent] = useState<string | null>(null);
-  const [expandedRun, setExpandedRun] = useState<string | null>(null);
+  const [reportRun, setReportRun] = useState<AediRun | null>(null);
   const [editing, setEditing] = useState<SubAgent | "new" | null>(null);
   const [budget, setBudget] = useState(String(bootstrap.settings.aedi_runs_per_hour || 6));
   const [prefBusy, setPrefBusy] = useState<string | null>(null);
@@ -123,7 +122,6 @@ export function AediPage({
     try {
       const result = await api.runAedi(kind, workspace.path, null);
       toast("success", `${result.run.title} finished in ${formatDuration(result.run.duration_ms)} · ${result.run.summary}`);
-      setExpandedRun(result.run.id);
       setTab("runs");
       await load();
       await onRefresh();
@@ -509,43 +507,60 @@ export function AediPage({
               </EmptyState>
             ) : (
               <div className="col gap-12">
-                {state.runs.map((run: AediRun) => {
-                  const open = expandedRun === run.id;
-                  return (
-                    <article key={run.id} className="card card-pad">
-                      <div className="row-between" style={{ alignItems: "flex-start" }}>
-                        <div className="grow">
-                          <div className="row wrap gap-8">
-                            <span className="card-title" style={{ fontSize: 14.5 }}>{run.title}</span>
-                            <span className={cls("badge", run.status === "done" ? "badge-green" : "badge-red")}>{run.status === "done" ? "Completed" : "Failed"}</span>
-                            <span className="badge badge-violet">{run.kind}</span>
-                          </div>
-                          <div className="small muted mt-4" style={{ lineHeight: 1.55 }}>{run.summary}</div>
-                          <div className="row wrap gap-8 mt-8">
-                            {run.agents_used.map((a) => <span key={a} className="tag">{a}</span>)}
-                            <span className="tag">{run.model_used}</span>
-                            <span className="tag">{formatDuration(run.duration_ms)}</span>
-                            <span className="tag">{relativeTime(run.created_at)}</span>
-                          </div>
+                {state.runs.map((run: AediRun) => (
+                  <article key={run.id} className="card card-pad run-card">
+                    <div className="run-card-main">
+                      <div className="grow" style={{ minWidth: 0 }}>
+                        <div className="row wrap gap-8">
+                          <span className="card-title" style={{ fontSize: 14.5 }}>{run.title}</span>
+                          <span className={cls("badge", run.status === "done" ? "badge-green" : "badge-red")}>{run.status === "done" ? "Completed" : "Failed"}</span>
+                          <span className="badge badge-violet">{run.kind}</span>
                         </div>
-                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExpandedRun(open ? null : run.id)}>
-                          {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {open ? "Hide" : "Details"}
-                        </button>
+                        <p className="small muted run-card-summary">{run.summary}</p>
+                        <div className="row wrap gap-8 mt-8">
+                          {run.agents_used.map((a) => <span key={a} className="tag">{a}</span>)}
+                          <span className="tag">{run.model_used}</span>
+                          <span className="tag">{formatDuration(run.duration_ms)}</span>
+                          <span className="tag">{relativeTime(run.created_at)}</span>
+                        </div>
                       </div>
-                      {open ? (
-                        <div className="mt-12" style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
-                          {run.error ? <div className="banner warn mb-12"><CircleAlert size={15} /><span>{run.error}</span></div> : null}
-                          <div className="legal-md"><Markdown content={run.details || run.summary} /></div>
-                          {run.workspace_path ? <div className="small muted mt-8">Workspace: <span className="mono">{run.workspace_path}</span></div> : null}
-                        </div>
-                      ) : null}
-                    </article>
-                  );
-                })}
+                      <button type="button" className="run-report-link" onClick={() => setReportRun(run)} title="Open the full AEDi report">
+                        View report <ChevronRight size={14} />
+                      </button>
+                    </div>
+                  </article>
+                ))}
               </div>
             )
           ) : null}
         </>
+      ) : null}
+
+      {reportRun ? (
+        <Modal
+          title={reportRun.title}
+          subtitle={`${reportRun.kind} · ${reportRun.status === "done" ? "Completed" : "Failed"} · ${formatDuration(reportRun.duration_ms)} · ${relativeTime(reportRun.created_at)}`}
+          icon={<BrainCircuit size={18} />}
+          size="xl"
+          onClose={() => setReportRun(null)}
+          footer={
+            <>
+              <span className="small muted grow" style={{ textAlign: "left" }}>{reportRun.model_used}</span>
+              <button type="button" className="btn btn-secondary" onClick={() => setReportRun(null)}>Close</button>
+            </>
+          }
+        >
+          <div className="run-report-body">
+            <div className="row wrap gap-6 mb-12">
+              {reportRun.agents_used.map((a) => <span key={a} className="tag">{a}</span>)}
+              <span className="tag">{reportRun.model_used}</span>
+              <span className="tag">{formatDuration(reportRun.duration_ms)}</span>
+            </div>
+            {reportRun.error ? <div className="banner warn mb-12"><CircleAlert size={15} /><span>{reportRun.error}</span></div> : null}
+            <div className="legal-md run-report-md"><Markdown content={reportRun.details || reportRun.summary} /></div>
+            {reportRun.workspace_path ? <div className="small muted mt-12">Workspace: <span className="mono">{reportRun.workspace_path}</span></div> : null}
+          </div>
+        </Modal>
       ) : null}
 
       {editing ? (

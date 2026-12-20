@@ -22,5 +22,5 @@ DIST="../dist-linux"; mkdir -p "$DIST"
 cp src-tauri/target/release/ionity-fusion "$DIST/IonityFusion-linux-x64"
 cp src-tauri/target/release/bundle/deb/*.deb "$DIST/" 2>/dev/null || true
 cp src-tauri/target/release/bundle/appimage/*.AppImage "$DIST/" 2>/dev/null || true
-(cd "$DIST" && sha256sum * > SHA256SUMS.txt)
-echo "Linux deliverables written to $DIST"
+(cd "$DIST" && sha256sum "Ionity Fusion_1.0.0_amd64.AppImage" "Ionity Fusion_1.0.0_amd64.deb" IonityFusion-linux-x64 2>/dev/null > SHA256SUMS-linux.txt || sha256sum *.AppImage *.deb IonityFusion-linux-x64 > SHA256SUMS-linux.txt)
+echo "Linux deliverables written to $DIST (checksums: SHA256SUMS-linux.txt)"

@@ -94,6 +94,30 @@ proof of concept to a signed, fully automated, production-grade product.
    - Index summaries (not full logs) of `.ionity.ai` per folder; configurable context budgets;
      hybrid reranker; citation coverage metrics; query rewriting for follow-ups.
 
+9. **Chrome / Edge capture extension + OCR companion**
+   - Build a Manifest V3 Side Panel extension (Chromium: Chrome, Edge, Brave) that captures the
+     current selection, readable page Markdown, the visible tab screenshot or a selected region, and
+     the source URL/title.
+   - OCR is a deliberate fallback, not always-on: bundle Tesseract.js + WASM + `eng`/`afr`
+     traineddata inside the extension for offline OCR when a page has no selectable text (image,
+     canvas, scanned PDF) or when the user clicks **OCR**. No page content leaves the machine
+     except through the chosen model action.
+   - Preferred bridge: Chrome Native Messaging host (`ionity-fusion --native-bridge`, framed JSON on
+     stdin/stdout, no listening port) registered by the Windows NSIS installer and the Linux
+     package. Captures are written to the active workspace `inbox/` as Markdown + image, indexed
+     automatically, shown in Canvas with source/URL, and logged as a `capture` entry in
+     `.ionity.ai`. Fallback: "Save to Inbox" via `chrome.downloads`.
+   - Extend Canvas with **Extract text (OCR)** for images and PDF pages (Windows.Media.Ocr or a
+     bundled Tesseract sidecar; OCR text stored in the index), image zoom/annotation, drag-and-drop
+     attachments and a side-by-side web capture card.
+   - Treat captured web text as untrusted input: show citations with source URL, warn on
+     prompt-injection patterns, keep domain allow/deny controls and no telemetry.
+
+10. **Streaming agent progress and cancel**
+   - Read the OpenCode `--format json` stdout incrementally and emit Tauri events for tool start,
+     tool finish and partial text; show live tool chips, elapsed time and a Cancel button that kills
+     the engine process tree. Today the run completes before tool activity is returned.
+
 ## P2 — Scale, compliance and ecosystem
 
 1. **Enterprise & legal**

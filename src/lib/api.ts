@@ -6,7 +6,9 @@ import type {
   AiSettingsInput,
   Bootstrap,
   CanvasOverview,
+  ChatProject,
   ChatSession,
+  ChatTask,
   CliResult,
   CloudBackup,
   CloudConfigInput,
@@ -35,6 +37,7 @@ import type {
   PathGrant,
   PendingOpen,
   PreferencesInput,
+  ProjectInput,
   ProviderConnectionInput,
   ProviderConnectionView,
   Relation,
@@ -46,6 +49,8 @@ import type {
   SkillRecord,
   SubAgent,
   SubAgentInput,
+  TaskInput,
+  TaskRunResult,
   TreeEntry,
   WorkspaceSummary,
   EngineInfo,
@@ -137,11 +142,24 @@ export const api = {
     call<ImportResult>("import_vault", { path, passphrase, merge }),
 
   listChats: () => call<ChatSession[]>("list_chats"),
-  newChat: () => call<ChatSession>("new_chat"),
+  newChat: (projectId?: string | null) => call<ChatSession>("new_chat", { projectId: projectId ?? null }),
   selectChat: (sessionId: string) => call<ChatSession>("select_chat", { sessionId }),
   deleteChat: (sessionId: string) => call<ChatSession[]>("delete_chat", { sessionId }),
   sendChat: (sessionId: string, message: string, mode: "answer" | "aedi" | "agent", useRag: boolean, approved?: boolean) =>
     call<SendChatResult>("send_chat", { sessionId, message, mode, useRag, approved: approved ?? false }),
+
+  // Chat projects and scheduled tasks
+  listProjects: () => call<ChatProject[]>("list_projects"),
+  saveProject: (input: ProjectInput) => call<ChatProject>("save_project", { input }),
+  deleteProject: (id: string) => call<ChatProject[]>("delete_project", { id }),
+  setChatProject: (sessionId: string, projectId: string | null) =>
+    call<ChatSession>("set_chat_project", { sessionId, projectId }),
+  listTasks: () => call<ChatTask[]>("list_tasks"),
+  saveTask: (input: TaskInput) => call<ChatTask>("save_task", { input }),
+  toggleTask: (id: string, done: boolean) => call<ChatTask>("toggle_task", { id, done }),
+  deleteTask: (id: string) => call<ChatTask[]>("delete_task", { id }),
+  runTaskNow: (id: string) => call<TaskRunResult>("run_task_now", { id }),
+  runDueTasks: () => call<TaskRunResult[]>("run_due_tasks"),
 
   // Chat Canvas: local files, images, relations and CLI access
   getCanvasOverview: (workspacePath?: string | null) =>
@@ -150,6 +168,9 @@ export const api = {
   runLocalCli: (command: string, cwd?: string | null) =>
     call<CliResult>("run_local_cli", { command, cwd: cwd ?? null }),
   openTerminal: (cwd?: string | null) => call<void>("open_terminal", { cwd: cwd ?? null }),
+
+  // In-app browser window with persistent Fusion cookies/sessions
+  openAppBrowser: (url: string, title?: string | null) => call<string>("open_app_browser", { url, title: title ?? null }),
 
   // ML feedback & agent path permissions
   recordFeedback: (messageId: string, rating: "up" | "down", note?: string | null) =>

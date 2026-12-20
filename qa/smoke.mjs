@@ -258,12 +258,11 @@ await step("AEDi page: agents, real review run and enrich", async () => {
 
 await step("AEDi automation, skills tab and custom skill", async () => {
   await page.locator(".hub-tabs").getByRole("button", { name: /Automation/i }).click();
+  await page.locator("main").getByText("Hourly run budget").waitFor({ timeout: 15000 });
+  await page.locator("main").getByText("Agent access & permission mode").waitFor({ timeout: 15000 });
+  await page.locator("main").getByText("Extra drives & folders for the agent").waitFor({ timeout: 15000 });
   await wait(500);
   await shot("18-aedi-automation.png");
-  const autoText = await page.locator("main").innerText();
-  if (!autoText.includes("Hourly run budget")) throw new Error("automation budget row missing");
-  if (!autoText.includes("Agent access & permission mode")) throw new Error("agent permission section missing");
-  if (!autoText.includes("Extra drives & folders for the agent")) throw new Error("path grants section missing");
   await page.locator(".hub-tabs").getByRole("button", { name: /^Skills/ }).click();
   await page.locator(".skill-card").first().waitFor({ timeout: 10000 });
   await wait(500);
@@ -333,7 +332,8 @@ await step("Chat Canvas: files, images, relations and local CLI", async () => {
   await page.locator(".canvas-file-path").waitFor({ timeout: 8000 });
   const localPath = (await page.locator(".canvas-file-path").textContent()) ?? "";
   const norm = (p) => p.replace(/\\/g, "/").toLowerCase();
-  if (!norm(localPath).includes(norm(WORKSPACE))) throw new Error(`local path not shown: ${localPath}`);
+  // os.tmpdir() may be an 8.3 short path while the backend returns the canonical long path, so compare the tail.
+  if (!norm(localPath).endsWith("/workspace/readme.md") || !norm(localPath).includes("ionity-fusion-qa-")) throw new Error(`local path not shown: ${localPath}`);
   await page.locator(".canvas-preview-content").getByText("Naledi Logistics", { exact: false }).first().waitFor({ timeout: 8000 });
   await shot("24b-canvas-file-preview.png");
   await page.locator(".canvas-preview-bar").getByRole("button", { name: /Back/i }).click();

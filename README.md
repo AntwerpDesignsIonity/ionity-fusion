@@ -223,7 +223,7 @@ to `dist/` for delivery. See `docs/BUILD.md` for details and release checks.
 The same source builds on Linux x64 (Ubuntu 22.04/24.04 or similar) with GTK/WebKitGTK 4.1.
 
 ```bash
-# One command: engine + npm + tests + deb/AppImage + SHA256SUMS in ../dist-linux
+# One command: engine + npm + tests + deb/AppImage + SHA256SUMS-linux.txt in ../dist-linux
 bash scripts/bootstrap.sh
 # Or manually:
 bash scripts/build-opencode.sh        # builds src-tauri/resources/opencode/opencode with Bun 1.4.4
@@ -242,8 +242,12 @@ npx tauri build --bundles deb,appimage
 - Linux notes: installer branding is Windows NSIS-specific; on Linux the app uses the native window
   frame (custom title-bar drag regions still work in most desktops), and file associations/“Open with”
   rely on the desktop environment. Credential storage remains the encrypted Fusion vault.
-- Linux deliverables (when built): `dist-linux/IonityFusion-linux-x64`, `*.deb`, `*.AppImage`,
-  `SHA256SUMS.txt`.
+- Linux deliverables (built locally in an Ubuntu 22.04 Docker container and attached to the release):
+  `dist-linux/IonityFusion-linux-x64.tar.gz` (portable binary + `resources/`), `*.deb`,
+  `*.AppImage`, `SHA256SUMS-linux.txt`; the unpacked `IonityFusion-linux-x64` and `resources/` are
+  also kept in `dist-linux/`.
+- Chrome/Edge capture extension with on-demand offline OCR and a native-messaging bridge is planned as
+  the next companion (see `NEXT_STEPS.md` P1 item 9).
 
 ## Repository layout
 

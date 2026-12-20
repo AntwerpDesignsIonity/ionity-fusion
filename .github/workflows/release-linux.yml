@@ -64,7 +64,7 @@ jobs:
           cp src-tauri/target/release/ionity-fusion ../dist-linux/IonityFusion-linux-x64
           cp src-tauri/target/release/bundle/deb/*.deb ../dist-linux/
           cp src-tauri/target/release/bundle/appimage/*.AppImage ../dist-linux/
-          (cd ../dist-linux && sha256sum * | grep -v SHA256SUMS > SHA256SUMS.txt && cat SHA256SUMS.txt)
+          (cd ../dist-linux && sha256sum *.AppImage *.deb IonityFusion-linux-x64 > SHA256SUMS-linux.txt && cat SHA256SUMS-linux.txt)
 
       - name: Upload workflow artifacts
         uses: actions/upload-artifact@v4
@@ -74,7 +74,7 @@ jobs:
             ../dist-linux/IonityFusion-linux-x64
             ../dist-linux/*.deb
             ../dist-linux/*.AppImage
-            ../dist-linux/SHA256SUMS.txt
+            ../dist-linux/SHA256SUMS-linux.txt
           if-no-files-found: error
 
       - name: Publish Linux assets to GitHub Release
@@ -91,5 +91,5 @@ jobs:
             ../dist-linux/IonityFusion-linux-x64
             ../dist-linux/*.deb
             ../dist-linux/*.AppImage
-            ../dist-linux/SHA256SUMS.txt
+            ../dist-linux/SHA256SUMS-linux.txt
           fail_on_unmatched_files: true

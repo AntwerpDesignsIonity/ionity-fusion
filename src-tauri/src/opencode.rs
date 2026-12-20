@@ -290,7 +290,10 @@ pub fn run_model_prompt(state: &AppState, model: &str, prompt: &str) -> Result<S
 
 fn mcp_to_opencode(instances: &[McpInstance]) -> Map<String, Value> {
     let mut servers = Map::new();
-    for inst in instances.iter().filter(|i| i.enabled) {
+    // Only attach connectors that are enabled AND currently online. Spawning every configured npx
+    // connector on every chat turn made turns much slower (and could silently start servers the
+    // user had not connected).
+    for inst in instances.iter().filter(|i| i.enabled && i.status == "online") {
         let mut command = inst.command.clone();
         if let Some(first) = command.first_mut() {
             if first.eq_ignore_ascii_case("npx.cmd") {
@@ -801,13 +804,21 @@ pub fn run_chat(
             return Err(anyhow!("No model is selected for this role. Open Connections → AI Providers to choose one."));
         }
     }
-    let (config, model_ref, grants) = state
+    let (mut config, model_ref, grants) = state
         .vault_read(|vault| {
             let (config, model_ref) = build_turn_config(state, vault, resolved, mode);
             Ok((config, model_ref, vault.path_grants.clone()))
         })
         .map_err(|e| anyhow!(e))?;
-    let agent_override = if mode == "answer" || (mode == "aedi" && workspace.is_none()) { Some("fusion-answer") } else { None };
+    let read_only = mode == "answer" || (mode == "aedi" && workspace.is_none());
+    let agent_override = if read_only { Some("fusion-answer") } else { None };
+    if read_only {
+        // The read-only agent cannot call MCP tools; don't make OpenCode start connector processes
+        // for Answer turns (this was a major source of slow first tokens).
+        if let Value::Object(map) = &mut config {
+            map.remove("mcp");
+        }
+    }
     let model = model_ref
         .or_else(|| Some(settings.agent_model.trim().to_string()).filter(|s| !s.is_empty()));
 
@@ -875,13 +886,16 @@ mod tests {
             template_id: "memory".into(),
             name: "memory".into(),
             enabled: true,
+            status: "online".into(),
             command: vec!["npx".into(), "-y".into(), "@modelcontextprotocol/server-memory".into()],
             ..Default::default()
         };
         let disabled = McpInstance { name: "off".into(), enabled: false, ..inst.clone() };
-        let map = mcp_to_opencode(&[inst, disabled]);
+        let offline = McpInstance { name: "sleepy".into(), status: "offline".into(), ..inst.clone() };
+        let map = mcp_to_opencode(&[inst, disabled, offline]);
         assert!(map.contains_key("memory"));
         assert!(!map.contains_key("off"));
+        assert!(!map.contains_key("sleepy"), "offline connectors must not be spawned by chat runs");
         assert_eq!(map["memory"]["type"], "local");
     }
 

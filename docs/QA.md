@@ -1,76 +1,109 @@
-# Ionity Fusion — QA & Verification Record (agentic update)
+# Ionity Fusion — QA & Verification Record (Chat, Canvas, connectors & Linux update)
 
-Run date: **20 December 2026** · Build: **Ionity Fusion 1.0.0** (Windows x64, NSIS) · Legal pack
-`IF-LEGAL-2026.1` · QA workspace and screenshots are created in the OS temp folder and are **not**
-committed (no dummy data ships with the app).
+Run date: **20 December 2026** · Build: **Ionity Fusion 1.0.0** (Windows x64 NSIS + portable, Linux x64
+deb + AppImage + portable) · Legal pack `IF-LEGAL-2026.1` · QA workspace and screenshots are created
+in the OS temp folder and are **not** committed (no dummy data ships with the app).
 
 ## 1. Automated checks
 
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript strict typecheck + Vite production build | `npm run build` | Pass |
-| Rust unit + integration tests | `cargo test --manifest-path src-tauri/Cargo.toml` | **24 passed, 0 failed, 1 ignored** (ignored = live npx MCP handshake, covered by UI test instead) |
+| Rust unit + integration tests (Windows) | `cargo test --manifest-path src-tauri/Cargo.toml` | **27 passed, 0 failed, 1 ignored** (ignored = live `npx` MCP handshake, covered by UI) |
+| Rust tests (Linux x64, Ubuntu 22.04 container) | `cargo test --manifest-path src-tauri/Cargo.toml` | **27 passed, 0 failed, 1 ignored** |
+| Linux engine + bundles | `scripts/build-opencode.sh` (Bun 1.4.4, linux-x64) + `SKIP_ENGINE=1 bash scripts/bootstrap.sh` | Engine built (260 MB); `Ionity Fusion_1.0.0_amd64.deb` 129.1 MiB, `Ionity Fusion_1.0.0_amd64.AppImage` 193.4 MiB, portable ELF 9.8 MiB |
 
 Rust tests cover vault crypto (AES-256-GCM / Argon2id / portable export), `.ionity.ai` append-only
 chain + tampering detection + foreign-file adoption, local embeddings + retrieval ranking, incremental
-indexer per-folder notes, OpenCode config mapping, provider presets/masking/role resolution & OpenCode
-gateway fallback, AEDi sub-agent seeding and run-kind mapping, Ionity Index attribution/trigger and
-URL encoding, MCP template/env mapping, cloud PKCE/callback parsing/auth URL/status redaction, ML
+indexer per-folder notes, OpenCode config/MCP mapping, **OpenCode JSONL tool-event parsing + path
+confinement (outside paths rejected from Canvas links)**, provider presets/masking/role resolution,
+**provider-to-OpenCode bridging (OpenCode native, OpenAI-compatible, Ollama, Anthropic)**, AEDi
+sub-agent seeding and run-kind mapping, Ionity Index attribution/trigger and URL encoding, **expanded
+MCP template/env mapping (Canva, Slack, Figma, Atlassian, nine Google Workspace servers with fixed
+ports and env-held static OAuth client)**, cloud PKCE/callback parsing/auth URL/status redaction, ML
 sensitive-data stripping, default vs learned weights and learning summary.
 
-## 2. End-to-end UI smoke test (`qa/smoke.mjs`, real final EXE)
+Linux bundle checks: `.deb` metadata (`Package: ionity-fusion`, `Version: 1.0.0`, `Architecture:
+amd64`, dependencies `libwebkit2gtk-4.1-0, libgtk-3-0`), package contains `usr/bin/ionity-fusion`,
+`usr/lib/Ionity Fusion/opencode/opencode` (executable ELF) and a desktop entry; AppImage and portable
+ELF are x86-64 ELF binaries; `ldd` reports no missing libraries for the portable binary. Linux GUI
+runtime was not launched (no X/Wayland session in the headless build container).
 
-Driven through WebView2 CDP with Playwright-core against a throwaway workspace. Uses **real**
-OpenCode connected accounts (Quick Scan found 5 sources on this PC), **real** `npx` MCP install and
-JSON-RPC handshake/tool call, and the **real** Ionity Index API.
+## 2. End-to-end UI smoke test (`qa/smoke.mjs`, real packaged app)
 
-**Result: 17 passed, 0 failed** (see latest `qa/smoke-report.json` from the run).
+Driven through WebView2 CDP with Playwright-core against a throwaway workspace in the OS temp folder.
+Uses **real** OpenCode connected accounts (Quick Scan found 5 sources on this PC), the **real**
+OpenCode engine for every Chat mode, a **real** `npx` MCP install + JSON-RPC handshake/tool call, the
+**real** Ionity Index API, real local file previews and a real local CLI command.
+
+**Result: 18 passed, 0 failed.**
 
 | # | Step | Verified |
 | --- | --- | --- |
-| 1 | Onboarding + vault | Split screen with official white wordmark, ecosystem links, legal + optional geolocation consent; 6-item sidebar (Home, Chat, Workspace, AEDi, Connections, Settings) |
+| 1 | Onboarding + vault | Official white wordmark, ecosystem links, legal + optional geolocation consent; 6-item edge-sliding navigation drawer (Home, Chat, Workspace, AEDi, Connections, Settings) |
 | 2 | Workspace + indexer | 6 files, 6 chunks, 3 new subfolder `.ionity.ai` notes; root note created on open |
 | 3 | Hero RAG search | `src/auth.ts` ranked top for a JWT question |
 | 4 | Workspace + note viewer | File preview, sandboxed HTML `.ionity.ai` viewer, append-only entry appended with toast |
 | 5 | Memory & RAG tab | Two memories saved (linked, related files), retrieval returns client-preference memory first |
-| 6 | Spring-loaded Connections | Opening Connections auto-scans and auto-connects **OpenCode · DeepSeek** (`deepseek/deepseek-flash`) as Main AI; also detected GitHub Copilot, Google AI Ultra plan, OpenCode account, Ollama (14 local models) |
+| 6 | Spring-loaded Connections | Opening Connections auto-scans and auto-connects **OpenCode · DeepSeek** (`deepseek/deepseek-flash`) as Main AI; detected GitHub Copilot, Google AI Ultra plan, OpenCode account, Ollama (14 local models) |
 | 7 | Roles + real role test | DeepSeek assigned to AEDi; `Test` on Main AI returned “Connected to DeepSeek · deepseek/deepseek-flash — reply: OK” |
-| 8 | MCP install + deep test | Memory graph online; **Test** = `initialize` + `tools/list` + `tools/call read_graph`, protocol 2025-06-18, ~4 ms, result `{"entities":[],"relations":[]}`; official GitHub remote template present in catalog |
-| 9 | Ionity Index | Snapshot synced (docs/chunks in vault); live `/api/rag` query returned 6 hits |
-| 10 | AEDi runs | Real review run with Code Reviewer + Security Reviewer completed (structured findings, run card, duration, model) and appended to runs/`.ionity.ai`; `Enrich folder` (Librarian) run completed |
-| 11 | AEDi automation + skills | Automation tab includes budget, permission mode (Strict/Balanced/Speedy), download/cache access toggle, drive/folder grants; Skills tab (5 built-ins with titles) + custom “Release captain” created |
-| 12 | Chat AEDi mode | Grounded answer with citations (`[1] src/auth.ts`, `[M1]` client preference, `[2] docs/architecture.md`, …) |
-| 13 | Chat Main AI + Ionity Index | `[I] Ionity Index` citation present and answer references `index.ionity.co.za` with attribution |
-| 14 | ML online learning | Helpful feedback recorded; toast reports updated RAG blend; `ml/dataset.jsonl`, `model.json`, `preferences.json` exist on disk; examples counter increments; learning-profile memory created; AEDi → Learning tab shows weights, preferred paths/tags and stripped examples |
-| 15 | Settings hub | Custom download folder set via backend and reflected after reload; Vault & privacy includes **2027-ready vectors & SHA-256 integrity** card (vault hash, vector index manifest hash, Index snapshot hash, `.ionity.ai` chains); Google & cloud backup tab + setup-steps modal render; Legal pack readable including **Ionity Index — sources, attribution & terms** |
-| 16 | Encrypted export/import | `.ionityvault` exported, imported, wrong passphrase rejected; export excludes API keys, providers, roles, connectors and cloud session |
-| 17 | Lock/unlock + dark theme | Wrong passphrase rejected; correct passphrase restores memories; dark theme applied to Home/Connections and restored |
+| 8 | MCP install + deep test | Memory graph online; **Test** = `initialize` + `tools/list` + `tools/call read_graph`, protocol 2025-06-18, ~4–5 ms; catalog now also includes Canva, Slack, Figma, Atlassian and nine Google Workspace remote templates |
+| 9 | Ionity Index | Snapshot synced; live `/api/rag` query returned 6 hits |
+| 10 | AEDi runs | Real review run with Code Reviewer + Security Reviewer completed and appended to runs/`.ionity.ai`; `Enrich folder` (Librarian) completed |
+| 11 | AEDi automation + skills | Automation tab (budget, Strict/Balanced/Speedy, download/cache access, drive/folder grants); Skills tab + custom “Release captain” created |
+| 12 | Chat AEDi mode (OpenCode engine) | Real AEDi turn executed through the bundled OpenCode engine with workspace tools, grounded answer with citations (`[1] src/auth.ts`, `[M1]` client preference, `[2] docs/architecture.md`, …), tool calls shown as chips; non-essential header badges/logos absent |
+| 13 | Chat Main AI + Ionity Index (OpenCode engine) | Read-only `fusion-answer` agent opened/fetched evidence; `[I] Ionity Index` citation present and answer references `index.ionity.co.za` with attribution |
+| 14 | Chat Canvas | Docked Canvas: **Relations** graph (19+ nodes, edges, chat-used file highlight), **Images** grid loads a workspace PNG, **Files** row opens `README.md` with absolute local path + content, **CLI** runs `echo CANVAS_CLI_OK` and shows stdout/exit code |
+| 15 | ML online learning | Helpful feedback recorded; toast reports updated RAG blend; `ml/dataset.jsonl`, `model.json`, `preferences.json` exist on disk; examples counter increments; learning-profile memory created; AEDi → Learning tab shows weights, preferred paths/tags and stripped examples |
+| 16 | Settings hub | Custom download folder set and reflected after reload; Vault & privacy shows 2027-ready SHA-256 integrity card; Google & cloud backup tab + setup-steps modal; Legal pack readable including `IONITY-INDEX-SOURCES.md` |
+| 17 | Encrypted export/import | `.ionityvault` exported, imported, wrong passphrase rejected; export excludes API keys, providers, roles, connectors and cloud session |
+| 18 | Lock/unlock + dark theme | Wrong passphrase rejected; correct passphrase restores memories; dark theme applied to Home/Connections and restored |
 
-> After the smoke run a small default-weight fix was applied to the ML pipeline (first feedback now
-> starts from 62% vectors / 38% keywords before applying the update, instead of clamping from zero);
-> this is covered by the new unit test `initial_weights_default_to_classic_blend` (24 tests total).
-> A final release rebuild (97.77 MiB installer) included that fix and the setup-guide CSS fix; the
-> cloud setup-steps popup and final launch were re-verified on the packaged `dist/IonityFusion.exe`.
-> POC summary: [`../POC.md`](../POC.md) · next steps: [`../NEXT_STEPS.md`](../NEXT_STEPS.md).
+Developer verification during the run also captured Canvas screenshots (relations graph, README
+preview with local path, CLI output) and confirmed `get_canvas_overview` returned the workspace files,
+image, local locations and graph nodes. See [`../POC.md`](../POC.md) · [`../NEXT_STEPS.md`](../NEXT_STEPS.md)
+· [`CONNECTORS.md`](CONNECTORS.md).
 
-## 3. MCP verification notes
+## 3. Chat / OpenCode engine verification notes
+
+- All three Chat modes call `opencode run --standalone --format json` (`opencode.rs::run_chat`).
+  Answer mode passes `--agent fusion-answer` (permissions: deny all, then allow read/glob/grep/list/
+  webfetch). AEDi (with a workspace) and Agent use the default workspace agent with `--auto` only
+  when the permission mode allows it (Speedy, `auto_approve_agent`, or Balanced with user approval).
+- JSONL events are parsed into reply text + structured tool activity (tool, status, summary,
+  workspace-relative path, absolute local path, command, output preview). Tool files become `[F#]`
+  citations and Canvas links. Paths outside the workspace, grants and downloads folder are not
+  linked (unit tested).
+- OpenCode-connected accounts run natively. Non-OpenCode providers are bridged via a per-turn
+  `providers` entry in `OPENCODE_CONFIG_CONTENT`; bridging for OpenAI-compatible endpoints was also
+  exercised directly against local Ollama (`fusion/llama3.2:3b`) with the same config shape.
+- The local Canvas CLI runs commands only inside the workspace/grants/downloads (canonical-path
+  check), with a 60 s timeout and stdout/stderr caps; every run is appended to `.ionity.ai` as a
+  `cli` entry.
+
+## 4. MCP verification notes
 
 - Local stdio servers: `initialize` → `notifications/initialized` → `tools/list` → persistent process;
   `Test` performs a real read-only `tools/call` where a safe probe exists (`read_graph`,
   `list_allowed_directories`, `echo`, `search_nodes`), reports protocol/server/latency and shows output.
 - Memory graph: 9 tools discovered; real `tools/call read_graph` passed.
-- Everything demo server: previously verified with 16 tools; catalog logic unchanged.
-- New catalog templates (backend command mapping unit-tested): GitHub official remote
-  (`https://api.githubcopilot.com/mcp/`), Notion, Linear, Sentry, Stripe, Supabase, custom remote URL
-  — all run through `npx -y mcp-remote <url>` with optional header; `mcp-remote` opens the browser for
-  OAuth and stores sessions under `<download dir>/mcp-auth`; startup timeout 240 s.
-- Local folder / Drive (filesystem server with arbitrary path) and Google Drive helper (official
-  `@modelcontextprotocol/server-gdrive` with credentials/token paths) added.
-- **Not live-tested:** interactive OAuth sign-in against the third-party remote MCP services (depends
-  on each provider's OAuth/DCR support and a browser). The local install/handshake/tool-call path is
-  proven; remote OAuth sessions were not completed in this QA run.
+- Remote OAuth catalog (all run via `npx -y mcp-remote <url>` with browser OAuth and 240 s startup
+  timeout; sessions cached in `<download folder>/mcp-auth` via `MCP_REMOTE_CONFIG_DIR`):
+  GitHub (`https://api.githubcopilot.com/mcp/`), **Canva** (`https://mcp.canva.com/mcp`), Notion,
+  Linear, Sentry, Stripe, Supabase, **Slack** (`https://mcp.slack.com/mcp`), **Figma**
+  (`https://mcp.figma.com/mcp`), **Atlassian Jira & Confluence** (`https://mcp.atlassian.com/v1/mcp`)
+  and custom remote URL.
+- **Google Workspace official remote servers:** Gmail, Drive, Calendar, Docs, Sheets, Tasks, Chat,
+  Slides and People API. Endpoints and command mapping are unit tested: static OAuth client JSON
+  passed through `--static-oauth-client-info` with `${MCP_OAUTH_CLIENT_ID}` / `${MCP_OAUTH_CLIENT_SECRET}`
+  environment placeholders (secret not in argv), `access_type=offline`, `prompt=consent` and fixed
+  callback ports 45101–45109. Setup guide: [`CONNECTORS.md`](CONNECTORS.md).
+- **Not live-tested:** interactive OAuth consent against third-party remote MCP services (depends on
+  each provider's OAuth/DCR policy, a browser and, for Google Workspace, your own OAuth Web client
+  with enabled APIs/MCP services). Local stdio install → handshake → tool call is what was live-verified;
+  endpoints were probed (401/405 auth challenges as expected for unauthenticated requests).
 
-## 4. Google Sign-In + Firebase — not live-tested
+## 5. Google Sign-In + Firebase — not live-tested
 
 OAuth 2.0 Authorization Code + PKCE loopback flow, Firebase Identity Toolkit exchange, token refresh,
 Firestore upload/list/download and zero-knowledge encrypted backup are implemented and unit-tested
@@ -78,13 +111,22 @@ where possible (PKCE derivation, auth URL, callback parsing, status redaction). 
 sign-in could not be exercised because no Google OAuth Desktop client or Firebase project credentials
 were provided. The in-app Setup steps modal explains the required Google Cloud/Firebase configuration.
 
-## 5. Known limitations
+## 6. Known limitations
 
 - Binaries are unsigned (no Authenticode certificate); verify SHA-256 checksums from the release.
+  Linux packages are also unsigned (no GPG signing / APT repository yet).
+- Full-stack workspace agent (not an OS sandbox): Answer is restricted to the read-only OpenCode
+  agent; AEDi/Agent follow Strict/Balanced/Speedy and path grants, but OpenCode is not additionally
+  OS-sandboxed. The Canvas CLI runs inside allowed roots with a 60 s timeout.
+- Chat tool activity and text arrive when the OpenCode run returns (not streamed live yet; planned
+  in `NEXT_STEPS.md` P1).
 - Cloud backup stores one ciphertext document per backup (~900 KB encoded limit on the free plan).
 - ML is lightweight on-device online preference/retrieval learning, not neural model weight training.
-- Agent path grants and download/cache read access are passed to the agent in prompt/environment and
-  logged; OpenCode itself is not OS-sandboxed beyond its permission mode.
-- Google Drive MCP depends on the upstream helper and Google OAuth credentials file.
+- Google Workspace remote connectors require your own Google OAuth Web client and enabled Google
+  Cloud APIs/MCP services; live third-party OAuth sessions remain to be validated with real accounts.
+- Google Drive local helper depends on the upstream `@modelcontextprotocol/server-gdrive` and a Google
+  OAuth credentials JSON.
+- Linux GUI runtime was not launched in this headless environment; bundles were inspected and
+  binaries/dependencies checked inside an Ubuntu 22.04 container.
 - Ionity Index publishes Policy 986 AED v7.3.1 while the bundled official PDF is v8.0; the newer
   instrument controls.

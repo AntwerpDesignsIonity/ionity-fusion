@@ -1,9 +1,14 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
+  CalendarClock,
+  Check,
+  CheckCircle2,
   ChevronDown,
   CircleAlert,
+  Clock,
   Database,
   Eye,
+  FolderKanban,
   FolderOpen,
   Globe,
   KeyRound,
@@ -11,8 +16,10 @@ import {
   MessagesSquare,
   PanelRight,
   Pencil,
+  Play,
   Plug,
   Plus,
+  Repeat,
   Search,
   Send,
   Sparkles,
@@ -25,12 +32,32 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { Bootstrap, ChatMessage, ChatSession, Citation, Dashboard, ToolActivity } from "../lib/types";
+import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity } from "../lib/types";
 import { cls, formatTime, relativeTime, truncate } from "../lib/format";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
-import { Markdown, Spinner, useToast } from "./ui";
+import { Markdown, Modal, Spinner, useToast } from "./ui";
 
 const MODE_LABEL: Record<string, string> = { answer: "Main AI", aedi: "AEDi", agent: "Agent" };
+
+function formatTaskDue(iso: string | null): { text: string; overdue: boolean } {
+  if (!iso) return { text: "No due time", overdue: false };
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return { text: iso, overdue: false };
+  const overdue = date.getTime() < Date.now();
+  return {
+    text: `${overdue ? "Overdue · " : ""}${date.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}`,
+    overdue,
+  };
+}
+
+function recurrenceLabel(value: string): string {
+  switch (value) {
+    case "daily": return "Daily";
+    case "weekly": return "Weekly";
+    case "once": return "Once";
+    default: return "No repeat";
+  }
+}
 
 function isAbsolutePath(path: string): boolean {
   return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\") || path.startsWith("/");
@@ -119,6 +146,7 @@ export function Chat({
   onDraftConsumed,
   onOpenSettings,
   onOpenFolder,
+  onOpenBrowser,
   onRefresh,
 }: {
   bootstrap: Bootstrap;
@@ -127,6 +155,7 @@ export function Chat({
   onDraftConsumed: () => void;
   onOpenSettings: () => void;
   onOpenFolder: () => void;
+  onOpenBrowser: () => void;
   onRefresh: () => Promise<void>;
 }) {
   const toast = useToast();
@@ -143,15 +172,55 @@ export function Chat({
   const [convsOpen, setConvsOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState<boolean>(() => localStorage.getItem("fusion.canvas") !== "0");
   const [canvasFile, setCanvasFile] = useState<CanvasFileTarget | null>(null);
+  const [elapsed, setElapsed] = useState(0);
+  // Projects, tasks and scheduling
+  const [projects, setProjects] = useState<ChatProject[]>([]);
+  const [tasks, setTasks] = useState<ChatTask[]>([]);
+  const [projectFilter, setProjectFilter] = useState<string>("all");
+  const [tasksOpen, setTasksOpen] = useState(false);
+  const [projectModal, setProjectModal] = useState<ChatProject | "new" | null>(null);
+  const [projName, setProjName] = useState("");
+  const [projDesc, setProjDesc] = useState("");
+  const [projInstr, setProjInstr] = useState("");
+  const [projSaving, setProjSaving] = useState(false);
+  const [taskTitle, setTaskTitle] = useState("");
+  const [taskDue, setTaskDue] = useState("");
+  const [taskRecurrence, setTaskRecurrence] = useState("once");
+  const [taskPrompt, setTaskPrompt] = useState("");
+  const [taskProjectId, setTaskProjectId] = useState("");
+  const [taskSaving, setTaskSaving] = useState(false);
+  const [taskRunningId, setTaskRunningId] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
   const active = useMemo(() => chats.find((c) => c.id === activeId) ?? null, [chats, activeId]);
+  const activeProject = useMemo(() => projects.find((p) => p.id === active?.project_id) ?? null, [projects, active]);
   const workspace = dashboard.workspace;
   const engineReady = dashboard.engine.available;
   const agentAvailable = engineReady && !!workspace;
 
   const sortChats = (list: ChatSession[]) => [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
+  const projectIdFor = (filter: string) => (filter !== "all" && filter !== "none" ? filter : null);
+  const matchesProjectFilter = (chat: ChatSession, filter: string) => filter === "all" ? true : filter === "none" ? !chat.project_id : chat.project_id === filter;
+  const visibleChats = useMemo(() => chats.filter((c) => matchesProjectFilter(c, projectFilter)), [chats, projectFilter]);
+  const openTaskCount = tasks.filter((t) => t.status !== "done").length;
+  const filterProject = projectFilter !== "all" && projectFilter !== "none" ? projects.find((p) => p.id === projectFilter) ?? null : null;
+
+  const loadProjectsAndTasks = useCallback(async () => {
+    try {
+      const [nextProjects, nextTasks] = await Promise.all([api.listProjects(), api.listTasks()]);
+      setProjects(nextProjects);
+      setTasks(nextTasks);
+    } catch {
+      /* best-effort refresh; the chat itself still works */
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadProjectsAndTasks();
+    const timer = window.setInterval(() => void loadProjectsAndTasks(), 20000);
+    return () => window.clearInterval(timer);
+  }, [loadProjectsAndTasks]);
 
   useEffect(() => {
     let cancelled = false;
@@ -161,7 +230,7 @@ export function Chat({
         const list = sortChats(await api.listChats());
         if (cancelled) return;
         if (!list.length) {
-          const chat = await api.newChat();
+          const chat = await api.newChat(null);
           if (cancelled) return;
           setChats([chat]);
           setActiveId(chat.id);
@@ -195,6 +264,14 @@ export function Chat({
     if (mode === "agent" && !agentAvailable) setMode("answer");
   }, [agentAvailable, mode]);
 
+  // Show elapsed time while a turn runs so the wait is visible (and easier to compare after tuning).
+  useEffect(() => {
+    if (!sending) { setElapsed(0); return; }
+    setElapsed(0);
+    const timer = window.setInterval(() => setElapsed((n) => n + 1), 1000);
+    return () => window.clearInterval(timer);
+  }, [sending]);
+
   const resizeInput = () => {
     const el = inputRef.current;
     if (!el) return;
@@ -216,10 +293,10 @@ export function Chat({
     });
   };
 
-  const newChat = async () => {
+  const newChat = async (filterOverride?: string) => {
     if (sending) return;
     try {
-      const chat = await api.newChat();
+      const chat = await api.newChat(projectIdFor(filterOverride ?? projectFilter));
       setChats((prev) => sortChats([chat, ...prev.filter((c) => c.id !== chat.id)]));
       setActiveId(chat.id);
       setError("");
@@ -231,11 +308,180 @@ export function Chat({
     }
   };
 
+  const changeProjectFilter = async (value: string) => {
+    if (sending) return;
+    setProjectFilter(value);
+    const match = chats.find((c) => matchesProjectFilter(c, value));
+    if (match) {
+      setActiveId(match.id);
+      setError("");
+      try { await api.selectChat(match.id); } catch { /* next send re-selects */ }
+    } else {
+      // No conversation in this project yet: create one right away so the project is ready to use.
+      try {
+        const chat = await api.newChat(projectIdFor(value));
+        setChats((prev) => sortChats([chat, ...prev.filter((c) => c.id !== chat.id)]));
+        setActiveId(chat.id);
+        setError("");
+      } catch (err) {
+        toast("error", err instanceof Error ? err.message : String(err));
+      }
+    }
+  };
+
+  const assignChatProject = async (chatId: string, projectId: string | null) => {
+    try {
+      const updated = await api.setChatProject(chatId, projectId);
+      setChats((prev) => prev.map((c) => c.id === chatId ? { ...c, project_id: updated.project_id } : c));
+      toast("success", projectId ? `Moved to ${projects.find((p) => p.id === projectId)?.name ?? "project"}.` : "Removed from project.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const openProjectModal = (project: ChatProject | "new") => {
+    if (project === "new") {
+      setProjName("");
+      setProjDesc("");
+      setProjInstr("");
+    } else {
+      setProjName(project.name);
+      setProjDesc(project.description);
+      setProjInstr(project.instructions);
+    }
+    setProjectModal(project);
+  };
+
+  const saveProjectForm = async () => {
+    if (!projName.trim() || projSaving) return;
+    setProjSaving(true);
+    try {
+      const editing = projectModal && projectModal !== "new" ? projectModal : null;
+      const saved = await api.saveProject({ id: editing?.id ?? null, name: projName.trim(), description: projDesc.trim(), instructions: projInstr.trim() });
+      await loadProjectsAndTasks();
+      setProjectModal(null);
+      setProjectFilter(saved.id);
+      toast("success", editing ? `Project “${saved.name}” updated.` : `Project “${saved.name}” created.`);
+      // Put the current conversation in the new project if it is still empty, otherwise create one.
+      if (!editing) {
+        if (active && active.messages.length === 0) {
+          await assignChatProject(active.id, saved.id);
+        } else {
+          const chat = await api.newChat(saved.id);
+          setChats((prev) => sortChats([chat, ...prev.filter((c) => c.id !== chat.id)]));
+          setActiveId(chat.id);
+        }
+      }
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setProjSaving(false);
+    }
+  };
+
+  const removeProject = async (project: ChatProject) => {
+    if (!window.confirm(`Delete project “${project.name}”? Its conversations are kept and moved to No project.`)) return;
+    try {
+      const next = await api.deleteProject(project.id);
+      setProjects(next);
+      setProjectFilter("all");
+      setProjectModal(null);
+      setChats((prev) => prev.map((c) => c.project_id === project.id ? { ...c, project_id: null } : c));
+      await loadProjectsAndTasks();
+      toast("success", `Project “${project.name}” deleted. Conversations were kept.`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const addTask = async () => {
+    if (!taskTitle.trim() || taskSaving) return;
+    setTaskSaving(true);
+    try {
+      let dueIso: string | null = null;
+      if (taskDue) {
+        const date = new Date(taskDue);
+        if (Number.isNaN(date.getTime())) throw new Error("That due date is not valid.");
+        dueIso = date.toISOString();
+      }
+      await api.saveTask({
+        title: taskTitle.trim(),
+        due_at: dueIso,
+        recurrence: dueIso ? taskRecurrence : "none",
+        prompt: taskPrompt.trim(),
+        project_id: taskProjectId || projectIdFor(projectFilter) || null,
+      });
+      setTaskTitle("");
+      setTaskDue("");
+      setTaskRecurrence("once");
+      setTaskPrompt("");
+      await loadProjectsAndTasks();
+      toast("success", dueIso ? "Task scheduled." : "Task added.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setTaskSaving(false);
+    }
+  };
+
+  const toggleTaskDone = async (task: ChatTask) => {
+    try {
+      await api.toggleTask(task.id, task.status !== "done");
+      await loadProjectsAndTasks();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const removeTask = async (task: ChatTask) => {
+    try {
+      await api.deleteTask(task.id);
+      await loadProjectsAndTasks();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const runTaskNow = async (task: ChatTask) => {
+    if (taskRunningId) return;
+    setTaskRunningId(task.id);
+    try {
+      const result: TaskRunResult = await api.runTaskNow(task.id);
+      if (result.ok) toast("success", result.message);
+      else toast("error", `Task failed: ${result.message}`);
+      await loadProjectsAndTasks();
+      if (result.chat_id) {
+        const list = sortChats(await api.listChats());
+        setChats(list);
+      }
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setTaskRunningId("");
+    }
+  };
+
+  const openTaskChat = async (chatId: string) => {
+    try {
+      const list = sortChats(await api.listChats());
+      setChats(list);
+      setProjectFilter("all");
+      setActiveId(chatId);
+      await api.selectChat(chatId);
+      setTasksOpen(false);
+      setConvsOpen(false);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const selectChat = async (id: string) => {
-    if (sending || id === activeId) { setConvsOpen(false); return; }
+    if (sending || id === activeId) { setConvsOpen(false); setTasksOpen(false); return; }
     setActiveId(id);
     setError("");
     setConvsOpen(false);
+    setTasksOpen(false);
     try {
       await api.selectChat(id);
     } catch {
@@ -428,36 +674,76 @@ export function Chat({
     <div className={cls("chat-page-v2", canvasOpen && "canvas-open")}>
       <section className="chat-main">
         <header className="chat-top">
-          <button type="button" className={cls("chat-top-btn", convsOpen && "active")} onClick={() => setConvsOpen((v) => !v)} title="Conversations">
+          <button type="button" className={cls("chat-top-btn", convsOpen && "active")} onClick={() => { setConvsOpen((v) => !v); setTasksOpen(false); }} title="Conversations and projects">
             <MessagesSquare size={15} /> <span>Chats</span>
             {chats.length > 1 ? <small>{chats.length}</small> : null}
           </button>
-          <div className="chat-top-title" title={active?.title ?? ""}>{active?.title || "New conversation"}</div>
+          <button type="button" className={cls("chat-top-btn", tasksOpen && "active")} onClick={() => { setTasksOpen((v) => !v); setConvsOpen(false); }} title="Tasks, reminders and schedules">
+            <CalendarClock size={15} /> <span>Tasks</span>
+            {openTaskCount > 0 ? <small>{openTaskCount}</small> : null}
+          </button>
+          <div className="chat-title-wrap">
+            <div className="chat-top-title" title={active?.title ?? ""}>{active?.title || "New conversation"}</div>
+            {activeProject ? (
+              <span className="chat-project-chip" title={activeProject.instructions || activeProject.description || "Project"}>
+                <FolderKanban size={11} /> {activeProject.name}
+              </span>
+            ) : null}
+          </div>
           <div className="chat-top-actions">
+            <button type="button" className="chat-top-btn" onClick={onOpenBrowser} title="In-app Browser — Canva, Google Drive, Gmail, GitHub and more">
+              <Globe size={15} /> <span>Browser</span>
+            </button>
             <button type="button" className={cls("chat-top-btn", canvasOpen && "active")} onClick={toggleCanvas} title={canvasOpen ? "Hide Canvas" : "Show Canvas: files, images, relations and local CLI"}>
               <PanelRight size={15} /> <span>Canvas</span>
             </button>
           </div>
         </header>
 
+        {convsOpen || tasksOpen ? (
+          <div className="chat-popover-backdrop" onClick={() => { setConvsOpen(false); setTasksOpen(false); }} />
+        ) : null}
+
         {convsOpen ? (
-          <>
-            <div className="chat-popover-backdrop" onClick={() => setConvsOpen(false)} />
-            <div className="chat-convs-popover card">
-              <div className="chat-list-head">
-                <span className="strong" style={{ fontSize: 13 }}>Conversations</span>
-                <button type="button" className="btn btn-soft btn-sm" onClick={() => void newChat()} disabled={sending}>
-                  <Plus size={14} /> New chat
+          <div className="chat-convs-popover card">
+            <div className="chat-list-head">
+              <span className="strong" style={{ fontSize: 13 }}>Conversations</span>
+              <button type="button" className="btn btn-soft btn-sm" onClick={() => void newChat()} disabled={sending}>
+                <Plus size={14} /> New chat
+              </button>
+            </div>
+            <div className="chat-project-bar">
+              <FolderKanban size={14} />
+              <select value={projectFilter} onChange={(e) => void changeProjectFilter(e.target.value)} aria-label="Project filter">
+                <option value="all">All projects</option>
+                <option value="none">No project</option>
+                {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+              </select>
+              {filterProject ? (
+                <button type="button" className="icon-btn" style={{ width: 26, height: 26 }} title="Edit project" aria-label="Edit project" onClick={() => openProjectModal(filterProject)}>
+                  <Pencil size={13} />
                 </button>
+              ) : null}
+              <button type="button" className="btn btn-soft btn-sm" onClick={() => openProjectModal("new")} title="Create a project with its own instructions">
+                <Plus size={13} /> Project
+              </button>
+            </div>
+            {filterProject && (filterProject.description || filterProject.instructions) ? (
+              <div className="chat-project-note" title={filterProject.instructions}>
+                {truncate(filterProject.description || filterProject.instructions, 150)}
               </div>
-              <div className="chat-list">
-                {loading ? (
-                  <div className="row muted small" style={{ padding: 10 }}><Spinner /> Loading…</div>
-                ) : chats.length === 0 ? (
-                  <div className="muted small" style={{ padding: 10 }}>No conversations yet.</div>
-                ) : (
-                  chats.map((chat) => (
-                    <div key={chat.id} className={cls("chat-item", chat.id === activeId && "active")} onClick={() => void selectChat(chat.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") void selectChat(chat.id); }}>
+            ) : null}
+            <div className="chat-list">
+              {loading ? (
+                <div className="row muted small" style={{ padding: 10 }}><Spinner /> Loading…</div>
+              ) : visibleChats.length === 0 ? (
+                <div className="muted small" style={{ padding: 10 }}>
+                  {projectFilter === "all" ? "No conversations yet." : "No conversations here yet — press New chat."}
+                </div>
+              ) : (
+                visibleChats.map((chat) => (
+                  <div key={chat.id} className="chat-item-wrap">
+                    <div className={cls("chat-item", chat.id === activeId && "active")} onClick={() => void selectChat(chat.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") void selectChat(chat.id); }}>
                       <MessageSquare size={14} style={{ flex: "none", opacity: 0.7 }} />
                       <div className="grow" style={{ minWidth: 0 }}>
                         <div className="ci-title">{chat.title || "New conversation"}</div>
@@ -473,12 +759,105 @@ export function Chat({
                         <Trash2 size={13} />
                       </button>
                     </div>
-                  ))
-                )}
-              </div>
-              <div className="small muted chat-list-foot">Chats live in your encrypted vault. Every turn and tool call is logged to the folder&apos;s .ionity.ai.</div>
+                    <div className="chat-item-project-row" onClick={(e) => e.stopPropagation()}>
+                      <FolderKanban size={11} />
+                      <select
+                        value={chat.project_id ?? ""}
+                        onChange={(e) => void assignChatProject(chat.id, e.target.value || null)}
+                        aria-label={`Project for ${chat.title}`}
+                        disabled={projects.length === 0}
+                      >
+                        <option value="">No project</option>
+                        {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                      </select>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
-          </>
+            <div className="small muted chat-list-foot">Projects add instructions to every chat and task inside them. Conversations stay encrypted in your vault and every turn is logged to .ionity.ai.</div>
+          </div>
+        ) : null}
+
+        {tasksOpen ? (
+          <div className="chat-tasks-popover card">
+            <div className="chat-list-head">
+              <span className="strong" style={{ fontSize: 13, display: "inline-flex", alignItems: "center", gap: 6 }}><CalendarClock size={14} /> Tasks &amp; schedule</span>
+              <span className="badge">{openTaskCount} open</span>
+            </div>
+            <div className="task-form">
+              <input className="input" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="Task or reminder title…" aria-label="Task title" />
+              <div className="task-form-row">
+                <label className="task-field grow"><span>When</span><input className="input" type="datetime-local" value={taskDue} onChange={(e) => setTaskDue(e.target.value)} aria-label="Due date and time" /></label>
+                <label className="task-field"><span>Repeat</span>
+                  <select className="input" value={taskRecurrence} onChange={(e) => setTaskRecurrence(e.target.value)} disabled={!taskDue} aria-label="Repeat">
+                    <option value="once">Once</option>
+                    <option value="daily">Daily</option>
+                    <option value="weekly">Weekly</option>
+                  </select>
+                </label>
+              </div>
+              <label className="task-field"><span>Project</span>
+                <select className="input" value={taskProjectId} onChange={(e) => setTaskProjectId(e.target.value)} aria-label="Task project">
+                  <option value="">{projectIdFor(projectFilter) ? `Current project (${filterProject?.name ?? "project"})` : "No project"}</option>
+                  {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+                </select>
+              </label>
+              <textarea className="input task-prompt" rows={2} value={taskPrompt} onChange={(e) => setTaskPrompt(e.target.value)} placeholder="Optional: tell AEDi what to do at that time. Leave empty for a reminder." aria-label="Task prompt" />
+              <div className="task-form-foot">
+                <span className="small muted">Due tasks run automatically while Fusion is unlocked.</span>
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => void addTask()} disabled={taskSaving || !taskTitle.trim()}>
+                  {taskSaving ? <span className="spinner" /> : <Plus size={13} />} Add task
+                </button>
+              </div>
+            </div>
+            <div className="chat-list task-list">
+              {tasks.length === 0 ? (
+                <div className="muted small" style={{ padding: 12 }}>No tasks yet. Add a reminder or a scheduled AEDi prompt above.</div>
+              ) : tasks.map((task) => {
+                const due = formatTaskDue(task.due_at);
+                const projectName = projects.find((p) => p.id === task.project_id)?.name;
+                const done = task.status === "done";
+                const running = taskRunningId === task.id;
+                return (
+                  <div key={task.id} className={cls("task-item", done && "done")}>
+                    <button type="button" className={cls("task-check", done && "checked")} onClick={() => void toggleTaskDone(task)} title={done ? "Reopen task" : "Mark done"} aria-label={done ? "Reopen task" : "Mark task done"}>
+                      {done ? <Check size={13} /> : null}
+                    </button>
+                    <div className="task-main">
+                      <div className="task-title-row">
+                        <b>{task.title}</b>
+                        {task.due_at ? <span className={cls("task-due", due.overdue && !done && "overdue")}>{due.text}</span> : null}
+                      </div>
+                      <div className="task-meta">
+                        {task.recurrence !== "none" ? <span><Repeat size={11} /> {recurrenceLabel(task.recurrence)}</span> : null}
+                        {projectName ? <span><FolderKanban size={11} /> {projectName}</span> : null}
+                        {task.prompt ? <span><Sparkles size={11} /> AEDi prompt</span> : <span><Clock size={11} /> Reminder</span>}
+                      </div>
+                      {task.prompt ? <div className="task-prompt-preview">{truncate(task.prompt, 140)}</div> : null}
+                      {task.detail ? <div className="task-detail">{truncate(task.detail, 140)}</div> : null}
+                      {task.last_result ? (
+                        <div className={cls("task-result", /^Failed/.test(task.last_result) && "error")}>
+                          {done ? <CheckCircle2 size={11} /> : <Clock size={11} />}
+                          <span>{truncate(task.last_result, 120)}</span>
+                          {task.last_chat_id ? <button type="button" onClick={() => void openTaskChat(task.last_chat_id!)}>Open chat</button> : null}
+                        </div>
+                      ) : null}
+                    </div>
+                    <div className="task-actions">
+                      <button type="button" className="icon-btn" style={{ width: 26, height: 26 }} title="Run now" aria-label="Run task now" onClick={() => void runTaskNow(task)} disabled={running || done}>
+                        {running ? <span className="spinner" style={{ width: 12, height: 12 }} /> : <Play size={13} />}
+                      </button>
+                      <button type="button" className="icon-btn" style={{ width: 26, height: 26 }} title="Delete task" aria-label="Delete task" onClick={() => void removeTask(task)}>
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <div className="small muted chat-list-foot">Scheduled tasks run on the OpenCode engine when Fusion is unlocked. Results are saved as a new chat in the task&apos;s project and logged to .ionity.ai.</div>
+          </div>
         ) : null}
 
         <div className="chat-scroll">
@@ -515,6 +894,7 @@ export function Chat({
                     <div className="typing">
                       <span className="typing-dots"><i /><i /><i /></span>
                       {pendingMode === "agent" ? "Agent is working in your workspace…" : pendingMode === "aedi" ? "AEDi is working in your workspace…" : useRag ? "Reading your workspace and thinking…" : "Thinking…"}
+                      {elapsed > 0 ? <span className="typing-elapsed">· {elapsed}s</span> : null}
                     </div>
                   </div>
                 </div>
@@ -597,6 +977,53 @@ export function Chat({
           onClose={() => { setCanvasOpen(false); localStorage.setItem("fusion.canvas", "0"); }}
           onOpenFolder={onOpenFolder}
         />
+      ) : null}
+
+      {projectModal ? (
+        <Modal
+          title={projectModal === "new" ? "New project" : `Edit ${projectModal.name}`}
+          subtitle="Projects group conversations and scheduled tasks, and add custom instructions to every reply inside them."
+          icon={<FolderKanban size={18} />}
+          size="lg"
+          onClose={() => setProjectModal(null)}
+          footer={
+            <>
+              {projectModal !== "new" ? (
+                <button type="button" className="btn btn-ghost" onClick={() => void removeProject(projectModal)}>
+                  <Trash2 size={14} /> Delete project
+                </button>
+              ) : null}
+              <span className="grow" />
+              <button type="button" className="btn btn-ghost" onClick={() => setProjectModal(null)}>Cancel</button>
+              <button type="submit" form="project-form" className="btn btn-primary" disabled={projSaving || !projName.trim()}>
+                {projSaving ? <span className="spinner" /> : <Check size={14} />} Save project
+              </button>
+            </>
+          }
+        >
+          <form id="project-form" className="col gap-12" onSubmit={(e) => { e.preventDefault(); void saveProjectForm(); }}>
+            <div className="field">
+              <label className="field-label" htmlFor="project-name">Project name</label>
+              <input id="project-name" className="input" value={projName} onChange={(e) => setProjName(e.target.value)} placeholder="e.g. Naledi Logistics portal" autoFocus />
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor="project-desc">Short description</label>
+              <input id="project-desc" className="input" value={projDesc} onChange={(e) => setProjDesc(e.target.value)} placeholder="What is this project about?" />
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor="project-instructions">Project instructions</label>
+              <textarea
+                id="project-instructions"
+                className="input"
+                rows={6}
+                value={projInstr}
+                onChange={(e) => setProjInstr(e.target.value)}
+                placeholder="How should AEDi answer inside this project? For example: use ZAR amounts, be concise, always cite source files, ask before suggesting billing changes."
+              />
+            </div>
+            <p className="small muted" style={{ margin: 0 }}>Instructions are prepended to every conversation and scheduled task in this project. Chats remain encrypted in your vault.</p>
+          </form>
+        </Modal>
       ) : null}
     </div>
   );

@@ -305,9 +305,77 @@ pub struct ChatMessage {
 pub struct ChatSession {
     pub id: String,
     pub title: String,
+    /// Optional Project this conversation belongs to.
+    pub project_id: Option<String>,
     pub created_at: String,
     pub updated_at: String,
     pub messages: Vec<ChatMessage>,
+}
+
+/// A Gemini-Projects-style workspace inside Chat: a name, description and custom instructions
+/// that are injected into every conversation and scheduled task that belongs to the project.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ChatProject {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub instructions: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ProjectInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub description: Option<String>,
+    pub instructions: Option<String>,
+}
+
+/// A task / reminder in Chat. When `due_at` is set, Fusion's scheduler runs it while the app is
+/// unlocked: tasks with a `prompt` execute on the OpenCode engine and save the result as a new
+/// conversation; reminder-only tasks simply notify and complete (or roll forward if recurring).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ChatTask {
+    pub id: String,
+    pub title: String,
+    pub detail: String,
+    pub project_id: Option<String>,
+    /// ISO-8601 UTC timestamp for the next run.
+    pub due_at: Option<String>,
+    /// once | daily | weekly | none
+    pub recurrence: String,
+    pub prompt: String,
+    /// open | done
+    pub status: String,
+    pub last_run_at: Option<String>,
+    pub last_result: String,
+    pub last_chat_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct TaskInput {
+    pub id: Option<String>,
+    pub title: String,
+    pub detail: Option<String>,
+    pub project_id: Option<String>,
+    pub due_at: Option<String>,
+    pub recurrence: Option<String>,
+    pub prompt: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct TaskRunResult {
+    pub task: ChatTask,
+    pub chat_id: Option<String>,
+    pub ok: bool,
+    pub message: String,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -604,6 +672,9 @@ pub struct VaultData {
     pub secrets: Secrets,
     pub mcp_instances: Vec<McpInstance>,
     pub skills: Vec<SkillRecord>,
+    /// Chat projects (instructions + conversation grouping) and scheduled tasks.
+    pub projects: Vec<ChatProject>,
+    pub tasks: Vec<ChatTask>,
     pub providers: Vec<ProviderConnection>,
     pub roles: RoleAssignments,
     pub subagents: Vec<SubAgent>,

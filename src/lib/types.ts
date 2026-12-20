@@ -8,7 +8,8 @@ export type ViewId =
   | "vault"
   | "legal"
   | "settings"
-  | "aedi";
+  | "aedi"
+  | "browser";
 
 export interface GeoInfo {
   status: string;
@@ -319,9 +320,59 @@ export interface ChatMessage {
 export interface ChatSession {
   id: string;
   title: string;
+  project_id: string | null;
   created_at: string;
   updated_at: string;
   messages: ChatMessage[];
+}
+
+export interface ChatProject {
+  id: string;
+  name: string;
+  description: string;
+  instructions: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface ProjectInput {
+  id?: string | null;
+  name: string;
+  description?: string | null;
+  instructions?: string | null;
+}
+
+export interface ChatTask {
+  id: string;
+  title: string;
+  detail: string;
+  project_id: string | null;
+  due_at: string | null;
+  recurrence: "once" | "daily" | "weekly" | "none" | string;
+  prompt: string;
+  status: "open" | "done" | string;
+  last_run_at: string | null;
+  last_result: string;
+  last_chat_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface TaskInput {
+  id?: string | null;
+  title: string;
+  detail?: string | null;
+  project_id?: string | null;
+  due_at?: string | null;
+  recurrence?: string | null;
+  prompt?: string | null;
+}
+
+export interface TaskRunResult {
+  task: ChatTask;
+  chat_id: string | null;
+  ok: boolean;
+  message: string;
 }
 
 export interface SendChatResult {

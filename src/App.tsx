@@ -13,10 +13,11 @@ import { Memory } from "./components/Memory";
 import { AediPage } from "./components/AediPage";
 import { ConnectionsHub } from "./components/Providers";
 import { SettingsHub } from "./components/SettingsPage";
+import { BrowserPage } from "./components/Browser";
 import { LegalModal, NoteViewer } from "./components/Modals";
 import { useToast } from "./components/ui";
 
-const VIEWS: ViewId[] = ["home", "workspace", "chat", "aedi", "connectors", "settings"];
+const VIEWS: ViewId[] = ["home", "workspace", "chat", "aedi", "connectors", "settings", "browser"];
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 function DatabaseIcon() {
@@ -31,6 +32,7 @@ function viewAccent(view: ViewId): string {
     case "aedi": return "AEDi";
     case "connectors": return "Connections";
     case "settings": return "Settings";
+    case "browser": return "In-app Browser";
     default: return "Ionity Fusion";
   }
 }
@@ -58,6 +60,7 @@ export default function App() {
   const [mcpTick, setMcpTick] = useState(0);
   const autoConnected = useRef(false);
   const unlockingRef = useRef(false);
+  const schedulerBusy = useRef(false);
 
   const boot = useCallback(async () => {
     setBootError("");
@@ -138,6 +141,38 @@ export default function App() {
       }
     })();
   }, [bootstrap, dashboard]);
+
+  // Scheduled Chat tasks: while the vault is unlocked, poll for due tasks. The backend claims each
+  // task atomically, runs its prompt on the OpenCode engine, saves a new chat and updates the task.
+  useEffect(() => {
+    if (!bootstrap || bootstrap.locked || bootstrap.first_run || !dashboard) return;
+    let cancelled = false;
+    const tick = async () => {
+      if (schedulerBusy.current || cancelled) return;
+      schedulerBusy.current = true;
+      try {
+        const results = await api.runDueTasks();
+        if (!cancelled && results.length) {
+          for (const result of results) {
+            if (result.ok) toast("success", result.message);
+            else toast("error", `Scheduled task failed: ${result.message}`);
+          }
+          await refreshAll();
+        }
+      } catch (err) {
+        console.error("scheduled task poll failed", err);
+      } finally {
+        schedulerBusy.current = false;
+      }
+    };
+    const first = window.setTimeout(() => void tick(), 5000);
+    const timer = window.setInterval(() => void tick(), 25000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+  }, [bootstrap, dashboard, refreshAll, toast]);
 
   const handleUnlocked = useCallback(async (next: Bootstrap) => {
     autoConnected.current = false;
@@ -293,6 +328,7 @@ export default function App() {
     if (view === "home") return dashboard?.workspace ? `Workspace · ${dashboard.workspace.name}` : "Home";
     if (view === "workspace") return dashboard?.workspace ? `Workspace · ${truncate(dashboard.workspace.path, 64)}` : "Workspace";
     if (view === "chat") return dashboard?.workspace ? `Chat · ${dashboard.workspace.name}` : "Chat with AEDi";
+    if (view === "browser") return "In-app Browser";
     return viewAccent(view);
   }, [bootstrap, dashboard, view]);
 
@@ -348,7 +384,7 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar context={rightContext} onSettings={() => navigate("settings")} />
+      <TitleBar context={rightContext} onSettings={() => navigate("settings")} onBrowser={() => navigate("browser")} />
       <div className="shell">
         {!sidebarOpen ? (
           <button type="button" className="side-edge-tab" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" title="Open navigation">
@@ -367,6 +403,7 @@ export default function App() {
           opening={opening}
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}
+          onOpenBrowser={() => navigate("browser")}
         />
 
         <main className={view === "chat" ? "main chat-mode" : "main"}>
@@ -420,8 +457,11 @@ export default function App() {
               onDraftConsumed={consumeDraft}
               onOpenSettings={() => navigate("connectors")}
               onOpenFolder={() => void chooseFolder()}
+              onOpenBrowser={() => navigate("browser")}
               onRefresh={refreshAll}
             />
+          ) : view === "browser" ? (
+            <BrowserPage onBack={() => navigate("chat")} onOpenConnections={() => navigate("connectors")} />
           ) : view === "aedi" ? (
             <AediPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={navigate} />
           ) : view === "connectors" ? (

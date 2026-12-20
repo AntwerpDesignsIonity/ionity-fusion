@@ -83,9 +83,13 @@ same features; Windows-only NSIS installer branding does not apply on Linux.
 ## 4. POC boundaries (what is not yet production-proven)
 
 - Installer and binaries are **not code-signed** (no Authenticode certificate in this POC).
+- **Chrome/Edge capture extension + OCR** is proposed as the next companion (Manifest V3 side panel,
+  capture page/screenshot/selection, offline OCR only on demand, native-messaging bridge into the
+  workspace inbox/Canvas) — see `NEXT_STEPS.md` P1 item 9. It is not part of this build yet.
 - **Google Sign-In + Firebase** live sign-in and Firestore backup were not exercised end-to-end without
   user-provided Google OAuth Desktop client and Firebase project credentials; unit tests cover PKCE,
-  callback parsing, URL construction and status redaction.
+  callback parsing, URL construction and status redaction. The same applies to live Google Workspace
+  remote MCP OAuth (needs your Google OAuth Web client and enabled APIs/services).
 - **Remote MCP OAuth** browser flows depend on each provider's OAuth support and `mcp-remote`; local
   stdio install → handshake → tool call is what was live-verified. For Google Workspace remote
   connectors, your own Google OAuth Web client with the fixed callback ports (45101–45109) and enabled

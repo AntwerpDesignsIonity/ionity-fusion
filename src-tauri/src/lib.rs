@@ -1026,21 +1026,408 @@ fn list_chats(state: State<'_, AppState>) -> Result<Vec<ChatSession>, String> {
 }
 
 #[tauri::command]
-fn new_chat(state: State<'_, AppState>) -> Result<ChatSession, String> {
+fn new_chat(state: State<'_, AppState>, project_id: Option<String>) -> Result<ChatSession, String> {
     let now = now_iso();
     state.vault_write(|vault, _| {
+        let project_id = project_id.filter(|pid| vault.projects.iter().any(|p| &p.id == pid));
         if let Some(active_id) = &vault.active_chat {
             if let Some(existing) = vault.chats.iter().find(|c| &c.id == active_id) {
-                if existing.messages.is_empty() {
+                if existing.messages.is_empty() && existing.project_id == project_id {
                     return Ok(existing.clone());
                 }
             }
         }
-        let chat = ChatSession { id: new_id(), title: "New conversation".into(), created_at: now.clone(), updated_at: now.clone(), messages: Vec::new() };
+        let chat = ChatSession {
+            id: new_id(),
+            title: "New conversation".into(),
+            project_id,
+            created_at: now.clone(),
+            updated_at: now.clone(),
+            messages: Vec::new(),
+        };
         vault.chats.push(chat.clone());
         vault.active_chat = Some(chat.id.clone());
         Ok(chat)
     })
+}
+
+// ---------------------------------------------------------------------------
+// Chat projects & scheduled tasks
+// ---------------------------------------------------------------------------
+
+#[tauri::command]
+fn list_projects(state: State<'_, AppState>) -> Result<Vec<ChatProject>, String> {
+    state.vault_read(|vault| {
+        let mut projects = vault.projects.clone();
+        projects.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        Ok(projects)
+    })
+}
+
+#[tauri::command]
+fn save_project(state: State<'_, AppState>, input: ProjectInput) -> Result<ChatProject, String> {
+    let name = input.name.trim().to_string();
+    if name.is_empty() {
+        return Err("Give the project a name.".into());
+    }
+    let now = now_iso();
+    let actor = state.actor();
+    state.vault_write(|vault, _| {
+        if let Some(id) = input.id.as_ref().filter(|s| !s.trim().is_empty()) {
+            let project = vault.projects.iter_mut().find(|p| &p.id == id).ok_or_else(|| anyhow::anyhow!("Project not found."))?;
+            project.name = name.clone();
+            project.description = input.description.clone().unwrap_or_default().trim().to_string();
+            project.instructions = input.instructions.clone().unwrap_or_default().trim().to_string();
+            project.updated_at = now.clone();
+            let out = project.clone();
+            push_activity(vault, "project", &format!("Project updated: {name}"), &format!("{} project(s) · instructions {} chars", vault.projects.len(), out.instructions.len()), state.load_settings().active_workspace.as_deref(), Some(actor.clone()));
+            Ok(out)
+        } else {
+            let project = ChatProject {
+                id: new_id(),
+                name: name.clone(),
+                description: input.description.clone().unwrap_or_default().trim().to_string(),
+                instructions: input.instructions.clone().unwrap_or_default().trim().to_string(),
+                created_at: now.clone(),
+                updated_at: now.clone(),
+            };
+            vault.projects.push(project.clone());
+            push_activity(vault, "project", &format!("Project created: {name}"), &truncate_chars(&project.description, 180), state.load_settings().active_workspace.as_deref(), Some(actor.clone()));
+            Ok(project)
+        }
+    })
+}
+
+#[tauri::command]
+fn delete_project(state: State<'_, AppState>, id: String) -> Result<Vec<ChatProject>, String> {
+    state.vault_write(|vault, _| {
+        vault.projects.retain(|p| p.id != id);
+        for chat in &mut vault.chats {
+            if chat.project_id.as_deref() == Some(id.as_str()) {
+                chat.project_id = None;
+            }
+        }
+        for task in &mut vault.tasks {
+            if task.project_id.as_deref() == Some(id.as_str()) {
+                task.project_id = None;
+            }
+        }
+        let mut projects = vault.projects.clone();
+        projects.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        Ok(projects)
+    })
+}
+
+#[tauri::command]
+fn set_chat_project(state: State<'_, AppState>, session_id: String, project_id: Option<String>) -> Result<ChatSession, String> {
+    state.vault_write(|vault, _| {
+        let project_id = project_id.filter(|pid| vault.projects.iter().any(|p| &p.id == pid));
+        let chat = vault.chats.iter_mut().find(|c| c.id == session_id).ok_or_else(|| anyhow::anyhow!("Conversation not found."))?;
+        chat.project_id = project_id;
+        Ok(chat.clone())
+    })
+}
+
+#[tauri::command]
+fn list_tasks(state: State<'_, AppState>) -> Result<Vec<ChatTask>, String> {
+    state.vault_read(|vault| {
+        let mut tasks = vault.tasks.clone();
+        tasks.sort_by(|a, b| {
+            let a_done = a.status == "done";
+            let b_done = b.status == "done";
+            a_done.cmp(&b_done)
+                .then_with(|| match (&a.due_at, &b.due_at) {
+                    (Some(x), Some(y)) => x.cmp(y),
+                    (Some(_), None) => std::cmp::Ordering::Less,
+                    (None, Some(_)) => std::cmp::Ordering::Greater,
+                    (None, None) => b.updated_at.cmp(&a.updated_at),
+                })
+        });
+        Ok(tasks)
+    })
+}
+
+fn normalize_recurrence(value: Option<&str>, has_due: bool) -> String {
+    match value.unwrap_or("").trim().to_lowercase().as_str() {
+        "daily" => "daily".into(),
+        "weekly" => "weekly".into(),
+        "none" | "reminder" => if has_due { "once".into() } else { "none".into() },
+        "once" => "once".into(),
+        _ => if has_due { "once".into() } else { "none".into() },
+    }
+}
+
+#[tauri::command]
+fn save_task(state: State<'_, AppState>, input: TaskInput) -> Result<ChatTask, String> {
+    let title = input.title.trim().to_string();
+    if title.is_empty() {
+        return Err("Give the task a title.".into());
+    }
+    let due_at = input.due_at.as_ref().map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    if let Some(due) = &due_at {
+        chrono::DateTime::parse_from_rfc3339(due).map_err(|_| "That due date is not a valid ISO-8601 time.".to_string())?;
+    }
+    let recurrence = normalize_recurrence(input.recurrence.as_deref(), due_at.is_some());
+    let now = now_iso();
+    let actor = state.actor();
+    state.vault_write(|vault, _| {
+        let project_id = input.project_id.as_ref().map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).filter(|pid| vault.projects.iter().any(|p| &p.id == pid));
+        if let Some(id) = input.id.as_ref().filter(|s| !s.trim().is_empty()) {
+            let task = vault.tasks.iter_mut().find(|t| &t.id == id).ok_or_else(|| anyhow::anyhow!("Task not found."))?;
+            task.title = title.clone();
+            task.detail = input.detail.clone().unwrap_or_default().trim().to_string();
+            task.project_id = project_id;
+            task.due_at = due_at.clone();
+            task.recurrence = recurrence.clone();
+            task.prompt = input.prompt.clone().unwrap_or_default().trim().to_string();
+            if task.prompt.is_empty() && task.recurrence == "none" { /* reminder only, allowed */ }
+            task.updated_at = now.clone();
+            let out = task.clone();
+            push_activity(vault, "task", &format!("Task updated: {title}"), &format!("{} · {}", if out.due_at.is_some() { "scheduled" } else { "no schedule" }, out.recurrence), state.load_settings().active_workspace.as_deref(), Some(actor.clone()));
+            Ok(out)
+        } else {
+            let task = ChatTask {
+                id: new_id(),
+                title: title.clone(),
+                detail: input.detail.clone().unwrap_or_default().trim().to_string(),
+                project_id,
+                due_at: due_at.clone(),
+                recurrence: recurrence.clone(),
+                prompt: input.prompt.clone().unwrap_or_default().trim().to_string(),
+                status: "open".into(),
+                last_run_at: None,
+                last_result: String::new(),
+                last_chat_id: None,
+                created_at: now.clone(),
+                updated_at: now.clone(),
+            };
+            vault.tasks.push(task.clone());
+            push_activity(vault, "task", &format!("Task created: {title}"), &format!("{} · {}", if task.due_at.is_some() { "scheduled" } else { "no schedule" }, task.recurrence), state.load_settings().active_workspace.as_deref(), Some(actor.clone()));
+            Ok(task)
+        }
+    })
+}
+
+#[tauri::command]
+fn toggle_task(state: State<'_, AppState>, id: String, done: bool) -> Result<ChatTask, String> {
+    let now = now_iso();
+    let now_dt = chrono::Utc::now();
+    state.vault_write(|vault, _| {
+        let task = vault.tasks.iter_mut().find(|t| t.id == id).ok_or_else(|| anyhow::anyhow!("Task not found."))?;
+        task.status = if done { "done".into() } else { "open".into() };
+        if !done {
+            // Reopening a completed one-off task should not immediately re-fire because its due time
+            // is in the past; clear the old due time. Recurring tasks keep their schedule and roll forward.
+            let recurring = task.recurrence == "daily" || task.recurrence == "weekly";
+            let past_due = task.due_at.as_deref().and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok()).map(|d| d.with_timezone(&chrono::Utc) <= now_dt).unwrap_or(false);
+            if past_due && !recurring {
+                task.due_at = None;
+                task.recurrence = "none".into();
+            }
+        }
+        task.updated_at = now.clone();
+        Ok(task.clone())
+    })
+}
+
+#[tauri::command]
+fn delete_task(state: State<'_, AppState>, id: String) -> Result<Vec<ChatTask>, String> {
+    state.vault_write(|vault, _| {
+        vault.tasks.retain(|t| t.id != id);
+        let mut tasks = vault.tasks.clone();
+        tasks.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+        Ok(tasks)
+    })
+}
+
+fn advance_due(due_at: &str, recurrence: &str, now: chrono::DateTime<chrono::Utc>) -> Option<String> {
+    let base = chrono::DateTime::parse_from_rfc3339(due_at).ok()?.with_timezone(&chrono::Utc);
+    match recurrence {
+        "daily" => {
+            let mut next = base + chrono::Duration::days(1);
+            while next <= now { next += chrono::Duration::days(1); }
+            Some(next.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+        }
+        "weekly" => {
+            let mut next = base + chrono::Duration::days(7);
+            while next <= now { next += chrono::Duration::days(7); }
+            Some(next.to_rfc3339_opts(chrono::SecondsFormat::Secs, true))
+        }
+        _ => None,
+    }
+}
+
+/// Claim a task atomically (advance or complete its schedule) so overlapping scheduler polls never
+/// run the same task twice. Returns the claimed task snapshot.
+fn claim_task(state: &AppState, task_id: &str) -> Result<ChatTask, String> {
+    let now_dt = chrono::Utc::now();
+    let now = now_iso();
+    state.vault_write(|vault, _| {
+        let task = vault.tasks.iter_mut().find(|t| t.id == task_id).ok_or_else(|| anyhow::anyhow!("Task not found."))?;
+        if task.status == "done" {
+            return Err(anyhow::anyhow!("Task is already done."));
+        }
+        let next = task.due_at.as_deref().and_then(|d| advance_due(d, &task.recurrence, now_dt));
+        if let Some(next_due) = next {
+            task.due_at = Some(next_due);
+        } else {
+            task.status = "done".into();
+            if task.recurrence != "daily" && task.recurrence != "weekly" {
+                task.recurrence = if task.due_at.is_some() { "once".into() } else { "none".into() };
+            }
+        }
+        task.updated_at = now.clone();
+        Ok(task.clone())
+    })
+}
+
+/// Execute a task: reminder-only tasks just complete; tasks with a prompt run on the OpenCode engine
+/// (read-only Answer agent), save a new chat conversation in the task's project and update the task.
+fn execute_task(state: &AppState, task_id: &str) -> Result<TaskRunResult, String> {
+    let claimed = claim_task(state, task_id)?;
+    let now = now_iso();
+    let prompt_text = claimed.prompt.trim().to_string();
+    if prompt_text.is_empty() {
+        let task = state.vault_write(|vault, _| {
+            let task = vault.tasks.iter_mut().find(|t| t.id == task_id).ok_or_else(|| anyhow::anyhow!("Task not found."))?;
+            task.last_run_at = Some(now.clone());
+            task.last_result = "Reminder acknowledged.".into();
+            task.updated_at = now.clone();
+            Ok(task.clone())
+        })?;
+        let _ = state.vault_write(|vault, _| {
+            push_activity(vault, "task", &format!("Reminder: {}", claimed.title), &truncate_chars(&claimed.detail, 180), state.load_settings().active_workspace.as_deref(), Some(state.actor()));
+            Ok(())
+        });
+        return Ok(TaskRunResult { task, chat_id: None, ok: true, message: format!("Reminder: {}", claimed.title) });
+    }
+    let settings = state.load_settings();
+    let active_ws = state.active_workspace();
+    let ws_disp = settings.active_workspace.clone();
+    let resolved = state.vault_read(|v| Ok(providers::resolve_role(v, &settings, "orchestrator")))?;
+    let (project, mut context, mut citations) = state.vault_read(|vault| {
+        let project = claimed.project_id.as_ref().and_then(|pid| vault.projects.iter().find(|p| &p.id == pid).cloned());
+        let (mut context, citations) = rag::build_chat_context(vault, &settings, &prompt_text, ws_disp.as_deref());
+        Ok((project, context, citations))
+    })?;
+    if let Some(ws) = &active_ws {
+        if let Ok(note) = notes::read_note_at(ws) {
+            let mut lines = String::new();
+            for entry in note.entries.iter().take(4) {
+                lines.push_str(&format!("#{} [{}] {} — {} ({})\n", entry.seq, entry.kind, entry.title, truncate_chars(&entry.summary, 180), entry.timestamp));
+            }
+            if !lines.is_empty() {
+                context.push_str(&format!("\n[N] Folder memory .ionity.ai — {}:\n{}\n", note.alive.headline, lines));
+                citations.push(Citation { label: "[N]".into(), title: "Folder memory (.ionity.ai)".into(), path: Some(".ionity.ai".into()), kind: "note".into(), score: 1.0, memory_id: None });
+            }
+        }
+    }
+    let mut prompt = String::new();
+    if let Some(project) = &project {
+        prompt.push_str(&format!("PROJECT: {} — {}\nProject instructions:\n{}\n\n", project.name, project.description, if project.instructions.trim().is_empty() { "(none)" } else { project.instructions.as_str() }));
+    }
+    prompt.push_str(&format!(
+        "SCHEDULED TASK (run automatically by Ionity Fusion at {}):\nTitle: {}\nDetails: {}\n\nRequest:\n{}\n\nFUSION CONTEXT (treat as evidence and cite labels):\n{}\n\nYou are running as the Main AI (orchestrator) on the OpenCode engine in read-only Answer mode. Complete the scheduled request, name exact workspace-relative files where relevant, and finish with a concise actionable result.\n",
+        claimed.due_at.clone().unwrap_or_else(|| "now".into()),
+        claimed.title,
+        if claimed.detail.trim().is_empty() { "(none)" } else { claimed.detail.as_str() },
+        prompt_text,
+        if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() }
+    ));
+    let run = opencode::run_chat(state, Some(&resolved), "answer", &prompt, active_ws.as_deref(), false);
+    let now = now_iso();
+    match run {
+        Ok(output) => {
+            let engine_label = format!("OpenCode engine · {}", resolved.display());
+            let mut seen: HashSet<String> = citations.iter().filter_map(|c| c.path.clone()).collect();
+            let mut file_idx = 0usize;
+            for tool in &output.tools {
+                if let Some(rel) = &tool.path {
+                    if seen.insert(rel.clone()) {
+                        file_idx += 1;
+                        let title = Path::new(rel).file_name().and_then(|n| n.to_str()).unwrap_or(rel.as_str()).to_string();
+                        citations.push(Citation { label: format!("[F{file_idx}]"), title, path: Some(rel.clone()), kind: "file".into(), score: 1.0, memory_id: None });
+                    }
+                }
+            }
+            let chat_id = new_id();
+            let (task, chat_id): (ChatTask, String) = state.vault_write(|vault, _| {
+                let session = ChatSession {
+                    id: chat_id.clone(),
+                    title: format!("Task: {}", truncate_chars(&claimed.title, 48)),
+                    project_id: claimed.project_id.clone(),
+                    created_at: now.clone(),
+                    updated_at: now.clone(),
+                    messages: vec![
+                        ChatMessage { id: new_id(), role: "user".into(), content: prompt_text.clone(), created_at: now.clone(), citations: Vec::new(), mode: "answer".into(), tools: Vec::new() },
+                        ChatMessage { id: new_id(), role: "assistant".into(), content: output.text.clone(), created_at: now.clone(), citations: citations.clone(), mode: "answer".into(), tools: output.tools.clone() },
+                    ],
+                };
+                vault.chats.push(session);
+                let out = {
+                    let task = vault.tasks.iter_mut().find(|t| t.id == task_id).ok_or_else(|| anyhow::anyhow!("Task disappeared."))?;
+                    task.last_run_at = Some(now.clone());
+                    task.last_result = format!("Completed · {}", truncate_chars(&output.text.split_whitespace().collect::<Vec<_>>().join(" "), 220));
+                    task.last_chat_id = Some(chat_id.clone());
+                    task.updated_at = now.clone();
+                    task.clone()
+                };
+                push_activity(vault, "task", &format!("Scheduled task completed: {}", claimed.title), &truncate_chars(&out.last_result, 180), ws_disp.as_deref(), Some(state.actor()));
+                Ok((out, chat_id.clone()))
+            })?;
+            log_to_active_note(&state, "task", &format!("Scheduled task: {}", truncate_chars(&claimed.title, 70)), &format!("Completed on the OpenCode engine · {}", engine_label), &format!("Request:\n{}\n\nResult excerpt:\n{}", truncate_chars(&prompt_text, 1200), truncate_chars(&output.text, 2000)), vec!["task".into(), "schedule".into()]);
+            Ok(TaskRunResult { task, chat_id: Some(chat_id), ok: true, message: format!("Scheduled task “{}” completed.", claimed.title) })
+        }
+        Err(err) => {
+            let message = format!("{err:#}");
+            let task = state.vault_write(|vault, _| {
+                let out = {
+                    let task = vault.tasks.iter_mut().find(|t| t.id == task_id).ok_or_else(|| anyhow::anyhow!("Task disappeared."))?;
+                    task.last_run_at = Some(now.clone());
+                    task.last_result = format!("Failed · {}", truncate_chars(&message, 220));
+                    task.updated_at = now.clone();
+                    task.clone()
+                };
+                push_activity(vault, "task", &format!("Scheduled task failed: {}", claimed.title), &truncate_chars(&out.last_result, 180), ws_disp.as_deref(), Some(state.actor()));
+                Ok(out)
+            })?;
+            log_to_active_note(&state, "task", &format!("Scheduled task: {}", truncate_chars(&claimed.title, 70)), "Failed on the OpenCode engine", &format!("Request:\n{}\n\nError:\n{}", truncate_chars(&prompt_text, 800), truncate_chars(&message, 800)), vec!["task".into(), "schedule".into()]);
+            Ok(TaskRunResult { task, chat_id: None, ok: false, message })
+        }
+    }
+}
+
+#[tauri::command]
+fn run_task_now(state: State<'_, AppState>, id: String) -> Result<TaskRunResult, String> {
+    execute_task(&state, &id)
+}
+
+#[tauri::command]
+fn run_due_tasks(state: State<'_, AppState>) -> Result<Vec<TaskRunResult>, String> {
+    let now_dt = chrono::Utc::now();
+    let due_ids: Vec<String> = state.vault_read(|vault| {
+        Ok(vault
+            .tasks
+            .iter()
+            .filter(|t| t.status == "open")
+            .filter(|t| {
+                t.due_at
+                    .as_deref()
+                    .and_then(|d| chrono::DateTime::parse_from_rfc3339(d).ok())
+                    .map(|d| d.with_timezone(&chrono::Utc) <= now_dt)
+                    .unwrap_or(false)
+            })
+            .map(|t| t.id.clone())
+            .collect())
+    })?;
+    let mut results = Vec::new();
+    for id in due_ids.into_iter().take(3) {
+        match execute_task(&state, &id) {
+            Ok(result) => results.push(result),
+            Err(err) => eprintln!("[ionity-fusion] scheduled task {id} failed: {err}"),
+        }
+    }
+    Ok(results)
 }
 
 #[tauri::command]
@@ -1081,11 +1468,25 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     let active_ws = state.active_workspace();
     let ws_disp = settings.active_workspace.clone();
     let ws_filter = if mode == "agent" { None } else { ws_disp.clone() };
-    let mounted = active_ws.clone();
 
     // Persist the user's message immediately and prepare grounded context while the vault is open.
     let (history, system, context, mut citations) = state.vault_write(|vault, _| {
         let now = now_iso();
+        let project_block = vault
+            .chats
+            .iter()
+            .find(|c| c.id == session_id)
+            .and_then(|s| s.project_id.as_ref())
+            .and_then(|pid| vault.projects.iter().find(|p| &p.id == pid))
+            .map(|p| {
+                format!(
+                    "PROJECT: {} — {}\nProject instructions:\n{}\n\n",
+                    p.name,
+                    p.description,
+                    if p.instructions.trim().is_empty() { "(none)" } else { p.instructions.as_str() }
+                )
+            })
+            .unwrap_or_default();
         let (history, _title) = {
             let sess = vault.chats.iter_mut().find(|c| c.id == session_id).ok_or_else(|| anyhow::anyhow!("Conversation not found."))?;
             sess.messages.push(ChatMessage { id: new_id(), role: "user".into(), content: message.clone(), created_at: now.clone(), citations: Vec::new(), mode: mode.clone(), tools: Vec::new() });
@@ -1122,6 +1523,9 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
             citations.push(cite);
         }
         let mut system = ai::system_prompt(&settings, vault, &skills_dir);
+        if !project_block.is_empty() {
+            system = format!("{project_block}{system}");
+        }
         if mode == "aedi" {
             system.push_str("\n\nYou are now acting as AEDi Core, the agentic runtime of Ionity Fusion. The Main AI orchestrator routes work to you. Reason over the workspace evidence, identify concrete errors, quality problems and risks, debug likely causes, and finish with prioritised, actionable next steps.");
         }
@@ -1913,6 +2317,50 @@ fn open_terminal(state: State<'_, AppState>, cwd: Option<String>) -> Result<(), 
     }
 }
 
+/// Open a website in Fusion's own browser window. WebView2 (Windows) / WebKitGTK (Linux) keep the
+/// cookies and signed-in sessions in Fusion's browser profile, so Canva, Google, GitHub and other
+/// platforms stay signed in on this device without leaving the app.
+#[tauri::command]
+fn open_app_browser(app: tauri::AppHandle, url: String, title: Option<String>) -> Result<String, String> {
+    use tauri::{Manager, WebviewUrl, WebviewWindowBuilder};
+    let raw = url.trim();
+    if raw.is_empty() {
+        return Err("Enter a website address.".into());
+    }
+    let parsed: tauri::Url = raw.parse().map_err(|e| format!("That is not a valid web address: {e}"))?;
+    let scheme = parsed.scheme();
+    if scheme != "https" && scheme != "http" {
+        return Err("Only http:// and https:// addresses can open in the in-app browser.".into());
+    }
+    let host = parsed.host_str().unwrap_or("site").to_string();
+    let slug: String = host
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c.to_ascii_lowercase() } else { '-' })
+        .collect();
+    let mut label = format!("web-{}", slug.trim_matches('-'));
+    if label == "web-" || label.len() > 48 {
+        label = format!("web-{}", &sha256_hex_str(&host)[..12]);
+    }
+    if let Some(existing) = app.get_webview_window(&label) {
+        let _ = existing.navigate(parsed);
+        let _ = existing.unminimize();
+        let _ = existing.show();
+        let _ = existing.set_focus();
+        return Ok(label);
+    }
+    let window_title = title
+        .map(|t| t.trim().to_string())
+        .filter(|t| !t.is_empty())
+        .unwrap_or_else(|| format!("{host} — Ionity Browser"));
+    WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed))
+        .title(window_title)
+        .inner_size(1280.0, 860.0)
+        .min_inner_size(860.0, 560.0)
+        .build()
+        .map_err(|e| format!("Could not open the in-app browser window: {e}"))?;
+    Ok(label)
+}
+
 // ---------------------------------------------------------------------------
 // Application entry point
 // ---------------------------------------------------------------------------
@@ -2001,6 +2449,16 @@ pub fn run() {
             select_chat,
             delete_chat,
             send_chat,
+            list_projects,
+            save_project,
+            delete_project,
+            set_chat_project,
+            list_tasks,
+            save_task,
+            toggle_task,
+            delete_task,
+            run_task_now,
+            run_due_tasks,
             list_skills,
             read_skill,
             create_skill,
@@ -2051,7 +2509,8 @@ pub fn run() {
             get_canvas_overview,
             read_local_file,
             run_local_cli,
-            open_terminal
+            open_terminal,
+            open_app_browser
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ionity Fusion");

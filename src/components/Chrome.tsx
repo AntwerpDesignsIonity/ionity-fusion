@@ -4,6 +4,7 @@ import {
   BrainCircuit,
   FolderOpen,
   FileText,
+  Globe,
   House,
   Lock,
   MessageSquare,
@@ -20,7 +21,7 @@ import { cls, truncate } from "../lib/format";
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-export function TitleBar({ context, onSettings }: { context: string; onSettings?: () => void }) {
+export function TitleBar({ context, onSettings, onBrowser }: { context: string; onSettings?: () => void; onBrowser?: () => void }) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -55,6 +56,11 @@ export function TitleBar({ context, onSettings }: { context: string; onSettings?
       </div>
       <div className="titlebar-spacer" data-tauri-drag-region />
       <div className="titlebar-controls">
+        {onBrowser ? (
+          <button type="button" className="win-btn" onClick={onBrowser} aria-label="In-app Browser" title="In-app Browser — Canva, Google, GitHub and more">
+            <Globe size={15} />
+          </button>
+        ) : null}
         {onSettings ? (
           <button type="button" className="win-btn" onClick={onSettings} aria-label="Settings" title="Settings">
             <Settings size={15} />
@@ -100,6 +106,7 @@ export function Sidebar({
   opening,
   open,
   onClose,
+  onOpenBrowser,
 }: {
   view: ViewId;
   onNavigate: (view: ViewId) => void;
@@ -111,6 +118,7 @@ export function Sidebar({
   opening: boolean;
   open: boolean;
   onClose: () => void;
+  onOpenBrowser?: () => void;
 }) {
   const workspace = dashboard?.workspace ?? null;
   const activeView: ViewId = view === "memory" ? "workspace" : view;
@@ -184,6 +192,11 @@ export function Sidebar({
             {engine ? (engine.available ? <><b>OpenCode</b> engine ready</> : <><b>Engine</b> needs attention</>) : "Checking engine…"}
           </span>
         </div>
+        {onOpenBrowser ? (
+          <button type="button" className="btn btn-soft btn-sm btn-block" onClick={() => { onClose(); onOpenBrowser(); }}>
+            <Globe size={14} /> In-app Browser
+          </button>
+        ) : null}
         <button type="button" className="btn btn-secondary btn-sm btn-block" onClick={() => { onClose(); onLock(); }}>
           <Lock size={14} /> Lock vault
         </button>
