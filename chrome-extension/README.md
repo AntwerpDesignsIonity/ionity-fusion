@@ -62,7 +62,7 @@ there is no listening port.
 
 | Permission | Why |
 | --- | --- |
-| `activeTab`, `host_permissions` (`http://*/*`, `https://*/*`) | Read/capture the active page only when you press a capture button (Chrome requires host access for scripted page extraction and visible-tab screenshots, including after navigation) |
+| `activeTab`, `host_permissions` (`<all_urls>`) | Read/capture the active page only when you press a capture button (Chrome requires `<all_urls>` or `activeTab` for visible-tab screenshots and scripted page extraction, including after navigation) |
 | `scripting` | Extract page title, URL, selection and readable text |
 | `sidePanel` | The capture UI lives in Chrome's side panel |
 | `nativeMessaging` | Send captures to `com.ionity.fusion.bridge` |
