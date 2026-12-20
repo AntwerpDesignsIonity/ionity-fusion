@@ -23,3 +23,6 @@ qa/*.log
 *.local
 .DS_Store
 Thumbs.db
+
+# QA run output
+qa/smoke-report.json
