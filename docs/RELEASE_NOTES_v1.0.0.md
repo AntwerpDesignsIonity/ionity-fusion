@@ -5,6 +5,26 @@
 The software of 2027: a native-AI desktop workspace for Windows and Linux where every folder carries
 an append-only `.ionity.ai` memory, AEDi acts as the agentic runtime, and Main AI orchestrates.
 
+## Chat, projects, scheduler, browser & logos update (revision 3, 20 December 2026)
+
+- **Chat Projects:** create projects with a name, description and custom instructions; filter chats
+  by project, move conversations between projects, and prepend project instructions to every reply
+  and scheduled task in that project.
+- **Tasks, reminders & scheduling:** a Tasks panel adds reminders and scheduled AEDi prompts
+  (once / daily / weekly) with project assignment and Run now. While Fusion is unlocked, the app
+  scheduler claims due tasks atomically, runs prompts on the OpenCode engine (read-only Answer agent),
+  saves the result as a new chat in the task's project and logs it to `.ionity.ai`.
+- **In-app Browser:** Tauri WebView windows with Fusion's persistent cookie/session profile, launched
+  from the title bar, Chat header or navigation drawer. Quick-launch tiles for Canva, Figma, Gmail,
+  Google Drive, Google Calendar, Google Docs, GitHub, Slack, Notion, Linear, Stripe and Supabase plus
+  any URL.
+- **Official integration logos:** bundled brand marks on the connector catalog, installed connector
+  cards and In-app Browser tiles (`docs/INTEGRATION_LOGOS.md`).
+- **Compact AEDi runs:** run cards stay collapsed with a short summary and a **View report** link
+  that opens the full report in a modal.
+- **Speed:** Answer turns no longer start MCP connectors; AEDi/Agent attach only enabled connectors
+  that are online. The composer shows elapsed time while a turn runs.
+
 ## UX & engine update (revision 2, 20 December 2026)
 
 - **Full-bleed Chat:** navigation is now an edge-sliding drawer (a slim left-edge MENU tab takes no

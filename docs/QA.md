@@ -64,6 +64,24 @@ preview with local path, CLI output) and confirmed `get_canvas_overview` returne
 image, local locations and graph nodes. See [`../POC.md`](../POC.md) · [`../NEXT_STEPS.md`](../NEXT_STEPS.md)
 · [`CONNECTORS.md`](CONNECTORS.md).
 
+### 2b. Feature check on the packaged build (projects, tasks/scheduler, browser, logos, runs UI)
+
+Run against the final packaged `dist/IonityFusion.exe` on the same QA vault/workspace after the smoke
+run. **Result: 6 passed, 0 failed.**
+
+| # | Check | Verified |
+| --- | --- | --- |
+| 1 | Chat Projects | Created “QA Project X” with name, description and instructions; project saved, selected in the filter and the conversation assigned (project chip shown in Chat header) |
+| 2 | Scheduled task (automatic) | Added “Scheduled QA check 2” due now with prompt “Reply with exactly SCHEDULED_OK”; the App scheduler (25 s poll) claimed it, ran it through the OpenCode engine, saved the result chat and recorded `Completed · SCHEDULED_OK` with an **Open chat** link |
+| 3 | Run-now task | Added “Run now QA check 2” with prompt “Reply with exactly RUNNOW_OK”; **Run now** completed on the OpenCode engine (`Completed · RUNNOW_OK`, Open chat link) |
+| 4 | Official integration logos | Connectors → MCP Tools catalog rendered 23 official brand logos (Canva, Gmail, Google Drive, GitHub, Slack, Figma, Atlassian, Notion, Linear, Sentry, Stripe, Supabase, …), with Canva/Gmail/Drive/GitHub/Slack/Figma names present |
+| 5 | In-app Browser | Browser page showed 12 platform tiles and 12 logos; **Open in Fusion** on Canva returned immediately and opened a Fusion-owned WebView window (`Canva - Ionity Browser`) with the toast “Canva opened inside Fusion's in-app browser.” |
+| 6 | Compact AEDi runs | AEDi → Runs cards show only the summary/tags with a **View report →** link (no inline report markdown); clicking the link opens the full report in a modal with a Close button |
+
+The browser command was changed to create the WebView window on a background thread so the UI returns
+immediately for heavy sites. Scheduled task results refresh in the Tasks panel on Chat's 20 s poll (or
+immediately after Run now).
+
 ## 3. Chat / OpenCode engine verification notes
 
 - All three Chat modes call `opencode run --standalone --format json` (`opencode.rs::run_chat`).
@@ -119,7 +137,17 @@ were provided. The in-app Setup steps modal explains the required Google Cloud/F
   agent; AEDi/Agent follow Strict/Balanced/Speedy and path grants, but OpenCode is not additionally
   OS-sandboxed. The Canvas CLI runs inside allowed roots with a 60 s timeout.
 - Chat tool activity and text arrive when the OpenCode run returns (not streamed live yet; planned
-  in `NEXT_STEPS.md` P1).
+  in `NEXT_STEPS.md` P1). Each answer currently uses `opencode run --standalone` so the read-only
+  agent and provider bridge are honoured; engine boot adds several seconds per turn. OpenCode's
+  shared background service was measured faster on repeat calls but ignores per-turn config, so a
+  dedicated session server is the planned next speed-up.
+- The in-app browser uses WebView2/WebKitGTK's persistent Fusion profile; clearing individual site
+  cookies is done by signing out inside that site's window (a dedicated clear-browsing-data control
+  is a planned follow-up). MCP connector OAuth via `mcp-remote` still uses the consent flow it opens;
+  the in-app browser covers working inside Canva, Google, GitHub and other platforms with your own
+  session.
+- Scheduled tasks run while Fusion is unlocked; if the app is closed at the due time they run on the
+  next launch (one-off tasks remain due, recurring tasks roll to the next future slot).
 - Cloud backup stores one ciphertext document per backup (~900 KB encoded limit on the free plan).
 - ML is lightweight on-device online preference/retrieval learning, not neural model weight training.
 - Google Workspace remote connectors require your own Google OAuth Web client and enabled Google

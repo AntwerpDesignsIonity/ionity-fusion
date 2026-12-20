@@ -55,6 +55,45 @@ AEDi pipeline runs and provider **Test** buttons still use the native adapters i
 `get_canvas_overview`, `read_local_file`, `run_local_cli` and `open_terminal` validate every path
 against the active workspace, explicit path grants and Fusion's download folder (canonical paths).
 
+### Chat Projects and scheduled Tasks
+
+- **Projects** (`vault.projects`, `ChatProject`) hold a name, description and custom instructions.
+  `ChatSession.project_id` assigns a conversation; `save_project`/`new_chat`/`set_chat_project` keep the
+  mapping. `send_chat` prepends the project block to the system guidance, and the Chats popover can
+  filter by project, create/edit/delete projects and move conversations between them.
+- **Tasks** (`vault.tasks`, `ChatTask`) support a title, detail, optional project, optional `due_at`
+  (ISO-8601 UTC), recurrence (`once` / `daily` / `weekly`), a prompt and open/done status plus
+  `last_run_at`, `last_result` and `last_chat_id`.
+- **Scheduler:** while the vault is unlocked, `App.tsx` polls `run_due_tasks` every 25 s. Each due
+  task is claimed atomically first (`claim_task` advances recurring tasks or marks one-off tasks done)
+  so overlapping polls cannot double-run. Reminder-only tasks notify and complete; tasks with a
+  prompt run through `opencode::run_chat` in read-only Answer mode, inherit project instructions and
+  Fusion RAG context, create a new chat conversation in the task's project, record the result on the
+  task and append a `task` entry to `.ionity.ai`. `run_task_now` triggers the same path manually;
+  "Open chat" on a completed task jumps to its result conversation.
+
+### In-app Browser
+
+`open_app_browser` creates a Tauri `WebviewWindow` with `WebviewUrl::External` for any http/https URL
+(or focuses/navigates the existing window for that host). Windows uses WebView2 and Linux WebKitGTK
+with Fusion's application profile, so cookies and sign-ins for Canva, Google Drive/Gmail/Calendar/
+Docs, GitHub, Slack, Figma, Notion, Linear, Stripe, Supabase and other sites persist between launches
+on this device. The Browser page exposes a URL bar, quick-launch tiles with official logos, privacy
+notes and a shortcut to Connectors. MCP connectors remain the tool channel for AEDi/Agent; the
+in-app browser is for working inside those platforms with your own session.
+
+### Performance notes
+
+- `mcp_to_opencode` now attaches only connectors that are enabled **and** `online`, and read-only
+  Answer turns strip `mcp` from the OpenCode config entirely (the read-only agent cannot call MCP
+  tools, so starting `npx` servers for those turns was wasted startup time).
+- Chat turns still run `opencode run --standalone` for safety and per-turn provider bridging. Benchmarks
+  on this PC for a trivial DeepSeek reply: standalone ≈ 6.5–8.5 s (engine boot + model), OpenCode's
+  shared background service ≈ 6.1 s first call then ≈ 2.3 s, but the shared service ignores
+  `OPENCODE_CONFIG_CONTENT` (custom read-only agent and bridged providers), so Fusion deliberately
+  keeps standalone runs until a dedicated per-session server is implemented (streaming/perf item in
+  `NEXT_STEPS.md` P1).
+
 ### Navigation and layout
 
 The six-item navigation is an edge-sliding drawer: only a slim `MENU` tab sits on the left edge of the

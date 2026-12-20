@@ -21,6 +21,9 @@ memory with authenticated encryption and SHA-256 provenance.
 | **Hybrid RAG + semantic indexing** | Incremental index of workspace files into chunks/vectors; retrieval blends vector similarity and keyword coverage; active folder note latest entries injected as `[N]`; citations rendered in Chat. |
 | **Encrypted vault & portability** | AES-256-GCM + Argon2id; wrong passphrase rejected; encrypted `.ionityvault` export/import moves memories, chunks/vectors, chats, custom skills, ML state and Ionity Index snapshot without credentials. |
 | **Connections hub + spring-loaded Quick Scan** | Opening Connections scanned this PC and found 5 sources: OpenCode accounts (DeepSeek, GitHub Copilot, Google AI Ultra plan, OpenCode), local Ollama (14 models); auto-connected DeepSeek as Main AI; real Test returned `Connected to DeepSeek · deepseek/deepseek-flash — reply: OK`. Native Anthropic/Google/OpenAI-compatible/Ollama adapters plus OpenCode-account gateway implemented; same provider can be added twice with separate keys. |
+| **Projects, Tasks & scheduling** | Chat Projects with description + custom instructions, project filter and per-chat project assignment; Tasks panel with due date/time, once/daily/weekly recurrence, project, prompt, Run now, done/reopen, delete, due/overdue labels and result links. The app scheduler runs due prompts on the OpenCode engine and saves each result as a new chat in the project (logged to `.ionity.ai`). |
+| **In-app Browser + official logos** | Fusion-owned WebView windows with persistent cookies/sessions for Canva, Google Drive, Gmail, Google Calendar, Google Docs, GitHub, Slack, Figma, Notion, Linear, Stripe, Supabase and any URL. Official brand marks (bundled locally) appear on the connector catalog, installed connectors and browser tiles. |
+| **Compact AEDi reports** | AEDi runs list shows short cards (title, status, summary, agents, model, duration) with a **View report** link; the full Markdown report opens in a modal instead of expanding inline. |
 | **Full-bleed Chat + Canvas + edge navigation** | Navigation is an edge-sliding drawer (only a slim left-edge MENU tab takes space); Chat spans the full window with conversations in a popover; non-essential badges/logos removed. A docked **Canvas** shows searchable **Files**, workspace **Images**, a **Relations** graph (workspace, folders, `.ionity.ai` notes, files, memories, chat files) and a local **CLI** runner. File/note citations and tool chips open local previews with the exact absolute path, copy/reveal/open actions. |
 | **Whole Chat on the OpenCode engine** | Answer (read-only `fusion-answer` agent), AEDi and Agent modes all execute through `opencode run --standalone --format json`; JSONL tool events become tool chips and Canvas file links. OpenCode accounts run natively; other provider connections are bridged into the engine via `OPENCODE_CONFIG_CONTENT`. Answer can open documents with read/glob/grep/list; AEDi/Agent add edits, shell/CLI and MCP tools under Strict/Balanced/Speedy. |
 | **AEDi agent layer** | Separate AEDi role (inherits or overrides Main AI), five built-in sub-agents, real `Run review` (Code Reviewer + Security Reviewer) and `Enrich folder` (Librarian) runs completed via connected model; run cards + `aedi` entries appended to `.ionity.ai`; hourly budget; opt-in post-index automation. |
@@ -50,8 +53,10 @@ same features; Windows-only NSIS installer branding does not apply on Linux.
 - **TypeScript + Vite build:** passed.
 - **End-to-end UI smoke (`qa/smoke.mjs`):** 18 passed, 0 failed on the Windows build, using real
   OpenCode connected accounts, real MCP package + JSON-RPC call, real Ionity Index API, real Chat
-  tool execution and local previews, a real Canvas CLI run, and real encrypted export/import. See
-  `docs/QA.md`.
+  tool execution and local previews, a real Canvas CLI run, and real encrypted export/import.
+- **Feature check (`Browser`, projects, tasks/scheduler, logos, compact reports):** 6 checks passed on
+  the same packaged build, including an automatic due-task run, a Run-now task, opening Canva in the
+  in-app browser and opening an AEDi report modal. See `docs/QA.md`.
 - **Deliverables:** `dist/IonityFusion.exe` (portable + `resources/`) and
   `dist/Ionity Fusion_1.0.0_x64-setup.exe` (NSIS installer), checksums in `dist/SHA256SUMS.txt`.
 - **GitHub:** public source repo (`AntwerpDesignsIonity/ionity-fusion`) and private mirror
