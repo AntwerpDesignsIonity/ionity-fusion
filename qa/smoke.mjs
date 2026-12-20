@@ -331,7 +331,7 @@ await step("Chat Canvas: files, images, relations and local CLI", async () => {
   await page.locator(".canvas-tab", { hasText: "Files" }).click();
   await page.locator(".canvas-file-row", { hasText: "README.md" }).first().click();
   await page.locator(".canvas-file-path").waitFor({ timeout: 8000 });
-  const localPath = await page.locator(".canvas-file-path").innerText();
+  const localPath = (await page.locator(".canvas-file-path").textContent()) ?? "";
   const norm = (p) => p.replace(/\\/g, "/").toLowerCase();
   if (!norm(localPath).includes(norm(WORKSPACE))) throw new Error(`local path not shown: ${localPath}`);
   await page.locator(".canvas-preview-content").getByText("Naledi Logistics", { exact: false }).first().waitFor({ timeout: 8000 });

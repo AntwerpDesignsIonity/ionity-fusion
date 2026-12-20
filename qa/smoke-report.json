@@ -1,0 +1,97 @@
+{
+  "ranAt": "2026-12-20T14:48:13.280Z",
+  "passed": 17,
+  "failed": 1,
+  "results": [
+    {
+      "name": "onboarding and vault creation",
+      "ok": true,
+      "detail": "sidebar: Home · Chat · Workspace · AEDi · Connections · Settings"
+    },
+    {
+      "name": "workspace, indexer, folder notes",
+      "ok": true,
+      "detail": "6 files, 6 chunks, 3 folder notes"
+    },
+    {
+      "name": "RAG hero search",
+      "ok": true,
+      "detail": "File · export interface User { id: string; email: string; role: \"admin\" | \"operator\" | \"viewer\"; …"
+    },
+    {
+      "name": "workspace, note viewer and append",
+      "ok": true,
+      "detail": "note appended"
+    },
+    {
+      "name": "memory & RAG tab: memories, links, retrieval",
+      "ok": true,
+      "detail": "top hit: Memory · Client communication preference"
+    },
+    {
+      "name": "Connections: spring-loaded Quick Scan auto-connects best source as Main AI",
+      "ok": true,
+      "detail": "5 sources; auto-assigned: Active: deepseek-flash"
+    },
+    {
+      "name": "Connections: assign AEDi from connected account and test Main AI role",
+      "ok": true,
+      "detail": "Connected to DeepSeek · deepseek/deepseek-flash — reply: OK · AEDi card: AEDi · Agent runtime Own model Pipeline agent for reviews, debugging, QA and folder enrichment. Leave empty to inherit Main AI. Provider Inh"
+    },
+    {
+      "name": "MCP: install, connect, deep test (tools/call)",
+      "ok": true,
+      "detail": "MCP test passed · 2025-06-18 · 5 ms · tools/call: read_graph"
+    },
+    {
+      "name": "Ionity Index sync and live RAG query",
+      "ok": true,
+      "detail": "snapshot synced; live query returned 6 hit(s)"
+    },
+    {
+      "name": "AEDi page: agents, real review run and enrich",
+      "ok": true,
+      "detail": "2 run cards visible"
+    },
+    {
+      "name": "AEDi automation, skills tab and custom skill",
+      "ok": true,
+      "detail": "automation + skills verified"
+    },
+    {
+      "name": "Chat: AEDi mode with grounded citations",
+      "ok": true,
+      "detail": "citations: [1] export interface User { id: string; email: string; role: \"admin\" | \"operator\" | \"viewer\"; … · src/auth.ts | [M1] Client communication preference | [2] Portal architecture · docs/architecture.md | [3] Naledi Logistics"
+    },
+    {
+      "name": "Chat: Main AI uses Ionity Index context",
+      "ok": true,
+      "detail": "[I] cited; answer mentions index.ionity.co.za: true"
+    },
+    {
+      "name": "Chat Canvas: files, images, relations and local CLI",
+      "ok": false,
+      "detail": "local path not shown: C:\\Users\\Johan PC\\AppData\\Local\\Temp\\ionity-fusion-qa-Poy8HO\\workspace\\README.md"
+    },
+    {
+      "name": "ML online learning from chat feedback",
+      "ok": true,
+      "detail": "AEDi learned from your feedback · RAG blend 64% vector / 36% keyword · 1 stripped example in ml/ and the learning-profile memory. · examples=1, vector=64%"
+    },
+    {
+      "name": "Settings: download folder, vault tab and legal pack",
+      "ok": true,
+      "detail": "custom download dir active at C:/Users/JOHANP~1/AppData/Local/Temp/ionity-fusion-qa-Poy8HO/custom-downloads; Ionity Index legal snapshot readable"
+    },
+    {
+      "name": "encrypted export/import and wrong passphrase rejection",
+      "ok": true,
+      "detail": "export 419781 bytes · 3 memories, 6 chunks, 1 custom skills · import ok (6 chunks) · wrong passphrase rejected"
+    },
+    {
+      "name": "lock, wrong passphrase, unlock and dark theme",
+      "ok": true,
+      "detail": "lock/unlock and dark theme verified"
+    }
+  ]
+}

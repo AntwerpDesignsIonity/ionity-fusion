@@ -25,7 +25,12 @@ proof of concept to a signed, fully automated, production-grade product.
 
 3. **Live remote MCP OAuth tests**
    - Verify GitHub official remote (`https://api.githubcopilot.com/mcp/`) in browser OAuth and with a
-     PAT header; verify Notion, Linear, Sentry, Stripe, Supabase endpoints with real accounts.
+     PAT header; verify Canva, Slack, Figma, Atlassian, Notion, Linear, Sentry, Stripe and Supabase
+     endpoints with real accounts.
+   - Create a Google OAuth Web client with **Use this client for an AI-powered agent**, register the
+     fixed callback URIs `http://localhost:45101–45109/oauth/callback`, enable the Google Workspace
+     MCP services/APIs, then sign in to Gmail, Drive, Calendar, Docs, Sheets, Tasks, Chat, Slides and
+     People connectors and verify read/write scopes (see `docs/CONNECTORS.md`).
    - Confirm `mcp-remote` session persistence under `<download dir>/mcp-auth`, token revocation on
      connector removal, and timeout/error UX.
    - Add a live MCP OAuth test checklist and capture connector tool lists as evidence.
@@ -121,7 +126,8 @@ proof of concept to a signed, fully automated, production-grade product.
 | Google OAuth Desktop client ID + secret | Ionity/Johan | Live Google Sign-In |
 | Firebase project (Web API key, project ID, Firestore, Google provider enabled, rules) | Ionity/Johan | Live cloud backup |
 | GitHub org permissions / Actions secrets | Ionity | CI + signed releases |
-| Test accounts for Notion, Linear, Sentry, Stripe, Supabase, GitHub OAuth | Ionity | Live remote MCP OAuth verification |
+| Test accounts for Canva, Slack, Figma, Atlassian, Notion, Linear, Sentry, Stripe, Supabase, GitHub OAuth | Ionity | Live remote MCP OAuth verification |
+| Google OAuth Web client for Workspace MCP (AI-powered agent setting, redirect URIs 45101–45109, APIs/MCP services enabled) | Ionity/Johan | Live Gmail, Drive, Calendar, Docs, Sheets, Tasks, Chat, Slides, People connectors |
 | Decision: AED 900 vs AED 990 licence wording | Rights-Holder | Licence text consistency |
 | Decision: cloud region (`africa-south1` recommended) | Ionity | POPIA-aligned Firebase setup |
 
@@ -134,6 +140,8 @@ proof of concept to a signed, fully automated, production-grade product.
   runs tests, produces `IonityFusion-linux-x64`, `.deb` and `.AppImage` with `SHA256SUMS.txt`, and
   attaches them to the same GitHub Release (manual dispatch with tag `v1.0.0` or on `v*` tags).
 - `scripts/bootstrap.sh` + `scripts/build-opencode.sh` — Linux one-command bootstrap and engine build.
+  When GitHub Actions is unavailable, the same steps can run inside an `ubuntu:22.04` Docker container
+  and the resulting `.deb`/`.AppImage`/portable binary are attached to the GitHub Release.
 - **Linux P0 follow-ups:** interactive `.deb`/AppImage QA on Ubuntu 22.04/24.04 + Fedora, AppImage
   sandbox/FUSE verification, desktop file association for `.ai`/`.ionity.ai`, and Linux code-signing /
   repository hosting (APT repo / Flathub) for production.
