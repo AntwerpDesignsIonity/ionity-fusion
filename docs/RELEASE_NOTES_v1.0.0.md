@@ -5,6 +5,26 @@
 The software of 2027: a native-AI desktop workspace for Windows and Linux where every folder carries
 an append-only `.ionity.ai` memory, AEDi acts as the agentic runtime, and Main AI orchestrates.
 
+## Capture extension, offline OCR, native bridge & OpenCode attachments (revision 4, 20 December 2026)
+
+- **Chrome / Edge Capture extension (`IonityFusion-chrome-extension.zip`):** Manifest V3 side panel
+  with page/selection/visible-tab capture, on-demand offline Tesseract.js OCR (`eng` + `afr` bundled,
+  no remote code) and a right-click "Send selection to Ionity Fusion" action. Pinned extension ID;
+  load unpacked on Chrome, Edge or Brave.
+- **Native messaging bridge (`IonityFusion.exe --native-bridge`):** framed JSON on stdin/stdout, no
+  open port. Captures are written to `<active workspace>/inbox/` as Markdown + screenshot and logged
+  as a `capture` entry in the root `.ionity.ai`. The Windows installer registers the host for
+  Chrome/Edge/Chromium/Brave; `scripts/install-native-host.ps1` / `.sh` cover portable/Linux setups.
+- **Chat attachments:** attach up to 8 local files per turn; paths are validated against the
+  workspace, grants and downloads, passed to the OpenCode engine with its native `--file` flag, and
+  shown as clickable Canvas chips on the message.
+- **OpenCode coverage documented:** README now lists which OpenCode engine functions Fusion exposes
+  and which upstream CLI surfaces (TUI/ACP/machine/pair/share/plugin manager) are intentionally not
+  copied into the branded UI — the full engine binary remains in `resources/opencode/`.
+- **Fixes from live testing:** bridge detects Chrome's extension-origin argument; extension requests
+  `<all_urls>` host access for `captureVisibleTab` + scripting; in-app browser opens on a background
+  thread so the UI returns immediately.
+
 ## Chat, projects, scheduler, browser & logos update (revision 3, 20 December 2026)
 
 - **Chat Projects:** create projects with a name, description and custom instructions; filter chats

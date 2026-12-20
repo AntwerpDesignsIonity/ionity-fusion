@@ -9,8 +9,8 @@ in the OS temp folder and are **not** committed (no dummy data ships with the ap
 | Check | Command | Result |
 | --- | --- | --- |
 | TypeScript strict typecheck + Vite production build | `npm run build` | Pass |
-| Rust unit + integration tests (Windows) | `cargo test --manifest-path src-tauri/Cargo.toml` | **27 passed, 0 failed, 1 ignored** (ignored = live `npx` MCP handshake, covered by UI) |
-| Rust tests (Linux x64, Ubuntu 22.04 container) | `cargo test --manifest-path src-tauri/Cargo.toml` | **27 passed, 0 failed, 1 ignored** |
+| Rust unit + integration tests (Windows) | `cargo test --manifest-path src-tauri/Cargo.toml` | **29 passed, 0 failed, 1 ignored** (ignored = live `npx` MCP handshake, covered by UI; new tests cover native message framing, inbox/`.ionity.ai` capture writes and bridge path validation) |
+| Rust tests (Linux x64, Ubuntu 22.04 container) | `cargo test --manifest-path src-tauri/Cargo.toml` | **29 passed, 0 failed, 1 ignored** |
 | Linux engine + bundles | `scripts/build-opencode.sh` (Bun 1.4.4, linux-x64) + `SKIP_ENGINE=1 bash scripts/bootstrap.sh` | Engine built (260 MB); `Ionity Fusion_1.0.0_amd64.deb` 129.1 MiB, `Ionity Fusion_1.0.0_amd64.AppImage` 193.4 MiB, portable ELF 9.8 MiB |
 
 Rust tests cover vault crypto (AES-256-GCM / Argon2id / portable export), `.ionity.ai` append-only
@@ -82,6 +82,44 @@ The browser command was changed to create the WebView window on a background thr
 immediately for heavy sites. Scheduled task results refresh in the Tasks panel on Chat's 20 s poll (or
 immediately after Run now).
 
+### 2c. Chrome/Edge extension + offline OCR + native bridge check
+
+Run with Playwright's bundled Chromium (extension loaded unpacked at pinned ID
+`opojoiifndlojbpiknledokhlcfinahn` — see manifest) against a local test page with large text, using the
+packaged `dist/IonityFusion.exe --native-bridge` registered through
+`scripts/install-native-host.ps1`. **Result: 5 passed, 0 failed** (`qa/extension-smoke.mjs`).
+
+| # | Check | Verified |
+| --- | --- | --- |
+| 1 | Extension loads + bridge ping | Side panel loaded at the pinned extension ID; native bridge replied `ok` (`Fusion connected`) |
+| 2 | Capture page + screenshot | Extracted title “Canva Brand Board — OCR Test”, URL, 65 chars of page text and a 42 KB PNG screenshot from the active tab |
+| 3 | Offline OCR on screenshot | Bundled Tesseract.js (`eng`) ran locally in the extension (`OCR finished · 63 chars`) and extracted “IONITY FUSION / OCR TEST 2027 / Canva design captured inside Chrome” |
+| 4 | Send to Fusion | Native bridge wrote `inbox/<timestamp>-canva-brand-board-ocr-test.md` + `.png` into the active workspace and appended a `capture` entry to the root `.ionity.ai` |
+| 5 | Save-as-files fallback | Fallback download button enabled (Markdown + screenshot to `Downloads/Ionity Captures/`) |
+
+A direct framed-JSON test of `IonityFusion.exe --native-bridge` (ping + selection capture) also
+returned exit 0, wrote the Markdown capture and logged the `.ionity.ai` entry. Chrome-branded
+`--load-extension` is restricted on recent Chrome builds; the check uses Playwright's Chromium, while
+the extension itself is a standard MV3 package for Chrome, Edge and Brave (load unpacked or unzip
+`IonityFusion-chrome-extension.zip`).
+
+> Note: the extension manifest was corrected during testing to request `<all_urls>` host permission
+> (Chrome requires `<all_urls>` or an activeTab user gesture for `captureVisibleTab` + scripted page
+> extraction), and the bridge detects Chrome's `chrome-extension://…` origin argument because Chrome
+> launches the native host without CLI flags.
+
+### 2d. Chat `--file` attachment check (final packaged build)
+
+- **Outside path rejected:** invoking `send_chat` with `C:/Windows/win.ini` as an attachment returned
+  the canonical-path rejection (`outside your workspace…`).
+- **Local file attachment:** attached `attachment-check.txt` from the QA workspace with prompt “Reply
+  with the token from the attached file only.”; the OpenCode engine read the file through repeated
+  `--file` flags and answered `ATTACHMENT-TOKEN-2027` in **3.9 s** (Answer mode, Fusion context off).
+  The user message stored `attachments: ["…\\workspace\\attachment-check.txt"]`.
+- **UI:** after reloading the app, the Chat message showed the clickable **attachment-check.txt**
+  Canvas chip. Repeated `--file` with two files was also verified directly through the OpenCode CLI
+  (`ALPHA-TOKEN-11, BETA-TOKEN-22`).
+
 ## 3. Chat / OpenCode engine verification notes
 
 - All three Chat modes call `opencode run --standalone --format json` (`opencode.rs::run_chat`).
@@ -146,6 +184,11 @@ were provided. The in-app Setup steps modal explains the required Google Cloud/F
   is a planned follow-up). MCP connector OAuth via `mcp-remote` still uses the consent flow it opens;
   the in-app browser covers working inside Canva, Google, GitHub and other platforms with your own
   session.
+- The capture extension is distributed as an unpacked folder/zip (not yet on the Chrome Web Store /
+  Edge Add-ons). OCR currently runs in the extension (English/Afrikaans); OCR inside Canvas for
+  workspace images/PDFs and Chrome Store publishing remain in `NEXT_STEPS.md` P1 item 9.
+- Chat attachments (`--file`) accept up to 8 local files per turn from the workspace, explicit path
+  grants or the download folder; larger images/PDFs are processed by the selected model/provider.
 - Scheduled tasks run while Fusion is unlocked; if the app is closed at the due time they run on the
   next launch (one-off tasks remain due, recurring tasks roll to the next future slot).
 - Cloud backup stores one ciphertext document per backup (~900 KB encoded limit on the free plan).

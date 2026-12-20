@@ -1,4 +1,10 @@
-// Temporary end-to-end check for the Chrome/Edge extension + offline OCR + native bridge + Chat attachments.
+// Ionity Fusion Capture — Chrome/Chromium extension end-to-end smoke test (offline OCR + native bridge).
+// Prerequisites:
+//   1. Register the native host for the packaged app: pwsh scripts\install-native-host.ps1 -ExePath ..\dist\IonityFusion.exe
+//   2. Set IONITY_EXT_WORKSPACE to a throwaway workspace path and write %APPDATA%\com.ionity.fusion\settings.json
+//      with {"active_workspace":"<that path>"} (the bridge reads settings.json; no vault unlock needed).
+//   3. Optional: IONITY_CHROMIUM=<path to Chromium/Chrome executable that allows --load-extension>.
+//      Playwright's bundled Chromium (npx playwright install chromium) is recommended.
 import { chromium } from "playwright-core";
 import http from "node:http";
 import fs from "node:fs";
@@ -37,7 +43,7 @@ async function check(name, fn) {
 
 try {
   context = await chromium.launchPersistentContext(profile, {
-    executablePath: "C:/Users/Johan PC/AppData/Local/ms-playwright/chromium-1248/chrome-win64/chrome.exe",
+    executablePath: process.env.IONITY_CHROMIUM || "C:/Users/Johan PC/AppData/Local/ms-playwright/chromium-1248/chrome-win64/chrome.exe",
     headless: false,
     args: [
       `--disable-extensions-except=${EXT}`,
@@ -53,7 +59,8 @@ try {
 
   const panel = await context.newPage();
   await panel.goto(`chrome-extension://${EXT_ID}/sidepanel.html`, { waitUntil: "domcontentloaded" });
-  await panel.waitForTimeout(1200);
+  await panel.waitForFunction(() => document.getElementById("bridgeStatus")?.textContent !== "Checking…", null, { timeout: 15000 }).catch(() => {});
+  await panel.waitForTimeout(300);
 
   await check("Extension loads at pinned ID and sees native bridge", async () => {
     const badge = await panel.locator("#bridgeStatus").textContent();
@@ -123,7 +130,7 @@ try {
   console.error("EXTENSION CHECK ERROR:", err?.message || err);
   results.push({ name: "harness", ok: false });
 } finally {
-  try { await context?.close(); } catch { /* ignore */ }
+  try { await Promise.race([context?.close(), new Promise((r) => setTimeout(r, 2500))]); } catch { /* ignore */ }
   try { server.close(); } catch { /* ignore */ }
   try { fs.rmSync(profile, { recursive: true, force: true }); } catch { /* ignore */ }
 }

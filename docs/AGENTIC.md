@@ -72,6 +72,21 @@ against the active workspace, explicit path grants and Fusion's download folder 
   task and append a `task` entry to `.ionity.ai`. `run_task_now` triggers the same path manually;
   "Open chat" on a completed task jumps to its result conversation.
 
+### Chat attachments and capture bridge
+
+- `send_chat` accepts up to 8 attachment paths, canonicalizes and validates them against the active
+  workspace, explicit grants and the download folder, and passes them to `opencode::run_chat` which
+  emits repeated `--file <path>` arguments to the OpenCode engine. Attachments are stored on the user
+  `ChatMessage.attachments` and rendered as clickable Canvas chips.
+- `src-tauri/src/bridge.rs` implements Chrome/Edge native messaging (`ionity-fusion --native-bridge`
+  or when Chrome launches the exe with a `chrome-extension://<id>/` origin argument). It reads
+  4-byte length-prefixed JSON from stdin, handles `ping` and `capture`, writes Markdown + optional
+  screenshot into `<active workspace>/inbox/`, appends a `capture` entry (files, source URL, kind,
+  excerpt) to `.ionity.ai`, and falls back to the download folder if no workspace is open.
+- `chrome-extension/` is the Manifest V3 side panel: page/selection/screenshot capture, on-demand
+  offline Tesseract.js OCR (`eng`, `afr`), native messaging send, right-click selection send and a
+  downloads fallback. The pinned extension ID is `opojoiifndlojbpiknledokhlcfinahn`.
+
 ### In-app Browser
 
 `open_app_browser` creates a Tauri `WebviewWindow` with `WebviewUrl::External` for any http/https URL

@@ -40,3 +40,19 @@ node qa/smoke.mjs
 Requirements: Node 24, Playwright-core (`npm install`), an OpenCode engine with at least one
 connected account (the test auto-connects the best OpenCode account it finds), internet access for
 MCP package download and Ionity Index sync. The test never stores API keys in the repository.
+
+## Extension smoke test (`extension-smoke.mjs`)
+
+Drives the real Chrome/Chromium extension against a local test page and the packaged native bridge:
+
+1. `pwsh scripts\install-native-host.ps1 -ExePath ..\dist\IonityFusion.exe`
+2. Create a throwaway workspace folder and point
+   `%APPDATA%\com.ionity.fusion\settings.json` at it: `{"active_workspace":"<path>"}` (no vault unlock
+   needed for the bridge).
+3. `$env:IONITY_EXT_WORKSPACE = "<path>"; node qa\extension-smoke.mjs`
+
+Optional: set `IONITY_CHROMIUM` to a Chromium/Chrome executable that accepts `--load-extension`
+(Playwright's bundled Chromium via `npx playwright install chromium` works; recent branded Chrome
+builds restrict `--load-extension`). The test checks bridge ping, page + screenshot capture, offline
+Tesseract OCR, Send to Fusion (`inbox/` + `.ionity.ai`) and the save-as-files fallback. It writes
+only to the OS temp folder and the throwaway workspace.

@@ -22,6 +22,8 @@ memory with authenticated encryption and SHA-256 provenance.
 | **Encrypted vault & portability** | AES-256-GCM + Argon2id; wrong passphrase rejected; encrypted `.ionityvault` export/import moves memories, chunks/vectors, chats, custom skills, ML state and Ionity Index snapshot without credentials. |
 | **Connections hub + spring-loaded Quick Scan** | Opening Connections scanned this PC and found 5 sources: OpenCode accounts (DeepSeek, GitHub Copilot, Google AI Ultra plan, OpenCode), local Ollama (14 models); auto-connected DeepSeek as Main AI; real Test returned `Connected to DeepSeek · deepseek/deepseek-flash — reply: OK`. Native Anthropic/Google/OpenAI-compatible/Ollama adapters plus OpenCode-account gateway implemented; same provider can be added twice with separate keys. |
 | **Projects, Tasks & scheduling** | Chat Projects with description + custom instructions, project filter and per-chat project assignment; Tasks panel with due date/time, once/daily/weekly recurrence, project, prompt, Run now, done/reopen, delete, due/overdue labels and result links. The app scheduler runs due prompts on the OpenCode engine and saves each result as a new chat in the project (logged to `.ionity.ai`). |
+| **Chrome/Edge Capture extension + offline OCR + native bridge** | Manifest V3 side-panel extension (`chrome-extension/`, pinned ID) captures page/selection/screenshot, runs on-demand local Tesseract.js OCR (`eng` + `afr`, bundled, no remote code) and sends captures via Chrome Native Messaging to `IonityFusion.exe --native-bridge`; the bridge writes `inbox/` Markdown + PNG and appends a `capture` entry to `.ionity.ai` (no open port). Installer registers the host for Chrome/Edge/Chromium/Brave; portable scripts included; release asset `IonityFusion-chrome-extension.zip`. Verified 5/5 in real Chromium: bridge ping, page+screenshot capture, OCR text extraction, send-to-Fusion inbox/note and fallback. |
+| **Chat `--file` attachments** | Paperclip picker attaches up to 8 local files (workspace/grants/downloads, validated canonical paths); files are passed to OpenCode with repeated `--file` flags, stored on the user message as clickable Canvas chips, and verified with DeepSeek (two attached files read and summarised correctly). |
 | **In-app Browser + official logos** | Fusion-owned WebView windows with persistent cookies/sessions for Canva, Google Drive, Gmail, Google Calendar, Google Docs, GitHub, Slack, Figma, Notion, Linear, Stripe, Supabase and any URL. Official brand marks (bundled locally) appear on the connector catalog, installed connectors and browser tiles. |
 | **Compact AEDi reports** | AEDi runs list shows short cards (title, status, summary, agents, model, duration) with a **View report** link; the full Markdown report opens in a modal instead of expanding inline. |
 | **Full-bleed Chat + Canvas + edge navigation** | Navigation is an edge-sliding drawer (only a slim left-edge MENU tab takes space); Chat spans the full window with conversations in a popover; non-essential badges/logos removed. A docked **Canvas** shows searchable **Files**, workspace **Images**, a **Relations** graph (workspace, folders, `.ionity.ai` notes, files, memories, chat files) and a local **CLI** runner. File/note citations and tool chips open local previews with the exact absolute path, copy/reveal/open actions. |
@@ -46,7 +48,7 @@ same features; Windows-only NSIS installer branding does not apply on Linux.
 
 ## 2. Verification summary
 
-- **Rust tests:** 27 passed, 0 failed, 1 ignored (live npx test; covered by UI). Includes crypto, note
+- **Rust tests:** 29 passed, 0 failed, 1 ignored (live npx test; covered by UI). Includes crypto, note
   chain, tamper detection, retrieval, indexer, provider role resolution, AEDi seeding, Ionity Index
   context, cloud PKCE/callback parsing, ML redaction/default weights, OpenCode JSONL tool-event
   parsing/path confinement, provider bridging and the expanded connector catalog.
@@ -57,6 +59,10 @@ same features; Windows-only NSIS installer branding does not apply on Linux.
 - **Feature check (`Browser`, projects, tasks/scheduler, logos, compact reports):** 6 checks passed on
   the same packaged build, including an automatic due-task run, a Run-now task, opening Canva in the
   in-app browser and opening an AEDi report modal. See `docs/QA.md`.
+- **Extension check (real Chromium + packaged bridge):** 5 passed, 0 failed — bridge connected,
+  page + screenshot captured, offline Tesseract OCR extracted the page text, capture landed in
+  `inbox/` + `.ionity.ai`, save-as-files fallback ready. A direct `--native-bridge` framed-JSON test
+  also passed, and repeated `opencode run --file` attachments were verified with DeepSeek.
 - **Deliverables:** `dist/IonityFusion.exe` (portable + `resources/`) and
   `dist/Ionity Fusion_1.0.0_x64-setup.exe` (NSIS installer), checksums in `dist/SHA256SUMS.txt`.
 - **GitHub:** public source repo (`AntwerpDesignsIonity/ionity-fusion`) and private mirror
