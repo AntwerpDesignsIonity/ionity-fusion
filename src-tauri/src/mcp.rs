@@ -50,6 +50,55 @@ fn field(key: &str, label: &str, placeholder: &str, secret: bool, required: bool
     }
 }
 
+fn oauth_remote(id: &str, name: &str, category: &str, url: &str, description: &str, website: &str) -> McpTemplate {
+    McpTemplate {
+        id: id.into(),
+        name: name.into(),
+        category: category.into(),
+        description: description.into(),
+        needs_workspace: false,
+        fields: vec![field("header", "Authorization header (optional)", "Leave blank for browser OAuth", true, false, "", "Leave blank: mcp-remote opens your browser to authorise the service. Paste a Bearer token only if the service uses token auth instead.")],
+        command_preview: format!("npx -y mcp-remote {url}"),
+        website: website.into(),
+        badge: "OAuth".into(),
+    }
+}
+
+/// Google Workspace official remote MCP servers use Google OAuth with a pre-registered client.
+/// Each connector gets its own fixed loopback callback port so the redirect URIs can be registered once.
+fn google_workspace_template(id: &str, name: &str, url: &str, port: u16, description: &str, website: &str) -> McpTemplate {
+    McpTemplate {
+        id: id.into(),
+        name: format!("{name} (Google Workspace remote)"),
+        category: "Google Workspace".into(),
+        description: format!("{description} Uses Google's official remote MCP server. Create one Google OAuth Web client, add http://localhost:{port}/oauth/callback to its Authorized redirect URIs, and paste the client ID and secret below. Google may ask you to approve sensitive actions in the browser."),
+        needs_workspace: false,
+        fields: vec![
+            field("client_id", "Google OAuth client ID", "1234567890-abc.apps.googleusercontent.com", false, true, "MCP_OAUTH_CLIENT_ID", "From Google Cloud Console → Google Auth Platform → Clients. Select “Use this client for an AI-powered agent”."),
+            field("client_secret", "Google OAuth client secret", "GOCSPX-…", true, true, "MCP_OAUTH_CLIENT_SECRET", &format!("Stored encrypted in your vault. Register this redirect URI on the OAuth client: http://localhost:{port}/oauth/callback")),
+        ],
+        command_preview: format!("npx -y mcp-remote {url} {port} --static-oauth-client-info <client> --authorize-param access_type=offline"),
+        website: website.into(),
+        badge: "Google OAuth".into(),
+    }
+}
+
+/// (remote MCP URL, fixed OAuth callback port) for Google Workspace official remote servers.
+fn google_mcp_endpoint(template_id: &str) -> Option<(&'static str, u16)> {
+    match template_id {
+        "google-gmail" => Some(("https://gmailmcp.googleapis.com/mcp/v1", 45101)),
+        "google-drive" => Some(("https://drivemcp.googleapis.com/mcp/v1", 45102)),
+        "google-calendar" => Some(("https://calendarmcp.googleapis.com/mcp/v1", 45103)),
+        "google-docs" => Some(("https://docsmcp.googleapis.com/mcp/v1", 45104)),
+        "google-sheets" => Some(("https://sheetsmcp.googleapis.com/mcp/v1", 45105)),
+        "google-tasks" => Some(("https://tasksmcp.googleapis.com/mcp/v1", 45106)),
+        "google-chat" => Some(("https://chatmcp.googleapis.com/mcp/v1", 45107)),
+        "google-slides" => Some(("https://slidesmcp.googleapis.com/mcp/v1", 45108)),
+        "google-people" => Some(("https://people.googleapis.com/mcp/v1", 45109)),
+        _ => None,
+    }
+}
+
 pub fn catalog() -> Vec<McpTemplate> {
     vec![
         McpTemplate {
@@ -223,6 +272,19 @@ pub fn catalog() -> Vec<McpTemplate> {
             website: "https://supabase.com/docs/guides/getting-started/mcp".into(),
             badge: "OAuth".into(),
         },
+        oauth_remote("canva-remote", "Canva (official remote)", "Design", "https://mcp.canva.com/mcp", "Official Canva MCP server for designs, folders, brand assets and Canva docs. Connect opens your browser for Canva OAuth and stores the session in Fusion's mcp-auth cache.", "https://www.canva.com/help/mcp-agent-setup/"),
+        oauth_remote("slack-remote", "Slack (official remote)", "Communication", "https://mcp.slack.com/mcp", "Official Slack remote MCP server for channels, messages, search and collaboration context. Connect opens your browser for Slack OAuth.", "https://docs.slack.dev/"),
+        oauth_remote("figma-remote", "Figma (official remote)", "Design", "https://mcp.figma.com/mcp", "Official Figma remote MCP server for design files, frames, components and variables. Connect opens your browser for Figma OAuth.", "https://developers.figma.com/docs/figma-mcp-server/"),
+        oauth_remote("atlassian-remote", "Atlassian Jira & Confluence (official remote)", "Developer", "https://mcp.atlassian.com/v1/mcp", "Official Atlassian remote MCP server for Jira issues, Confluence pages and project context. Connect opens your browser for Atlassian OAuth.", "https://developer.atlassian.com/platform/remote-mcp-server/"),
+        google_workspace_template("google-gmail", "Gmail", "https://gmailmcp.googleapis.com/mcp/v1", 45101, "Search, read and draft email in Gmail through Google's official remote MCP server.", "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server"),
+        google_workspace_template("google-drive", "Google Drive", "https://drivemcp.googleapis.com/mcp/v1", 45102, "Search, read and manage Google Drive files through Google's official remote MCP server.", "https://developers.google.com/workspace/drive/api/guides/configure-mcp-server"),
+        google_workspace_template("google-calendar", "Google Calendar", "https://calendarmcp.googleapis.com/mcp/v1", 45103, "List and schedule Google Calendar events through Google's official remote MCP server.", "https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server"),
+        google_workspace_template("google-docs", "Google Docs", "https://docsmcp.googleapis.com/mcp/v1", 45104, "Read and work with Google Docs through Google's official remote MCP server.", "https://developers.google.com/workspace/docs/api/guides/configure-mcp-server"),
+        google_workspace_template("google-sheets", "Google Sheets", "https://sheetsmcp.googleapis.com/mcp/v1", 45105, "Read and update Google Sheets through Google's official remote MCP server.", "https://developers.google.com/workspace/sheets/api/guides/configure-mcp-server"),
+        google_workspace_template("google-tasks", "Google Tasks", "https://tasksmcp.googleapis.com/mcp/v1", 45106, "Create and manage Google Tasks through Google's official remote MCP server.", "https://developers.google.com/workspace/tasks/guides/configure-mcp-server"),
+        google_workspace_template("google-chat", "Google Chat", "https://chatmcp.googleapis.com/mcp/v1", 45107, "Search and interact with Google Chat spaces through Google's official remote MCP server.", "https://developers.google.com/workspace/chat/api/guides/configure-mcp-server"),
+        google_workspace_template("google-slides", "Google Slides", "https://slidesmcp.googleapis.com/mcp/v1", 45108, "Read and build Google Slides presentations through Google's official remote MCP server.", "https://developers.google.com/workspace/slides/api/guides/configure-mcp-server"),
+        google_workspace_template("google-people", "Google Contacts (People API)", "https://people.googleapis.com/mcp/v1", 45109, "Look up Google Contacts and directory profiles through Google's official remote MCP server.", "https://developers.google.com/people/v1/configure-mcp-server"),
         McpTemplate {
             id: "remote-mcp".into(),
             name: "Remote MCP link (URL + browser OAuth)".into(),
@@ -281,7 +343,25 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
             }
             vec!["npx".into(), "-y".into(), "@modelcontextprotocol/server-gdrive".into()]
         }
-        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "remote-mcp" => {
+        id if google_mcp_endpoint(id).is_some() => {
+            let (url, port) = google_mcp_endpoint(id).ok_or_else(|| anyhow!("Unknown Google Workspace MCP endpoint."))?;
+            env.insert("MCP_OAUTH_CLIENT_ID".into(), require("client_id")?);
+            env.insert("MCP_OAUTH_CLIENT_SECRET".into(), require("client_secret")?);
+            vec![
+                "npx".into(),
+                "-y".into(),
+                "mcp-remote".into(),
+                url.into(),
+                port.to_string(),
+                "--static-oauth-client-info".into(),
+                r#"{"client_id":"${MCP_OAUTH_CLIENT_ID}","client_secret":"${MCP_OAUTH_CLIENT_SECRET}"}"#.into(),
+                "--authorize-param".into(),
+                "access_type=offline".into(),
+                "--authorize-param".into(),
+                "prompt=consent".into(),
+            ]
+        }
+        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "canva-remote" | "slack-remote" | "figma-remote" | "atlassian-remote" | "remote-mcp" => {
             let url = match template_id {
                 "github-remote" => "https://api.githubcopilot.com/mcp/".to_string(),
                 "notion-remote" => "https://mcp.notion.com/mcp".to_string(),
@@ -289,6 +369,10 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
                 "sentry-remote" => "https://mcp.sentry.dev/mcp".to_string(),
                 "stripe-remote" => "https://mcp.stripe.com".to_string(),
                 "supabase-remote" => "https://mcp.supabase.com/mcp".to_string(),
+                "canva-remote" => "https://mcp.canva.com/mcp".to_string(),
+                "slack-remote" => "https://mcp.slack.com/mcp".to_string(),
+                "figma-remote" => "https://mcp.figma.com/mcp".to_string(),
+                "atlassian-remote" => "https://mcp.atlassian.com/v1/mcp".to_string(),
                 _ => require("url")?,
             };
             if !url.starts_with("https://") && !(url.starts_with("http://") && (url.contains("127.0.0.1") || url.contains("localhost"))) {
@@ -909,6 +993,32 @@ mod tests {
         let (_, env) = command_for_template("github", &fields, None).unwrap();
         assert_eq!(env.get("GITHUB_PERSONAL_ACCESS_TOKEN").map(|s| s.as_str()), Some("github_pat_test"));
         assert!(command_for_template("github", &HashMap::new(), None).is_err());
+
+        // Expanded remote catalog: Canva, Slack, Figma, Atlassian and Google Workspace.
+        let (cmd, _) = command_for_template("canva-remote", &HashMap::new(), None).unwrap();
+        assert!(cmd.iter().any(|a| a == "https://mcp.canva.com/mcp"));
+        assert!(command_for_template("canva-remote", &HashMap::new(), None).is_ok());
+        let ids: Vec<String> = catalog().into_iter().map(|t| t.id).collect();
+        for expected in ["canva-remote", "slack-remote", "figma-remote", "atlassian-remote", "google-gmail", "google-drive", "google-calendar", "google-docs", "google-sheets", "google-tasks", "google-chat", "google-slides", "google-people"] {
+            assert!(ids.contains(&expected.to_string()), "missing connector template {expected}");
+        }
+
+        // Google Workspace official remote servers need a static OAuth client and env-held secrets.
+        let google_fields = HashMap::from([
+            ("client_id".to_string(), "123-abc.apps.googleusercontent.com".to_string()),
+            ("client_secret".to_string(), "GOCSPX-secret".to_string()),
+        ]);
+        assert!(command_for_template("google-gmail", &HashMap::new(), None).is_err());
+        let (cmd, env) = command_for_template("google-gmail", &google_fields, None).unwrap();
+        assert!(cmd.iter().any(|a| a == "https://gmailmcp.googleapis.com/mcp/v1"));
+        assert!(cmd.iter().any(|a| a == "45101"));
+        assert!(cmd.iter().any(|a| a.contains("${MCP_OAUTH_CLIENT_ID}") && a.contains("${MCP_OAUTH_CLIENT_SECRET}")));
+        assert!(cmd.iter().any(|a| a == "access_type=offline"));
+        assert_eq!(env.get("MCP_OAUTH_CLIENT_ID").map(|s| s.as_str()), Some("123-abc.apps.googleusercontent.com"));
+        assert_eq!(env.get("MCP_OAUTH_CLIENT_SECRET").map(|s| s.as_str()), Some("GOCSPX-secret"));
+        let (drive_cmd, _) = command_for_template("google-drive", &google_fields, None).unwrap();
+        assert!(drive_cmd.iter().any(|a| a == "https://drivemcp.googleapis.com/mcp/v1"));
+        assert!(drive_cmd.iter().any(|a| a == "45102"));
     }
 
     /// Network test: proves the JSON-RPC stdio handshake and tools/list work against a real MCP server.

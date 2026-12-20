@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { CircleAlert, FolderOpen } from "lucide-react";
+import { CircleAlert, FolderOpen, PanelLeftOpen } from "lucide-react";
 import { api } from "./lib/api";
 import type { Bootstrap, Dashboard, IndexReport, ViewId } from "./lib/types";
 import { basename, truncate } from "./lib/format";
@@ -54,6 +54,7 @@ export default function App() {
   const [legalDoc, setLegalDoc] = useState<string | null>(null);
   const [notePath, setNotePath] = useState<string | null>(null);
   const [chatDraft, setChatDraft] = useState("");
+  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mcpTick, setMcpTick] = useState(0);
   const autoConnected = useRef(false);
   const unlockingRef = useRef(false);
@@ -74,6 +75,14 @@ export default function App() {
   useEffect(() => {
     void boot();
   }, [boot]);
+
+  // The navigation drawer slides in from the screen edge; Escape or a backdrop click closes it.
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setSidebarOpen(false); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [sidebarOpen]);
 
   // Theme application (light / dark / follow Windows).
   useEffect(() => {
@@ -341,6 +350,12 @@ export default function App() {
     <div className="app">
       <TitleBar context={rightContext} onSettings={() => navigate("settings")} />
       <div className="shell">
+        {!sidebarOpen ? (
+          <button type="button" className="side-edge-tab" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" title="Open navigation">
+            <PanelLeftOpen size={15} />
+            <span>MENU</span>
+          </button>
+        ) : null}
         <Sidebar
           view={view}
           onNavigate={navigate}
@@ -350,6 +365,8 @@ export default function App() {
           onOpenRootNote={() => { if (dashboard?.workspace?.note_path) setNotePath(dashboard.workspace.note_path); }}
           onLock={() => void lock()}
           opening={opening}
+          open={sidebarOpen}
+          onClose={() => setSidebarOpen(false)}
         />
 
         <main className={view === "chat" ? "main chat-mode" : "main"}>

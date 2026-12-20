@@ -1,24 +1,116 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import {
+  ChevronDown,
   CircleAlert,
   Database,
+  Eye,
   FolderOpen,
+  Globe,
   KeyRound,
-  MessageSquarePlus,
+  MessageSquare,
+  MessagesSquare,
+  PanelRight,
+  Pencil,
+  Plug,
   Plus,
+  Search,
   Send,
-  Settings2,
   Sparkles,
   SquareTerminal,
+  Terminal,
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Wrench,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { Bootstrap, ChatSession, Citation, Dashboard } from "../lib/types";
+import type { Bootstrap, ChatMessage, ChatSession, Citation, Dashboard, ToolActivity } from "../lib/types";
 import { cls, formatTime, relativeTime, truncate } from "../lib/format";
-import { EmptyState, Markdown, Spinner, useToast } from "./ui";
+import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
+import { Markdown, Spinner, useToast } from "./ui";
+
+const MODE_LABEL: Record<string, string> = { answer: "Main AI", aedi: "AEDi", agent: "Agent" };
+
+function isAbsolutePath(path: string): boolean {
+  return /^[A-Za-z]:[\\/]/.test(path) || path.startsWith("\\\\") || path.startsWith("/");
+}
+
+function joinPath(root: string, relative: string): string {
+  const sep = root.includes("\\") ? "\\" : "/";
+  return `${root.replace(/[\\/]+$/, "")}${sep}${relative.replace(/^[\\/]+/, "").replace(/\//g, sep)}`;
+}
+
+function toolIcon(kind: string) {
+  switch (kind) {
+    case "read": return <Eye size={12} />;
+    case "edit": return <Pencil size={12} />;
+    case "command": return <Terminal size={12} />;
+    case "search": return <Search size={12} />;
+    case "web": return <Globe size={12} />;
+    case "mcp": return <Plug size={12} />;
+    default: return <Wrench size={12} />;
+  }
+}
+
+function toolLabel(kind: string): string {
+  switch (kind) {
+    case "read": return "Read";
+    case "edit": return "Edited";
+    case "command": return "Command";
+    case "search": return "Searched";
+    case "web": return "Web";
+    case "mcp": return "Connector";
+    default: return "Tool";
+  }
+}
+
+function ToolStrip({ tools, onOpenFile }: { tools: ToolActivity[]; onOpenFile: (path: string, label?: string) => void }) {
+  const [expanded, setExpanded] = useState(false);
+  if (!tools?.length) return null;
+  return (
+    <div className="msg-tools">
+      <div className="msg-tools-head">
+        <Wrench size={12} />
+        <span>{tools.length} tool call{tools.length === 1 ? "" : "s"} in your workspace</span>
+        <button type="button" className="msg-tools-toggle" onClick={() => setExpanded((v) => !v)}>
+          {expanded ? "Hide" : "Details"} <ChevronDown size={12} style={{ transform: expanded ? "rotate(180deg)" : undefined }} />
+        </button>
+      </div>
+      <div className="tool-chips">
+        {tools.map((tool) => {
+          const label = tool.path ?? tool.summary ?? tool.title;
+          const title = `${tool.tool} · ${tool.status}${tool.abs_path ? `\n${tool.abs_path}` : ""}${tool.command ? `\n$ ${tool.command}` : ""}`;
+          return tool.abs_path ? (
+            <button key={tool.id} type="button" className="tool-chip link" title={title} onClick={() => onOpenFile(tool.abs_path!, tool.path ?? tool.title)}>
+              {toolIcon(tool.kind)}<span>{truncate(label, 42)}</span>
+            </button>
+          ) : (
+            <span key={tool.id} className="tool-chip" title={title}>
+              {toolIcon(tool.kind)}<span>{truncate(label, 42)}</span>
+            </span>
+          );
+        })}
+      </div>
+      {expanded ? (
+        <div className="tool-detail-list">
+          {tools.map((tool) => (
+            <div key={`${tool.id}-detail`} className="tool-detail-row">
+              <div className="tool-detail-top">
+                <b>{toolLabel(tool.kind)}</b>
+                <span className="mono">{tool.tool}</span>
+                <span className={cls("badge", tool.status === "completed" ? "badge-green" : "badge-amber")}>{tool.status}</span>
+              </div>
+              {tool.command ? <div className="tool-detail-path mono">$ {tool.command}</div> : null}
+              {tool.abs_path ? <div className="tool-detail-path mono">{tool.abs_path}</div> : null}
+              {tool.output_preview ? <pre className="tool-detail-output">{tool.output_preview}</pre> : null}
+            </div>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export function Chat({
   bootstrap,
@@ -48,6 +140,9 @@ export function Chat({
   const [useRag, setUseRag] = useState(true);
   const [pendingMode, setPendingMode] = useState<"answer" | "aedi" | "agent">("answer");
   const [feedback, setFeedback] = useState<Record<string, "up" | "down" | "busy">>({});
+  const [convsOpen, setConvsOpen] = useState(false);
+  const [canvasOpen, setCanvasOpen] = useState<boolean>(() => localStorage.getItem("fusion.canvas") !== "0");
+  const [canvasFile, setCanvasFile] = useState<CanvasFileTarget | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
 
@@ -57,21 +152,6 @@ export function Chat({
   const agentAvailable = engineReady && !!workspace;
 
   const sortChats = (list: ChatSession[]) => [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
-
-  const loadChats = useCallback(async (preferId?: string) => {
-    const list = sortChats(await api.listChats());
-    if (!list.length) {
-      const chat = await api.newChat();
-      setChats([chat]);
-      setActiveId(chat.id);
-      return;
-    }
-    setChats(list);
-    const preferred = preferId && list.some((c) => c.id === preferId) ? preferId : list[0].id;
-    const selected = preferred === activeId ? list.find((c) => c.id === preferred) : await api.selectChat(preferred);
-    setActiveId(preferred);
-    if (selected && !list.some((c) => c.id === selected.id)) setChats(sortChats([selected, ...list]));
-  }, [activeId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -97,7 +177,6 @@ export function Chat({
       }
     })();
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   useEffect(() => {
@@ -120,7 +199,21 @@ export function Chat({
     const el = inputRef.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${Math.min(el.scrollHeight, 132)}px`;
+    el.style.height = `${Math.min(el.scrollHeight, 190)}px`;
+  };
+
+  const openCanvasFile = useCallback((path: string, label?: string) => {
+    setCanvasFile({ path, label, nonce: Date.now() + Math.random() });
+    setCanvasOpen(true);
+    localStorage.setItem("fusion.canvas", "1");
+  }, []);
+
+  const toggleCanvas = () => {
+    setCanvasOpen((prev) => {
+      const next = !prev;
+      localStorage.setItem("fusion.canvas", next ? "1" : "0");
+      return next;
+    });
   };
 
   const newChat = async () => {
@@ -131,6 +224,7 @@ export function Chat({
       setActiveId(chat.id);
       setError("");
       setMessage("");
+      setConvsOpen(false);
       window.setTimeout(() => inputRef.current?.focus(), 60);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
@@ -138,9 +232,10 @@ export function Chat({
   };
 
   const selectChat = async (id: string) => {
-    if (sending || id === activeId) return;
+    if (sending || id === activeId) { setConvsOpen(false); return; }
     setActiveId(id);
     setError("");
+    setConvsOpen(false);
     try {
       await api.selectChat(id);
     } catch {
@@ -175,19 +270,23 @@ export function Chat({
     const text = (override ?? message).trim();
     if (!text || sending || !activeId) return;
     if (mode === "agent" && !agentAvailable) {
-      setError(workspace ? "The OpenCode engine is not available. Check Settings → Agent." : "Open a workspace before using the OpenCode agent.");
+      setError(workspace ? "The local engine is not available. Check Settings → Agent." : "Open a workspace before using Agent mode.");
       return;
     }
+    // The OpenCode engine runs every mode. Answer is read-only; AEDi (with a workspace) and Agent
+    // use tools and follow the Strict / Balanced / Speedy permission mode.
+    const usesTools = mode === "agent" || (mode === "aedi" && !!workspace);
     let approved = false;
-    if (mode === "agent") {
+    if (usesTools) {
       const perm = bootstrap.settings.agent_permission_mode || "balanced";
+      const scope = "file edits, shell commands and MCP/connector tools in this workspace and any granted drives/folders";
       if (perm === "speedy") {
         approved = true;
       } else if (perm === "balanced") {
-        if (!window.confirm("Allow AEDi Agent to use tools for this run?\n\nBalanced mode asks before critical actions: file edits, shell commands and MCP/connector tools in this workspace and any granted drives/folders. Choose Cancel to keep everything read-only.")) return;
+        if (!window.confirm(`Allow ${mode === "agent" ? "Agent" : "AEDi"} to use tools for this run?\n\nBalanced mode asks before critical actions: ${scope}. Choose Cancel to keep everything read-only.`)) return;
         approved = true;
       } else {
-        if (!window.confirm("Strict mode: the agent will not auto-approve tools.\n\nContinue? Tool calls that need permission may be refused.")) return;
+        if (!window.confirm(`Strict mode: tools will not be auto-approved.\n\nContinue?\n\nTool calls that need permission may be refused.`)) return;
         approved = false;
       }
     }
@@ -201,7 +300,7 @@ export function Chat({
       ...c,
       title: c.title === "New conversation" || !c.title ? truncate(text.split(/\s+/).join(" "), 56) : c.title,
       updated_at: new Date().toISOString(),
-      messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode }],
+      messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode, tools: [] }],
     } : c));
     try {
       const result = await api.sendChat(activeId, text, mode, useRag, approved);
@@ -246,90 +345,151 @@ export function Chat({
   };
 
   const suggestions = workspace
-    ? ["What is alive in this folder?", "Summarise the most important files here.", "What changed most recently?", "What should I know before I start?"]
+    ? [
+      "Open the key files and explain what this project does.",
+      "Find where authentication is implemented and show me the exact files.",
+      "Run git status and summarise what changed.",
+      "Create a short onboarding note for this folder.",
+    ]
     : ["How does .ionity.ai memory work?", "How is my vault secured?", "What can MCP connectors do?", "Draft a secure release checklist."];
+
+  const citationLocalPath = (citation: Citation): string | null => {
+    if (!citation.path || !workspace) return null;
+    if (citation.kind === "note" && citation.path === ".ionity.ai") {
+      return workspace.note_path || joinPath(workspace.path, ".ionity.ai");
+    }
+    if (citation.kind === "file" || citation.kind === "doc") {
+      return isAbsolutePath(citation.path) ? citation.path : joinPath(workspace.path, citation.path);
+    }
+    return null;
+  };
 
   const renderCitations = (citations: Citation[]) => {
     if (!citations.length) return null;
     return (
       <div className="citations">
-        {citations.map((c, idx) => (
-          <span className="citation" key={`${c.label}-${idx}`} title={`${c.title}${c.path ? ` · ${c.path}` : ""} · score ${c.score}`}>
-            <b>{c.label}</b>
-            <span>{c.title}{c.path && c.path !== ".ionity.ai" ? ` · ${c.path}` : ""}</span>
-          </span>
-        ))}
+        {citations.map((c, idx) => {
+          const localPath = citationLocalPath(c);
+          const label = `${c.title}${c.path && c.path !== ".ionity.ai" ? ` · ${c.path}` : ""}`;
+          const tip = `${c.title}${c.path ? ` · ${c.path}` : ""} · score ${c.score.toFixed(2)}${localPath ? "\nClick to open in Canvas" : ""}`;
+          return localPath ? (
+            <button type="button" className="citation clickable" key={`${c.label}-${idx}`} title={tip} onClick={() => openCanvasFile(localPath, c.path ?? c.title)}>
+              <b>{c.label}</b><span>{label}</span>
+            </button>
+          ) : (
+            <span className="citation" key={`${c.label}-${idx}`} title={tip}>
+              <b>{c.label}</b><span>{label}</span>
+            </span>
+          );
+        })}
+      </div>
+    );
+  };
+
+  const renderMessage = (msg: ChatMessage) => {
+    if (msg.role === "user") {
+      return (
+        <div key={msg.id} className="cm-row user">
+          <div className="cm-user-wrap">
+            <div className="cm-user-bubble">{msg.content}</div>
+            <div className="cm-time">{formatTime(msg.created_at)}</div>
+          </div>
+        </div>
+      );
+    }
+    return (
+      <div key={msg.id} className="cm-row assistant">
+        <div className="cm-avatar"><img src="/brand/app-icon-256.png" alt="AEDi" /></div>
+        <div className="cm-main">
+          <div className="cm-meta">
+            <span className="cm-mode">{MODE_LABEL[msg.mode] ?? "Main AI"}</span>
+            <span className="cm-time">{formatTime(msg.created_at)}</span>
+          </div>
+          <div className="cm-bubble">
+            <Markdown content={msg.content} />
+          </div>
+          <ToolStrip tools={msg.tools ?? []} onOpenFile={openCanvasFile} />
+          {renderCitations(msg.citations ?? [])}
+          <div className="feedback-row">
+            <span className="small muted">Help AEDi learn:</span>
+            <button type="button" className={cls("feedback-btn", feedback[msg.id] === "up" && "active")} title="Helpful — tune retrieval toward these sources" onClick={() => void giveFeedback(msg.id, "up")} disabled={feedback[msg.id] === "busy"}>
+              {feedback[msg.id] === "busy" ? <span className="spinner" style={{ width: 11, height: 11, borderWidth: 1.5 }} /> : <ThumbsUp size={12} />} Helpful
+            </button>
+            <button type="button" className={cls("feedback-btn", feedback[msg.id] === "down" && "active down")} title="Not helpful — demote these sources and learn from your note" onClick={() => void giveFeedback(msg.id, "down")} disabled={feedback[msg.id] === "busy"}>
+              <ThumbsDown size={12} /> Not helpful
+            </button>
+          </div>
+        </div>
       </div>
     );
   };
 
   return (
-    <div className="page chat-page fade-in">
-      <div className="page-head">
-        <div>
-          <div className="eyebrow"><Sparkles size={13} /> Chat with AEDi</div>
-          <h1 className="page-title" style={{ marginTop: 6 }}>Grounded in your folders. Honest about the rest.</h1>
-          <p className="page-sub">Answer mode uses hybrid RAG plus your configured model. Agent mode hands the task to the bundled OpenCode engine in {workspace ? <b>{workspace.name}</b> : "your workspace"} with skills and connectors attached.</p>
-        </div>
-        <div className="row gap-8" style={{ flex: "none" }}>
-          <span className="badge badge-blue"><Database size={11} /> {bootstrap.settings.embedding.engine === "ollama" ? `Ollama embeddings` : "Hybrid RAG"}</span>
-          <span className={cls("badge", engineReady ? "badge-green" : "badge-amber")}><SquareTerminal size={11} /> {engineReady ? "OpenCode ready" : "Engine offline"}</span>
-        </div>
-      </div>
-
-      <div className="chat-layout">
-        <div className="card chat-list-card">
-          <div className="chat-list-head">
-            <span className="strong" style={{ fontSize: 12.5 }}>Conversations</span>
-            <button type="button" className="btn btn-soft btn-sm" onClick={() => void newChat()} disabled={sending}>
-              <Plus size={14} /> New
+    <div className={cls("chat-page-v2", canvasOpen && "canvas-open")}>
+      <section className="chat-main">
+        <header className="chat-top">
+          <button type="button" className={cls("chat-top-btn", convsOpen && "active")} onClick={() => setConvsOpen((v) => !v)} title="Conversations">
+            <MessagesSquare size={15} /> <span>Chats</span>
+            {chats.length > 1 ? <small>{chats.length}</small> : null}
+          </button>
+          <div className="chat-top-title" title={active?.title ?? ""}>{active?.title || "New conversation"}</div>
+          <div className="chat-top-actions">
+            <button type="button" className={cls("chat-top-btn", canvasOpen && "active")} onClick={toggleCanvas} title={canvasOpen ? "Hide Canvas" : "Show Canvas: files, images, relations and local CLI"}>
+              <PanelRight size={15} /> <span>Canvas</span>
             </button>
           </div>
-          <div className="chat-list">
-            {loading ? (
-              <div className="row muted small" style={{ padding: 10 }}><Spinner /> Loading…</div>
-            ) : chats.length === 0 ? (
-              <div className="muted small" style={{ padding: 10 }}>No conversations yet.</div>
-            ) : (
-              chats.map((chat) => (
-                <div key={chat.id} className={cls("chat-item", chat.id === activeId && "active")} onClick={() => void selectChat(chat.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") void selectChat(chat.id); }}>
-                  <div className="grow">
-                    <div className="ci-title">{chat.title || "New conversation"}</div>
-                    <div className="ci-meta">{chat.messages.length} message{chat.messages.length === 1 ? "" : "s"} · {relativeTime(chat.updated_at)}</div>
-                  </div>
-                  <button
-                    type="button"
-                    className="icon-btn ci-del"
-                    style={{ width: 24, height: 24 }}
-                    title="Delete conversation"
-                    onClick={(e) => { e.stopPropagation(); void removeChat(chat.id); }}
-                  >
-                    <Trash2 size={13} />
-                  </button>
-                </div>
-              ))
-            )}
-          </div>
-          <div style={{ padding: "10px 12px", borderTop: "1px solid var(--line)" }} className="small muted">
-            Chats are stored in your encrypted vault. Each turn is logged to the folder's <span className="mono">.ionity.ai</span>.
-          </div>
-        </div>
+        </header>
 
-        <div className="card chat-card">
-          <div className="chat-head">
-            <div className="ch-title">{active?.title || "New conversation"}</div>
-            {active && active.messages.length > 0 ? <span className="badge">{active.messages.length} messages</span> : null}
-            <span className="badge badge-blue"><Sparkles size={11} /> {mode === "answer" ? "Main AI" : mode === "aedi" ? "AEDi agent runtime" : "OpenCode agent"}</span>
-          </div>
+        {convsOpen ? (
+          <>
+            <div className="chat-popover-backdrop" onClick={() => setConvsOpen(false)} />
+            <div className="chat-convs-popover card">
+              <div className="chat-list-head">
+                <span className="strong" style={{ fontSize: 13 }}>Conversations</span>
+                <button type="button" className="btn btn-soft btn-sm" onClick={() => void newChat()} disabled={sending}>
+                  <Plus size={14} /> New chat
+                </button>
+              </div>
+              <div className="chat-list">
+                {loading ? (
+                  <div className="row muted small" style={{ padding: 10 }}><Spinner /> Loading…</div>
+                ) : chats.length === 0 ? (
+                  <div className="muted small" style={{ padding: 10 }}>No conversations yet.</div>
+                ) : (
+                  chats.map((chat) => (
+                    <div key={chat.id} className={cls("chat-item", chat.id === activeId && "active")} onClick={() => void selectChat(chat.id)} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter") void selectChat(chat.id); }}>
+                      <MessageSquare size={14} style={{ flex: "none", opacity: 0.7 }} />
+                      <div className="grow" style={{ minWidth: 0 }}>
+                        <div className="ci-title">{chat.title || "New conversation"}</div>
+                        <div className="ci-meta">{chat.messages.length} message{chat.messages.length === 1 ? "" : "s"} · {relativeTime(chat.updated_at)}</div>
+                      </div>
+                      <button
+                        type="button"
+                        className="icon-btn ci-del"
+                        style={{ width: 24, height: 24 }}
+                        title="Delete conversation"
+                        onClick={(e) => { e.stopPropagation(); void removeChat(chat.id); }}
+                      >
+                        <Trash2 size={13} />
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+              <div className="small muted chat-list-foot">Chats live in your encrypted vault. Every turn and tool call is logged to the folder&apos;s .ionity.ai.</div>
+            </div>
+          </>
+        ) : null}
 
-          <div className="chat-messages">
+        <div className="chat-scroll">
+          <div className="chat-thread">
             {!active || active.messages.length === 0 ? (
               <div className="chat-empty">
                 <div className="ce-icon"><img src="/brand/app-icon-256.png" alt="" /></div>
                 <h3>{workspace ? `Ask AEDi about ${workspace.name}` : "Start a conversation with AEDi"}</h3>
                 <p>
                   {workspace
-                    ? "Every answer can draw on your indexed files, the folder's .ionity.ai memory and your encrypted vault — with citations you can check."
+                    ? "Answers are grounded in your indexed files, the folder's .ionity.ai memory and your encrypted vault. Open documents yourself and inspect every file, image, relation and local command in the Canvas."
                     : "Open a folder to ground answers in your files and folder notes. Until then AEDi can still use your saved memories and skills."}
                 </p>
                 <div className="suggestion-grid">
@@ -344,48 +504,17 @@ export function Chat({
                 ) : null}
               </div>
             ) : (
-              active.messages.map((msg) => (
-                <div key={msg.id} className={cls("msg", msg.role === "user" ? "user" : "assistant")}>
-                  {msg.role === "assistant" ? <div className="msg-avatar"><img src="/brand/app-icon-256.png" alt="AEDi" /></div> : null}
-                  <div className="msg-content">
-                    {msg.role === "user" ? (
-                      <div className="msg-bubble">{msg.content}</div>
-                    ) : (
-                      <>
-                        <div className="row wrap gap-6 mb-8" style={{ marginBottom: 6 }}>
-                          <span className={cls("badge", msg.mode === "agent" || msg.mode === "aedi" ? "badge-violet" : "badge-blue")}>
-                            {msg.mode === "agent" ? <><SquareTerminal size={11} /> OpenCode agent</> : msg.mode === "aedi" ? <><Sparkles size={11} /> AEDi · agentic pass</> : <><Sparkles size={11} /> Main AI · grounded answer</>}
-                          </span>
-                        </div>
-                        <div className="msg-bubble" style={{ background: "var(--surface-2)" }}>
-                          <Markdown content={msg.content} />
-                        </div>
-                        {renderCitations(msg.citations)}
-                        <div className="feedback-row">
-                          <span className="small muted">Help AEDi learn:</span>
-                          <button type="button" className={cls("feedback-btn", feedback[msg.id] === "up" && "active")} title="Helpful — tune retrieval toward these sources" onClick={() => void giveFeedback(msg.id, "up")} disabled={feedback[msg.id] === "busy"}>
-                            {feedback[msg.id] === "busy" ? <span className="spinner" style={{ width: 11, height: 11, borderWidth: 1.5 }} /> : <ThumbsUp size={12} />} Helpful
-                          </button>
-                          <button type="button" className={cls("feedback-btn", feedback[msg.id] === "down" && "active down")} title="Not helpful — demote these sources and learn from your note" onClick={() => void giveFeedback(msg.id, "down")} disabled={feedback[msg.id] === "busy"}>
-                            <ThumbsDown size={12} /> Not helpful
-                          </button>
-                        </div>
-                      </>
-                    )}
-                    <div className="msg-time">{formatTime(msg.created_at)}</div>
-                  </div>
-                </div>
-              ))
+              active.messages.map(renderMessage)
             )}
 
             {sending ? (
-              <div className="msg assistant">
-                <div className="msg-avatar"><img src="/brand/app-icon-256.png" alt="AEDi" /></div>
-                <div className="msg-content">
-                  <div className="msg-bubble">
+              <div className="cm-row assistant">
+                <div className="cm-avatar"><img src="/brand/app-icon-256.png" alt="AEDi" /></div>
+                <div className="cm-main">
+                  <div className="cm-bubble">
                     <div className="typing">
                       <span className="typing-dots"><i /><i /><i /></span>
-                      {pendingMode === "agent" ? "OpenCode agent is working in your workspace…" : pendingMode === "aedi" ? "AEDi is working on it…" : useRag ? "Retrieving context and thinking…" : "Thinking…"}
+                      {pendingMode === "agent" ? "Agent is working in your workspace…" : pendingMode === "aedi" ? "AEDi is working in your workspace…" : useRag ? "Reading your workspace and thinking…" : "Thinking…"}
                     </div>
                   </div>
                 </div>
@@ -393,50 +522,58 @@ export function Chat({
             ) : null}
             <div ref={endRef} />
           </div>
+        </div>
 
-          {error ? (
-            <div style={{ padding: "10px 14px 0" }}>
-              <div className="banner error">
-                <CircleAlert size={15} />
-                <div className="grow">
-                  <b>That request did not complete.</b> {error}
-                  {/api key|no api key|provider|401|unauthorized|model|credential|connections|not configured/i.test(error) ? (
-                    <div className="mt-8"><button type="button" className="btn btn-secondary btn-sm" onClick={onOpenSettings}><KeyRound size={13} /> Open Connections → AI Providers</button></div>
-                  ) : null}
-                </div>
-                <button type="button" className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => setError("")} aria-label="Dismiss error"><X size={14} /></button>
+        {error ? (
+          <div className="chat-error-wrap">
+            <div className="banner error">
+              <CircleAlert size={15} />
+              <div className="grow">
+                <b>That request did not complete.</b> {error}
+                {/api key|no api key|provider|401|unauthorized|model|credential|connections|not configured|engine/i.test(error) ? (
+                  <div className="mt-8"><button type="button" className="btn btn-secondary btn-sm" onClick={onOpenSettings}><KeyRound size={13} /> Open Connections → AI Providers</button></div>
+                ) : null}
               </div>
+              <button type="button" className="icon-btn" style={{ width: 24, height: 24 }} onClick={() => setError("")} aria-label="Dismiss error"><X size={14} /></button>
             </div>
-          ) : null}
+          </div>
+        ) : null}
 
-          <div className="chat-composer">
+        <div className="chat-composer-wrap">
+          <div className="chat-composer-inner">
             <div className="composer-box">
               <textarea
                 ref={inputRef}
                 value={message}
                 onChange={(e) => { setMessage(e.target.value); resizeInput(); }}
                 onKeyDown={onKeyDown}
-                placeholder={mode === "agent" ? "Describe a task for the OpenCode agent to perform in this workspace…" : "Ask AEDi about this folder, your memory or your code…"}
+                placeholder={
+                  mode === "agent"
+                    ? `Ask Agent to work in ${workspace ? workspace.name : "your workspace"}…`
+                    : mode === "aedi"
+                      ? "Ask AEDi to inspect, debug or enrich this folder…"
+                      : "Ask about this folder, your documents or your code…"
+                }
                 rows={1}
                 disabled={sending || loading}
                 aria-label="Message AEDi"
               />
               <div className="composer-tools">
-                <div className="segmented" title="Answer = Main AI; AEDi = agent runtime; Agent = OpenCode workspace agent.">
-                  <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI (orchestrator) answers with RAG">
+                <div className="segmented" title="Answer = Main AI (read-only tools); AEDi = agent runtime; Agent = full workspace agent.">
+                  <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — answers with workspace files, Fusion context and folder memory (read-only)">
                     <Sparkles size={13} /> Answer
                   </button>
-                  <button type="button" className={mode === "aedi" ? "active" : ""} onClick={() => setMode("aedi")} disabled={sending} title="Send this request to AEDi, the agentic runtime (inherits Main AI unless separately assigned)">
+                  <button type="button" className={mode === "aedi" ? "active" : ""} onClick={() => setMode("aedi")} disabled={sending} title="AEDi — agent runtime with workspace tools under your permission mode">
                     <Sparkles size={13} /> AEDi
                   </button>
-                  <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? (workspace ? "OpenCode engine offline" : "Open a workspace first") : "Run the OpenCode workspace agent (can use tools and MCP)"}>
+                  <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? (workspace ? "Local engine offline" : "Open a workspace first") : "Agent — full workspace tools, MCP connectors and CLI"}>
                     <SquareTerminal size={13} /> Agent
                   </button>
                 </div>
-                <button type="button" className={cls("tool-toggle", useRag && "active")} onClick={() => setUseRag((v) => !v)} disabled={sending} title="Toggle retrieval-augmented context from indexed files, memory vault and folder note">
+                <button type="button" className={cls("tool-toggle", useRag && "active")} onClick={() => setUseRag((v) => !v)} disabled={sending} title="Toggle retrieval-augmented context from indexed files, memory vault, folder note and Ionity Index">
                   <Database size={13} /> {useRag ? "Fusion context on" : "Fusion context off"}
                 </button>
-                {mode === "agent" && bootstrap.settings.auto_approve_agent ? <span className="badge badge-amber">Tools auto-approved</span> : null}
+                {mode !== "answer" && bootstrap.settings.auto_approve_agent ? <span className="badge badge-amber">Tools auto-approved</span> : null}
                 <span className="grow" />
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => void send()} disabled={sending || !message.trim() || loading}>
                   {sending ? <span className="spinner" /> : <Send size={14} />} Send
@@ -444,12 +581,23 @@ export function Chat({
               </div>
             </div>
             <div className="composer-hint">
-              <span>Enter to send · Shift+Enter for a new line{mode === "agent" && useRag ? " · Fusion context + folder note are injected into the agent prompt" : ""}</span>
+              <span>Enter to send · Shift+Enter for a new line · Every answer runs on the local engine{canvasOpen ? " · click file chips to open them in the Canvas" : ""}</span>
               <span>AI can be wrong — verify important details.</span>
             </div>
           </div>
         </div>
-      </div>
+      </section>
+
+      {canvasOpen ? (
+        <ChatCanvas
+          workspacePath={workspace?.path ?? null}
+          workspaceName={workspace?.name ?? null}
+          session={active}
+          fileTarget={canvasFile}
+          onClose={() => { setCanvasOpen(false); localStorage.setItem("fusion.canvas", "0"); }}
+          onOpenFolder={onOpenFolder}
+        />
+      ) : null}
     </div>
   );
 }

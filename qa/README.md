@@ -6,18 +6,21 @@ repository**.
 
 What it covers:
 
-- first-run onboarding, vault creation and 6-item sidebar
+- first-run onboarding, vault creation and 6-item edge-sliding navigation drawer
 - workspace opening, indexing, per-folder `.ionity.ai` notes, note viewer + append
 - Memory & RAG tab (memories, links, retrieval)
 - Connections → spring-loaded Quick Scan, auto-connect of an OpenCode connected account as Main AI,
   assigning AEDi, and a real role `Test` call
 - MCP Tools → install + connect Memory graph, then deep **Test** (`initialize` + `tools/list` +
-  read-only `tools/call read_graph`)
+  read-only `tools/call read_graph`); catalog includes Canva, Slack, Figma, Atlassian and the nine
+  Google Workspace remote servers
 - Ionity Index sync + live `/api/rag` query
 - AEDi Agents, real `Run review` (Code Reviewer + Security Reviewer) and `Enrich folder`, Runs tab,
   Automation settings (permission mode, budgets, path grants), Skills tab and custom skill creation
-- Chat in AEDi mode with citations, Main AI using Ionity Index `[I]` context, and Helpful feedback
-  feeding the online ML pipeline (`ml/` artifacts + learning-profile memory)
+- Chat in AEDi mode with citations (running on the bundled OpenCode engine), Main AI using Ionity
+  Index `[I]` context, Chat Canvas (files, images, relations graph, local file preview with exact
+  local path, local CLI command execution with output), and Helpful feedback feeding the online ML
+  pipeline (`ml/` artifacts + learning-profile memory)
 - Settings: custom download folder, Vault & privacy SHA-256 integrity report, Google/Firebase cloud
   tab, legal pack + Ionity Index legal document
 - encrypted export/import and wrong-passphrase rejection

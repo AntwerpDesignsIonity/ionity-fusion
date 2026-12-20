@@ -293,6 +293,19 @@ export interface Citation {
   memory_id: string | null;
 }
 
+export interface ToolActivity {
+  id: string;
+  tool: string;
+  status: string;
+  title: string;
+  summary: string;
+  path: string | null;
+  abs_path: string | null;
+  command: string | null;
+  output_preview: string;
+  kind: "read" | "edit" | "command" | "search" | "web" | "mcp" | "other" | string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant" | string;
@@ -300,6 +313,7 @@ export interface ChatMessage {
   created_at: string;
   citations: Citation[];
   mode: string;
+  tools: ToolActivity[];
 }
 
 export interface ChatSession {
@@ -314,6 +328,75 @@ export interface SendChatResult {
   session: ChatSession;
   citations: Citation[];
   engine: string;
+  tools: ToolActivity[];
+}
+
+export interface CanvasFileEntry {
+  relative_path: string;
+  abs_path: string;
+  name: string;
+  kind: "image" | "pdf" | "note" | "markdown" | "text" | "code" | "binary" | string;
+  size: number;
+  modified_at: string;
+  is_note: boolean;
+}
+
+export interface CanvasNode {
+  id: string;
+  label: string;
+  kind: "workspace" | "folder" | "file" | "note" | "memory" | "index" | "download" | string;
+  path: string | null;
+  detail: string;
+}
+
+export interface CanvasEdge {
+  from: string;
+  to: string;
+  label: string;
+}
+
+export interface CanvasLink {
+  label: string;
+  path: string;
+  kind: string;
+}
+
+export interface CanvasOverview {
+  workspace_path: string;
+  workspace_name: string;
+  files: CanvasFileEntry[];
+  images: CanvasFileEntry[];
+  links: CanvasLink[];
+  nodes: CanvasNode[];
+  edges: CanvasEdge[];
+  downloads_dir: string;
+  cli_hint: string;
+}
+
+export interface LocalFileView {
+  abs_path: string;
+  relative_path: string;
+  workspace_path: string;
+  name: string;
+  kind: "image" | "pdf" | "note" | "markdown" | "text" | "code" | "binary" | string;
+  mime: string;
+  size: number;
+  lines: number;
+  truncated: boolean;
+  content: string;
+  data_url: string | null;
+  html: string | null;
+  note_path: string | null;
+}
+
+export interface CliResult {
+  command: string;
+  cwd: string;
+  exit_code: number;
+  stdout: string;
+  stderr: string;
+  duration_ms: number;
+  timed_out: boolean;
 }
 
 export interface McpField {

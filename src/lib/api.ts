@@ -5,7 +5,9 @@ import type {
   AiHubView,
   AiSettingsInput,
   Bootstrap,
+  CanvasOverview,
   ChatSession,
+  CliResult,
   CloudBackup,
   CloudConfigInput,
   CloudStatus,
@@ -22,6 +24,7 @@ import type {
   IonityIndexStatus,
   LegalDocContent,
   LegalDocMeta,
+  LocalFileView,
   McpInstance,
   McpTestResult,
   McpTemplate,
@@ -139,6 +142,14 @@ export const api = {
   deleteChat: (sessionId: string) => call<ChatSession[]>("delete_chat", { sessionId }),
   sendChat: (sessionId: string, message: string, mode: "answer" | "aedi" | "agent", useRag: boolean, approved?: boolean) =>
     call<SendChatResult>("send_chat", { sessionId, message, mode, useRag, approved: approved ?? false }),
+
+  // Chat Canvas: local files, images, relations and CLI access
+  getCanvasOverview: (workspacePath?: string | null) =>
+    call<CanvasOverview>("get_canvas_overview", { workspacePath: workspacePath ?? null }),
+  readLocalFile: (path: string) => call<LocalFileView>("read_local_file", { path }),
+  runLocalCli: (command: string, cwd?: string | null) =>
+    call<CliResult>("run_local_cli", { command, cwd: cwd ?? null }),
+  openTerminal: (cwd?: string | null) => call<void>("open_terminal", { cwd: cwd ?? null }),
 
   // ML feedback & agent path permissions
   recordFeedback: (messageId: string, rating: "up" | "down", note?: string | null) =>

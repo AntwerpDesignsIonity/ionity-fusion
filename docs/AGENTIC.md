@@ -13,11 +13,54 @@ This document describes the agentic update to Ionity Fusion.
 Role resolution (`providers.rs::resolve_role`) is: explicit role target → Main AI fallback for AEDi → legacy
 `settings.provider` + `vault.secrets.llm_api_key` from earlier versions. Existing installations keep working.
 
-Chat has three modes:
+Chat has three modes, and **every mode runs on the bundled OpenCode engine** through
+`opencode::run_chat` (`opencode run --standalone --format json`). Conversation history, Fusion RAG
+context, folder memory, Ionity Index context and role instructions are combined into the prompt;
+OpenCode supplies the tools, MCP connectors and local CLI. JSONL events are parsed into the final
+reply plus structured `ToolActivity` records (tool, input summary, workspace-relative path, local
+absolute path, command, output preview) that feed the Chat tool strip and Canvas.
 
-- **Answer** — Main AI orchestrator, grounded in workspace index, memory vault, `.ionity.ai` folder note and Ionity Index.
-- **AEDi** — sends the request to AEDi's runtime model with an agentic system prompt (errors, quality, debugging, next steps).
-- **Agent** — bundled OpenCode workspace agent (can use tools, MCP connectors and skills).
+- **Answer** - Main AI orchestrator. Runs the custom read-only OpenCode agent `fusion-answer`
+  (permissions: deny all, then allow `read`, `glob`, `grep`, `list`, `webfetch`). It opens workspace
+  documents, cites exact files/lines and cannot edit files or run shell commands.
+- **AEDi** - AEDi runtime on the full workspace agent when a workspace is open, governed by the
+  permission mode (Strict / Balanced / Speedy). It can inspect, debug, edit and run CLI/MCP tools and
+  finishes with prioritised findings and exact file paths.
+- **Agent** - full OpenCode workspace agent with MCP connectors, skills, local CLI, path grants and
+  download/cache access. Balanced mode asks before each tool-using run; Strict never auto-approves;
+  Speedy auto-approves.
+
+Only OpenCode-connected accounts (`provider/model`) run natively. Any other Fusion provider connection
+(OpenAI-compatible, Anthropic, Gemini, Ollama, legacy settings) is bridged into the engine as a
+provider definition in `OPENCODE_CONFIG_CONTENT` (`providers.*`), so there is no second chat path.
+AEDi pipeline runs and provider **Test** buttons still use the native adapters in `ai.rs`/`providers.rs`.
+
+### Chat Canvas
+
+`ChatCanvas.tsx` is docked beside the full-bleed Chat (no longer a fixed central column):
+
+- **Files** - searchable workspace file list, local locations (root, root `.ionity.ai`, downloads,
+  granted folders), files used in the current chat, and a local preview for text, code, Markdown,
+  HTML `.ionity.ai` notes, images, PDF/binary hand-off. The preview header shows the absolute local
+  path with copy, reveal-in-folder and open-in-default-app actions.
+- **Images** - thumbnail grid of images found in the workspace (lazy-loaded with a size cap), with
+  local preview.
+- **Relations** - layered radial SVG graph linking the workspace, folders, folder notes, files,
+  memories, related files, Ionity Index and files used in the current chat. Clicking file/note nodes
+  opens the preview.
+- **CLI** - runs local commands in the workspace through `run_local_cli` (60 s limit, captured
+  stdout/stderr/exit code, logged to `.ionity.ai` as `cli` entries), quick command chips, and
+  "System terminal" via `open_terminal`.
+
+`get_canvas_overview`, `read_local_file`, `run_local_cli` and `open_terminal` validate every path
+against the active workspace, explicit path grants and Fusion's download folder (canonical paths).
+
+### Navigation and layout
+
+The six-item navigation is an edge-sliding drawer: only a slim `MENU` tab sits on the left edge of the
+screen, so every view (and especially Chat) uses the full window width. A backdrop, Escape key or the
+drawer's close button hides it again. Chat conversations moved into a small popover so no persistent
+conversation column consumes width, and non-essential header badges/logos were removed.
 
 ## 2. Provider hub (Connections → AI Providers & Accounts)
 
@@ -118,11 +161,16 @@ The MCP catalog now includes official remote MCP endpoints that connect through 
 | Sentry (official remote) | `https://mcp.sentry.dev/mcp` | Browser OAuth |
 | Stripe (official remote) | `https://mcp.stripe.com` | Browser OAuth |
 | Supabase (official remote) | `https://mcp.supabase.com/mcp` | Browser OAuth |
+| Canva (official remote) | `https://mcp.canva.com/mcp` | Browser OAuth (DCR) |
+| Slack (official remote) | `https://mcp.slack.com/mcp` | Browser OAuth (DCR) |
+| Figma (official remote) | `https://mcp.figma.com/mcp` | Browser OAuth (DCR) |
+| Atlassian Jira & Confluence | `https://mcp.atlassian.com/v1/mcp` | Browser OAuth |
+| Google Workspace: Gmail, Drive, Calendar, Docs, Sheets, Tasks, Chat, Slides, People | `https://{gmail,drive,calendar,docs,sheets,tasks,chat,slides}mcp.googleapis.com/mcp/v1`, `https://people.googleapis.com/mcp/v1` | Static Google OAuth Web client (`--static-oauth-client-info` via env placeholders, `access_type=offline`, `prompt=consent`); fixed callback ports 45101–45109 |
 | Remote MCP link | any https URL (http only for localhost) | Browser OAuth or optional header |
 | Local folder / Drive | official `@modelcontextprotocol/server-filesystem` with any path | Local path — full permission on that path |
 | Google Drive (local OAuth helper) | official `@modelcontextprotocol/server-gdrive` | Google OAuth desktop credentials JSON path + token cache path |
 
-Remote connectors get a 240 s startup timeout to allow browser sign-in. Tokens are stored in the encrypted vault; OAuth sessions stay in `mcp-auth/` inside the download folder. Each connector still has **Test**, which performs a real read-only `tools/call` where available (Memory graph `read_graph`, Everything `echo`, …).
+Remote connectors get a 240 s startup timeout to allow browser sign-in. Connector secrets are stored in the encrypted vault; OAuth sessions stay in `mcp-auth/` inside the download folder (`MCP_REMOTE_CONFIG_DIR` is passed both by the Connectors page and by engine runs). Each connector still has **Test**, which performs a real read-only `tools/call` where available (Memory graph `read_graph`, Everything `echo`, …). Google Workspace callback ports and OAuth scope setup are documented in `docs/CONNECTORS.md`.
 
 ## 6c. Google Sign-In + Firebase free-tier encrypted backup
 

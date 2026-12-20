@@ -2,8 +2,30 @@
 
 **Windows x64 · 20 December 2026 · Legal pack IF-LEGAL-2026.1 · Policy 986 AED · Licence AED 900**
 
-The software of 2027: a native-AI workspace where every folder carries an append-only `.ionity.ai`
-memory, AEDi acts as the agentic runtime, and Main AI orchestrates.
+The software of 2027: a native-AI desktop workspace for Windows and Linux where every folder carries
+an append-only `.ionity.ai` memory, AEDi acts as the agentic runtime, and Main AI orchestrates.
+
+## UX & engine update (revision 2, 20 December 2026)
+
+- **Full-bleed Chat:** navigation is now an edge-sliding drawer (a slim left-edge MENU tab takes no
+  layout width), conversations moved into a small popover, and non-essential header badges/logos
+  were removed so Chat fills the window.
+- **Whole Chat on the OpenCode engine:** Answer, AEDi and Agent modes all run through the bundled
+  OpenCode engine and emit structured tool activity. Answer uses a read-only agent (read/glob/grep/
+  list/webfetch); AEDi and Agent use the full workspace agent with MCP connectors, local CLI and the
+  Strict/Balanced/Speedy permission modes. Other provider connections are bridged into the engine.
+- **Chat Canvas:** docked Files, Images, Relations and CLI tabs. Tool chips and local citations open
+  previews (text, code, Markdown, HTML `.ionity.ai`, images, PDF/binary hand-off) with the absolute
+  local path, copy, reveal and open actions. The Relations graph connects workspace, folders, folder
+  notes, files, memories and chat-used files. The CLI tab runs local commands (60 s timeout, logged
+  to `.ionity.ai`) and can open a system terminal.
+- **Expanded connectors:** Canva, Slack, Figma and Atlassian official remote MCP servers, plus nine
+  official Google Workspace remote servers — Gmail, Drive, Calendar, Docs, Sheets, Tasks, Chat,
+  Slides and Contacts (People API) — with static Google OAuth Web client setup (fixed callback
+  ports 45101–45109). See `docs/CONNECTORS.md`.
+- **Linux build:** `scripts/build-opencode.sh`, `scripts/bootstrap.sh` and
+  `.github/workflows/release-linux.yml` build `IonityFusion-linux-x64`, `.deb` and `.AppImage` from
+  the same source.
 
 ## Highlights
 

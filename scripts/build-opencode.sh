@@ -22,7 +22,9 @@ if [ ! -x "$BUN_EXE" ]; then
   unzip -q -o "$ZIP" -d "$BUN_DIR"
   chmod +x "$BUN_EXE"
 fi
-(cd "$SRC_DIR" && "$BUN_EXE" install --frozen-lockfile)
+# Package postinstall scripts call `bun` by name, so put the downloaded Bun on PATH.
+export PATH="$BUN_DIR/bun-linux-x64:$PATH"
+(cd "$SRC_DIR" && bun install --frozen-lockfile)
 (cd "$SRC_DIR/packages/cli" && "$BUN_EXE" run script/build.ts --single --skip-web-ui --skip-install --outdir=dist-fusion)
 BUILT="$SRC_DIR/packages/cli/dist-fusion/cli-linux-x64/bin/opencode"
 if [ ! -f "$BUILT" ]; then

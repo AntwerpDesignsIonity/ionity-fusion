@@ -24,8 +24,15 @@ mechanism: losing the passphrase makes the vault unrecoverable.
   written into `.ionity.ai` entries, activity details or exports.
 - Connector environment values (e.g. GitHub/Slack tokens) live in the vault; the Connectors UI
   displays only command lines and tool names. Exports drop `mcp_instances` and `secrets`.
-- The chat model key is passed only to the configured provider endpoint as an `Authorization`
-  header, and to the OpenCode agent process as `OPENAI_API_KEY` when using an OpenAI-style provider.
+- Chat (all modes) executes through the bundled OpenCode engine. OpenCode-connected accounts stay
+  native (tokens are never copied). For other provider connections, Fusion injects a per-turn
+  provider definition into `OPENCODE_CONFIG_CONTENT` (passed to the child process via environment,
+  never written to plaintext settings or `.ionity.ai`); Anthropic/Gemini/OpenAI-compatible keys are
+  held only for that process lifetime.
+- MCP connector secrets and OAuth sessions: env values are encrypted in the vault; remote OAuth
+  tokens remain in the download folder's `mcp-auth/` cache (`MCP_REMOTE_CONFIG_DIR`), which is not
+  exported. Google Workspace connectors pass client secrets as environment-variable placeholders
+  rather than literal CLI arguments.
 - Chat system prompts explicitly instruct the model not to print secrets; this is defence in depth,
   not a guarantee — do not put secrets in prompts or `.ionity.ai` notes.
 
@@ -33,7 +40,8 @@ mechanism: losing the passphrase makes the vault unrecoverable.
 
 | Destination | When | Data sent |
 | --- | --- | --- |
-| Configured chat provider (`/chat/completions` or Ollama `/api/chat`) | User sends a chat message in Answer mode or tests the connection | System prompt, retrieved context, recent chat history, user message, model name, API key header |
+| Configured chat provider (via the bundled OpenCode engine) | User sends a chat message in any Chat mode (Answer, AEDi, Agent) or tests a role | Prompt with system guidance, retrieved Fusion context, recent chat history, user message, workspace tool results, model name and provider credential per OpenCode/provider behaviour |
+| Remote MCP servers (GitHub, Canva, Slack, Figma, Atlassian, Notion, Linear, Sentry, Stripe, Supabase, Google Workspace, custom URL) | User connects a remote connector or the agent calls its tools | OAuth metadata/tokens and MCP tool requests/responses through `mcp-remote`; Google Workspace requests go to Google's official `*mcp.googleapis.com` / `people.googleapis.com` endpoints |
 | Configured Ollama embeddings (`/api/embeddings`) | Indexing/search when embedding engine is `ollama` | Model name and chunk/query text |
 | `https://ipwho.is/` | Only after explicit consent, on onboarding (if opted in) or Refresh location | Standard HTTPS request (public IP visible to the service); no app identifiers beyond the User-Agent `IonityFusion/1.0` |
 | npm registry (via `npx -y`) | First connect of an MCP connector | Package name and normal npm client metadata |
@@ -70,9 +78,15 @@ There is **no Ionity telemetry endpoint** and no analytics SDK in the app.
 - **Rendered content:** AI markdown is sanitized with DOMPurify (no scripts, iframes, forms, event
   handlers or inline styles). `.ionity.ai` and HTML `.ai` files render inside
   `<iframe sandbox="">`, which blocks scripts and same-origin access.
-- **File access:** file preview is limited to the active workspace after canonicalization; traversal
-  (`..`, absolute/prefix paths) is rejected; previews are capped (2 MB read / ~400 KB shown) and
-  binary files are refused.
+- **File access:** workspace previews are limited to the active workspace after canonicalization;
+  traversal (`..`, absolute/prefix paths) is rejected; previews are capped (2 MB read / ~400 KB
+  shown) and binary files are refused. Canvas previews (`read_local_file`) and local CLI working
+  directories (`run_local_cli`, `open_terminal`) are restricted to the active workspace, explicit
+  path grants and Fusion's downloads folder after canonicalization. The CLI has a 60 s timeout and
+  output cap, and every command/exit code is appended to `.ionity.ai`.
+- **Read-only Answer mode:** the OpenCode custom agent `fusion-answer` starts with deny-all
+  permissions and allows only `read`, `glob`, `grep`, `list` and `webfetch`. AEDi/Agent tool use is
+  governed by Strict / Balanced / Speedy. This is engine-level policy, not an OS sandbox.
 - **HTML escaping:** every dynamic value in `.ionity.ai` HTML is escaped; embedded JSON escapes `<`
   to prevent script breakout.
 - **Append-only integrity:** SHA-256 chained entries detect manual edits; the backend refuses to

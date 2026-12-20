@@ -47,9 +47,17 @@ async function step(name, fn) {
   }
 }
 
+const openSidebar = async () => {
+  if (!(await page.locator(".sidebar.open").count())) {
+    await page.locator(".side-edge-tab").click();
+    await page.locator(".sidebar.open").waitFor({ timeout: 5000 });
+    await wait(280);
+  }
+};
 const nav = async (label) => {
   const escaped = label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  await page.locator(".sidebar").getByRole("button", { name: new RegExp(`^${escaped}($|\\s)`) }).first().click();
+  await openSidebar();
+  await page.locator(".sidebar.open").getByRole("button", { name: new RegExp(`^${escaped}($|\\s)`) }).first().click();
   await wait(700);
 };
 const hubTab = async (label) => {
@@ -279,12 +287,12 @@ await step("Chat: AEDi mode with grounded citations", async () => {
   await shot("21-chat-empty.png");
   await page.locator(".composer-tools .segmented").getByRole("button", { name: /^AEDi$/ }).click();
   await page.locator(".composer-box textarea").fill("How does JWT login work here, and what should I remember about this client?");
-  await page.locator(".chat-card").getByRole("button", { name: /Send/i }).click();
-  await page.locator(".msg.assistant .badge", { hasText: "AEDi · agentic pass" }).first().waitFor({ timeout: 200000 });
+  await page.locator(".chat-main").getByRole("button", { name: /Send/i }).click();
+  await page.locator(".cm-row.assistant .cm-mode", { hasText: "AEDi" }).first().waitFor({ timeout: 240000 });
   await wait(900);
   await shot("22-chat-aedi-answer.png");
-  const answer = await page.locator(".msg.assistant").last().innerText();
-  const cites = await page.locator(".msg.assistant").last().locator(".citation").allInnerTexts();
+  const answer = await page.locator(".cm-row.assistant").last().innerText();
+  const cites = await page.locator(".cm-row.assistant").last().locator(".citation").allInnerTexts();
   if (!/auth\.ts|JWT/i.test(answer)) throw new Error("answer does not look grounded in auth.ts");
   return `citations: ${cites.map((c) => c.replace(/\n/g, " ")).join(" | ").slice(0, 220)}`;
 });
@@ -292,21 +300,55 @@ await step("Chat: AEDi mode with grounded citations", async () => {
 await step("Chat: Main AI uses Ionity Index context", async () => {
   await page.locator(".composer-tools .segmented").getByRole("button", { name: /^Answer$/ }).click();
   await page.locator(".composer-box textarea").fill("What is the required Ionity Index AI attribution line, and where are Ionity's official sites listed?");
-  await page.locator(".chat-card").getByRole("button", { name: /Send/i }).click();
-  await page.waitForFunction(() => document.querySelectorAll(".msg.assistant .badge").length >= 2, null, { timeout: 200000 });
+  await page.locator(".chat-main").getByRole("button", { name: /Send/i }).click();
+  await page.waitForFunction(() => document.querySelectorAll(".cm-row.assistant .cm-mode").length >= 2, null, { timeout: 240000 });
   await wait(900);
   await shot("23-chat-ionity-index-answer.png");
-  const last = page.locator(".msg.assistant").last();
+  const last = page.locator(".cm-row.assistant").last();
   const text = await last.innerText();
   const cites = await last.locator(".citation").allInnerTexts();
   if (!cites.some((c) => c.includes("Ionity Index"))) throw new Error(`missing [I] Ionity Index citation; got ${cites.join(" | ")}`);
   return `[I] cited; answer mentions index.ionity.co.za: ${/index\.ionity\.co\.za/i.test(text)}`;
 });
 
+await step("Chat Canvas: files, images, relations and local CLI", async () => {
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAusB9Y9Z5ZkAAAAASUVORK5CYII=", "base64");
+  fs.writeFileSync(path.join(WORKSPACE_DIR, "diagram.png"), png);
+  await page.locator(".canvas-panel").waitFor({ timeout: 8000 });
+  const header = await page.locator(".chat-top").innerText();
+  if (/OpenCode/i.test(header)) throw new Error("OpenCode branding is still visible in the Chat header");
+  await page.getByRole("button", { name: "Refresh Canvas" }).click();
+  await wait(800);
+  await page.locator(".canvas-tab", { hasText: "Relations" }).click();
+  await page.locator(".canvas-graph .cg-node").first().waitFor({ timeout: 8000 });
+  const nodeCount = await page.locator(".canvas-graph .cg-node").count();
+  const edgeCount = await page.locator(".canvas-graph .cg-edge").count();
+  if (nodeCount < 3 || edgeCount < 2) throw new Error(`relation graph too small: ${nodeCount} nodes, ${edgeCount} edges`);
+  await shot("24a-canvas-relations.png");
+  await page.locator(".canvas-tab", { hasText: "Images" }).click();
+  await page.locator(".canvas-image-card").first().waitFor({ timeout: 10000 });
+  await page.locator(".canvas-image-card img").first().waitFor({ timeout: 12000 });
+  await page.locator(".canvas-tab", { hasText: "Files" }).click();
+  await page.locator(".canvas-file-row", { hasText: "README.md" }).first().click();
+  await page.locator(".canvas-file-path").waitFor({ timeout: 8000 });
+  const localPath = await page.locator(".canvas-file-path").innerText();
+  const norm = (p) => p.replace(/\\/g, "/").toLowerCase();
+  if (!norm(localPath).includes(norm(WORKSPACE))) throw new Error(`local path not shown: ${localPath}`);
+  await page.locator(".canvas-preview-content").getByText("Naledi Logistics", { exact: false }).first().waitFor({ timeout: 8000 });
+  await shot("24b-canvas-file-preview.png");
+  await page.locator(".canvas-preview-bar").getByRole("button", { name: /Back/i }).click();
+  await page.locator(".canvas-tab", { hasText: "CLI" }).click();
+  await page.locator(".canvas-cli-form input").fill("echo CANVAS_CLI_OK");
+  await page.locator(".canvas-cli-form").getByRole("button", { name: /Run/i }).click();
+  await page.locator(".cli-stdout", { hasText: "CANVAS_CLI_OK" }).first().waitFor({ timeout: 20000 });
+  await shot("24c-canvas-cli.png");
+  return `graph ${nodeCount} nodes/${edgeCount} edges · local file preview path shown · image grid loaded · CLI ran`;
+});
+
 await step("ML online learning from chat feedback", async () => {
   await nav("Chat");
-  await page.locator(".msg.assistant").last().waitFor({ timeout: 8000 });
-  const lastAssistant = page.locator(".msg.assistant").last();
+  await page.locator(".cm-row.assistant").last().waitFor({ timeout: 8000 });
+  const lastAssistant = page.locator(".cm-row.assistant").last();
   await lastAssistant.getByRole("button", { name: /^Helpful$/ }).click();
   await page.locator(".toast.success", { hasText: "AEDi learned from your feedback" }).last().waitFor({ timeout: 20000 });
   const toast = await page.locator(".toast.success", { hasText: "AEDi learned from your feedback" }).last().innerText();
@@ -336,7 +378,7 @@ await step("Settings: download folder, vault tab and legal pack", async () => {
   const customDir = path.join(QA_TMP, "custom-downloads").replace(/\\/g, "/");
   await invoke("set_download_dir", { path: customDir });
   await page.reload();
-  await page.locator(".sidebar").waitFor({ timeout: 20000 });
+  await page.locator(".side-edge-tab").waitFor({ timeout: 20000 });
   await wait(800);
   await page.getByText("Simple choices, accurate defaults").waitFor({ timeout: 12000 }).catch(async () => { await nav("Settings"); });
   await page.getByText("custom-downloads").first().waitFor({ timeout: 8000 });
@@ -383,7 +425,8 @@ await step("encrypted export/import and wrong passphrase rejection", async () =>
 
 // 10. Lock/unlock + dark theme
 await step("lock, wrong passphrase, unlock and dark theme", async () => {
-  await page.locator(".sidebar").getByRole("button", { name: /Lock vault/i }).click();
+  await page.locator(".side-edge-tab").click();
+  await page.locator(".sidebar.open").getByRole("button", { name: /Lock vault/i }).click();
   await page.getByText("Unlock Ionity Fusion").waitFor({ timeout: 10000 });
   await wait(400);
   await shot("28-lock-screen.png");

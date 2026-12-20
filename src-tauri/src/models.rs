@@ -265,6 +265,29 @@ pub struct Citation {
     pub memory_id: Option<String>,
 }
 
+/// One tool invocation performed by the OpenCode engine during a chat turn.
+/// Used for the tool activity strip in Chat and the Canvas (files, images, relations, CLI).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ToolActivity {
+    pub id: String,
+    /// Underlying tool name from OpenCode, e.g. read, edit, write, bash, glob, grep, webfetch.
+    pub tool: String,
+    /// completed | error | running
+    pub status: String,
+    pub title: String,
+    /// Short human description of the input (path, command, pattern or URL).
+    pub summary: String,
+    /// Workspace-relative path when the tool touched a workspace file.
+    pub path: Option<String>,
+    /// Absolute local path (only populated for paths inside the workspace, a grant or downloads).
+    pub abs_path: Option<String>,
+    pub command: Option<String>,
+    pub output_preview: String,
+    /// read | edit | command | search | web | mcp | other
+    pub kind: String,
+}
+
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct ChatMessage {
@@ -274,6 +297,7 @@ pub struct ChatMessage {
     pub created_at: String,
     pub citations: Vec<Citation>,
     pub mode: String,
+    pub tools: Vec<ToolActivity>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -809,6 +833,88 @@ pub struct SendChatResult {
     pub session: ChatSession,
     pub citations: Vec<Citation>,
     pub engine: String,
+    pub tools: Vec<ToolActivity>,
+}
+
+/// File or folder entry shown in the Chat Canvas.
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CanvasFileEntry {
+    pub relative_path: String,
+    pub abs_path: String,
+    pub name: String,
+    /// image | pdf | note | text | markdown | code | binary
+    pub kind: String,
+    pub size: u64,
+    pub modified_at: String,
+    pub is_note: bool,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CanvasNode {
+    pub id: String,
+    pub label: String,
+    /// workspace | folder | file | note | memory | index | download
+    pub kind: String,
+    pub path: Option<String>,
+    pub detail: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CanvasEdge {
+    pub from: String,
+    pub to: String,
+    pub label: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CanvasLink {
+    pub label: String,
+    pub path: String,
+    pub kind: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CanvasOverview {
+    pub workspace_path: String,
+    pub workspace_name: String,
+    pub files: Vec<CanvasFileEntry>,
+    pub images: Vec<CanvasFileEntry>,
+    pub links: Vec<CanvasLink>,
+    pub nodes: Vec<CanvasNode>,
+    pub edges: Vec<CanvasEdge>,
+    pub downloads_dir: String,
+    pub cli_hint: String,
+}
+
+/// A local file preview for the Chat Canvas. Paths are validated against the active workspace,
+/// explicit path grants and Fusion's downloads folder.
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct LocalFileView {
+    pub abs_path: String,
+    pub relative_path: String,
+    pub workspace_path: String,
+    pub name: String,
+    /// image | pdf | note | markdown | text | code | binary
+    pub kind: String,
+    pub mime: String,
+    pub size: u64,
+    pub lines: usize,
+    pub truncated: bool,
+    pub content: String,
+    pub data_url: Option<String>,
+    pub html: Option<String>,
+    pub note_path: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CliResult {
+    pub command: String,
+    pub cwd: String,
+    pub exit_code: i32,
+    pub stdout: String,
+    pub stderr: String,
+    pub duration_ms: u64,
+    pub timed_out: bool,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

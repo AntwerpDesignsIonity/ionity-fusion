@@ -1,10 +1,11 @@
-use crate::models::{McpInstance, Settings, VaultData};
+use crate::models::{McpInstance, PathGrant, Settings, ToolActivity, VaultData};
+use crate::providers::ResolvedModel;
 use crate::state::AppState;
 use crate::util::{display_path, strip_ansi, truncate_chars, write_atomic};
 use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -107,7 +108,7 @@ fn kill_tree(pid: u32) {
 }
 
 /// Run a process with piped stdout/stderr, a hard timeout, and a hidden console window.
-fn run_capture(
+pub(crate) fn run_capture(
     program: &Path,
     args: &[String],
     cwd: &Path,
@@ -313,8 +314,18 @@ fn mcp_to_opencode(instances: &[McpInstance]) -> Map<String, Value> {
 /// OpenCode v2 config injected through OPENCODE_CONFIG_CONTENT for each agent run.
 pub fn build_config(state: &AppState, vault: &VaultData) -> Value {
     let mut config = Map::new();
-    let servers = mcp_to_opencode(&vault.mcp_instances);
+    let mut servers = mcp_to_opencode(&vault.mcp_instances);
     if !servers.is_empty() {
+        // Keep connector package caches and mcp-remote OAuth sessions in Fusion's download folder,
+        // exactly as the Connectors page does when it tests a connector.
+        let cache_env = state.connector_cache_env();
+        for server in servers.values_mut() {
+            if let Some(env) = server.get_mut("environment").and_then(|v| v.as_object_mut()) {
+                for (key, value) in &cache_env {
+                    env.entry(key.clone()).or_insert_with(|| json!(value));
+                }
+            }
+        }
         config.insert("mcp".into(), json!({ "servers": servers }));
     }
     let skills_dir = display_path(&state.skills_dir());
@@ -399,6 +410,460 @@ pub fn run_agent(state: &AppState, prompt: &str, workspace: Option<&Path>, model
     Ok(text)
 }
 
+// ---------------------------------------------------------------------------
+// Unified Chat on the OpenCode engine (all modes)
+// ---------------------------------------------------------------------------
+
+pub struct ChatRunOutput {
+    pub text: String,
+    pub tools: Vec<ToolActivity>,
+}
+
+fn model_capabilities(vision: bool) -> Value {
+    json!({
+        "tools": true,
+        "input": if vision { json!(["text", "image"]) } else { json!(["text"]) },
+        "output": ["text"]
+    })
+}
+
+fn provider_model_entry(model: &str, vision: bool) -> Value {
+    json!({ "name": model, "capabilities": model_capabilities(vision) })
+}
+
+/// Bridge a Fusion role (provider connection or legacy settings) onto an OpenCode model reference.
+/// OpenCode-connected accounts are used natively. Every other provider is supplied to the bundled
+/// engine as a provider definition in `OPENCODE_CONFIG_CONTENT`, so the whole chat still executes
+/// inside the OpenCode engine and gains workspace tools, MCP connectors and CLI access.
+fn bridge_model(resolved: &ResolvedModel) -> (String, Option<(String, Value)>) {
+    let model = resolved.model.trim();
+    if resolved.via_opencode || resolved.style.eq_ignore_ascii_case("opencode") {
+        return (resolved.full_model.trim().to_string(), None);
+    }
+    if model.is_empty() {
+        return (String::new(), None);
+    }
+    let label = if resolved.label.trim().is_empty() { "AI".to_string() } else { resolved.label.trim().to_string() };
+    if resolved.style.eq_ignore_ascii_case("anthropic") || resolved.provider_id.eq_ignore_ascii_case("anthropic") {
+        let pid = "fusion-anthropic".to_string();
+        let mut settings = Map::new();
+        settings.insert("apiKey".into(), json!(resolved.api_key));
+        if !resolved.base_url.trim().is_empty() {
+            settings.insert("baseURL".into(), json!(resolved.base_url.trim().trim_end_matches('/')));
+        }
+        let entry = json!({
+            "name": format!("Fusion · {label}"),
+            "package": "@opencode/ai/providers/anthropic",
+            "settings": Value::Object(settings),
+            "models": { model: provider_model_entry(model, true) }
+        });
+        return (format!("{pid}/{model}"), Some((pid, entry)));
+    }
+    if resolved.style.eq_ignore_ascii_case("gemini") || resolved.provider_id.eq_ignore_ascii_case("google") {
+        let pid = "fusion-google".to_string();
+        let mut settings = Map::new();
+        settings.insert("apiKey".into(), json!(resolved.api_key));
+        if !resolved.base_url.trim().is_empty() {
+            settings.insert("baseURL".into(), json!(resolved.base_url.trim().trim_end_matches('/')));
+        }
+        let entry = json!({
+            "name": format!("Fusion · {label}"),
+            "package": "@opencode/ai/providers/google",
+            "settings": Value::Object(settings),
+            "models": { model: provider_model_entry(model, true) }
+        });
+        return (format!("{pid}/{model}"), Some((pid, entry)));
+    }
+    // OpenAI-compatible endpoints, local runtimes (Ollama / LM Studio) and everything else.
+    let is_ollama = resolved.style.eq_ignore_ascii_case("ollama") || resolved.provider_id.eq_ignore_ascii_case("ollama");
+    let model_id = if is_ollama { model.strip_prefix("ollama/").unwrap_or(model) } else { model };
+    let raw_base = resolved.base_url.trim().trim_end_matches('/');
+    let base_url = if is_ollama {
+        if raw_base.is_empty() {
+            "http://127.0.0.1:11434/v1".to_string()
+        } else if raw_base.ends_with("/v1") {
+            raw_base.to_string()
+        } else {
+            format!("{raw_base}/v1")
+        }
+    } else if raw_base.is_empty() {
+        if resolved.provider_id.eq_ignore_ascii_case("openai") || resolved.provider_id.eq_ignore_ascii_case("legacy") {
+            "https://api.openai.com/v1".to_string()
+        } else {
+            String::new()
+        }
+    } else {
+        raw_base.to_string()
+    };
+    let api_key = if is_ollama && resolved.api_key.trim().is_empty() { "ollama".to_string() } else { resolved.api_key.clone() };
+    let pid = "fusion".to_string();
+    let entry = json!({
+        "name": format!("Fusion · {label}"),
+        "package": "@opencode/ai/providers/openai-compatible",
+        "settings": { "baseURL": base_url, "apiKey": api_key },
+        "models": { model_id: provider_model_entry(model_id, false) }
+    });
+    (format!("{pid}/{model_id}"), Some((pid, entry)))
+}
+
+/// Build the per-turn OpenCode config: Fusion skills + enabled MCP connectors, the read-only
+/// `fusion-answer` agent for Answer mode, and the bridged provider/model when needed.
+/// Returns the config JSON and the OpenCode model reference (None = let OpenCode pick its default).
+pub fn build_turn_config(state: &AppState, vault: &VaultData, resolved: Option<&ResolvedModel>, mode: &str) -> (Value, Option<String>) {
+    let mut config = build_config(state, vault);
+    if let Value::Object(map) = &mut config {
+        if mode == "answer" {
+            map.insert(
+                "agents".into(),
+                json!({
+                    "fusion-answer": {
+                        "mode": "primary",
+                        "description": "Ionity Fusion Main AI — grounded answers with read-only workspace tools",
+                        "permissions": [
+                            { "action": "*", "resource": "*", "effect": "deny" },
+                            { "action": "read", "resource": "*", "effect": "allow" },
+                            { "action": "glob", "resource": "*", "effect": "allow" },
+                            { "action": "grep", "resource": "*", "effect": "allow" },
+                            { "action": "list", "resource": "*", "effect": "allow" },
+                            { "action": "webfetch", "resource": "*", "effect": "allow" }
+                        ]
+                    }
+                }),
+            );
+        }
+        if let Some(resolved) = resolved {
+            let (model_ref, provider) = bridge_model(resolved);
+            if let Some((pid, entry)) = provider {
+                let mut providers = Map::new();
+                providers.insert(pid, entry);
+                map.insert("providers".into(), Value::Object(providers));
+            }
+            return (config, if model_ref.is_empty() { None } else { Some(model_ref) });
+        }
+    }
+    (config, None)
+}
+
+fn tool_kind(tool: &str) -> &'static str {
+    let lower = tool.to_ascii_lowercase();
+    if lower == "read" || lower.starts_with("read_") { return "read"; }
+    if matches!(lower.as_str(), "write" | "edit" | "patch" | "apply_patch" | "multiedit" | "notebook_edit") || lower.ends_with("_edit") { return "edit"; }
+    if matches!(lower.as_str(), "bash" | "shell" | "terminal" | "execute") { return "command"; }
+    if matches!(lower.as_str(), "glob" | "grep" | "list" | "search" | "find" | "ls") { return "search"; }
+    if lower.contains("web") || lower.contains("fetch") || lower.contains("browse") { return "web"; }
+    if lower.starts_with("mcp") || lower.contains("__") || lower.contains("connector") { return "mcp"; }
+    "other"
+}
+
+fn canonical_root(path: &Path) -> Option<PathBuf> {
+    std::fs::canonicalize(path).ok()
+}
+
+fn relative_if_inside(root: &Path, path: &Path) -> Option<String> {
+    path.strip_prefix(root).ok().map(|p| p.to_string_lossy().replace('\\', "/"))
+}
+
+fn extract_paths_from_patch(text: &str) -> Vec<String> {
+    let mut paths = Vec::new();
+    for line in text.lines() {
+        let trimmed = line.trim();
+        if let Some(rest) = trimmed.strip_prefix("*** Update File:").or_else(|| trimmed.strip_prefix("*** Add File:")).or_else(|| trimmed.strip_prefix("*** Delete File:")) {
+            let p = rest.trim();
+            if !p.is_empty() { paths.push(p.to_string()); }
+        }
+    }
+    if !paths.is_empty() { return paths; }
+    // Code Mode execute() wrappers can embed tool calls such as tools.read({ path: "src/app.ts" }).
+    if let Ok(re) = regex::Regex::new(r#"(?:path|filePath|file_path)\s*:\s*["'`]([^"'`]+)["'`]"#) {
+        for cap in re.captures_iter(text) {
+            paths.push(cap[1].to_string());
+        }
+    }
+    paths
+}
+
+fn candidate_paths_from_input(tool: &str, input: &Value) -> Vec<String> {
+    let mut paths: Vec<String> = Vec::new();
+    if let Value::Object(obj) = input {
+        for key in ["path", "filePath", "file_path", "file", "filename", "target", "directory", "dir"] {
+            if let Some(v) = obj.get(key).and_then(|v| v.as_str()) {
+                let v = v.trim();
+                if !v.is_empty() && v.len() < 600 && !v.contains('\n') {
+                    paths.push(v.to_string());
+                }
+            }
+        }
+        for key in ["files", "paths", "edits"] {
+            if let Some(arr) = obj.get(key).and_then(|v| v.as_array()) {
+                for item in arr.iter().take(12) {
+                    let candidate = item.as_str().or_else(|| item.get("path").and_then(|v| v.as_str())).or_else(|| item.get("filePath").and_then(|v| v.as_str()));
+                    if let Some(p) = candidate {
+                        let p = p.trim();
+                        if !p.is_empty() && p.len() < 600 { paths.push(p.to_string()); }
+                    }
+                }
+            }
+        }
+        if let Some(text) = obj.get("patchText").or_else(|| obj.get("patch")).or_else(|| obj.get("code")).and_then(|v| v.as_str()) {
+            paths.extend(extract_paths_from_patch(text).into_iter().take(12));
+        }
+    }
+    if tool.eq_ignore_ascii_case("apply_patch") {
+        if let Some(text) = input.as_str() {
+            paths.extend(extract_paths_from_patch(text).into_iter().take(12));
+        }
+    }
+    paths
+}
+
+/// Resolve a tool's path candidates against the workspace and allowed roots (grants + downloads).
+fn resolve_tool_path(raw: &str, workspace: Option<&Path>, allowed_roots: &[PathBuf], ws_root: Option<&Path>) -> (Option<String>, Option<String>, Option<String>) {
+    let raw = raw.trim().trim_matches('"').trim_matches('\'');
+    if raw.is_empty() { return (None, None, None); }
+    let input_path = PathBuf::from(raw);
+    let joined = if input_path.is_absolute() { input_path.clone() } else if let Some(ws) = workspace { ws.join(&input_path) } else { return (None, None, None) };
+    let canonical = match std::fs::canonicalize(&joined) {
+        Ok(p) => p,
+        Err(_) => {
+            // The file may have been proposed but not exist yet; still show a display path if it is inside the workspace.
+            if let Some(ws_root) = ws_root {
+                if !input_path.is_absolute() {
+                    let candidate = ws_root.join(&input_path);
+                    let rel = relative_if_inside(ws_root, &candidate);
+                    return (rel, Some(display_path(&candidate)), None);
+                }
+            }
+            return (None, None, None);
+        }
+    };
+    let within = allowed_roots.iter().any(|root| canonical.starts_with(root));
+    if !within {
+        return (None, None, None);
+    }
+    if canonical.is_file() {
+        let rel = ws_root.and_then(|root| relative_if_inside(root, &canonical));
+        return (rel, Some(display_path(&canonical)), None);
+    }
+    if canonical.is_dir() {
+        return (None, None, Some(display_path(&canonical)));
+    }
+    (None, None, None)
+}
+
+fn tool_activity_from_part(part: &Value, workspace: Option<&Path>, allowed_roots: &[PathBuf], ws_root: Option<&Path>) -> ToolActivity {
+    let tool = part.get("tool").and_then(|v| v.as_str()).unwrap_or("tool").to_string();
+    let state = part.get("state").cloned().unwrap_or(Value::Null);
+    let status = state.get("status").and_then(|v| v.as_str()).unwrap_or("completed").to_string();
+    let input = state.get("input").cloned().unwrap_or(Value::Null);
+    let output = state.get("output").and_then(|v| v.as_str()).unwrap_or("");
+    let title = state.get("title").and_then(|v| v.as_str()).unwrap_or(&tool).to_string();
+    let command = input.get("command").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty());
+    let mut rel_path: Option<String> = None;
+    let mut abs_path: Option<String> = None;
+    let mut dir_display: Option<String> = None;
+    for raw in candidate_paths_from_input(&tool, &input) {
+        let (rel, abs, dir) = resolve_tool_path(&raw, workspace, allowed_roots, ws_root);
+        if rel_path.is_none() { rel_path = rel; }
+        if abs_path.is_none() { abs_path = abs; }
+        if dir_display.is_none() { dir_display = dir; }
+        if rel_path.is_some() || abs_path.is_some() || dir_display.is_some() { break; }
+    }
+    let summary = if let Some(rel) = &rel_path {
+        rel.clone()
+    } else if let Some(abs) = &abs_path {
+        abs.clone()
+    } else if let Some(dir) = &dir_display {
+        dir.clone()
+    } else if let Some(cmd) = &command {
+        truncate_chars(&cmd.split_whitespace().collect::<Vec<_>>().join(" "), 160)
+    } else if let Some(p) = input.get("pattern").and_then(|v| v.as_str()) {
+        format!("\"{}\"", truncate_chars(p, 120))
+    } else if let Some(u) = input.get("url").and_then(|v| v.as_str()) {
+        truncate_chars(u, 160)
+    } else {
+        truncate_chars(&title, 140)
+    };
+    let mut output_preview = truncate_chars(strip_ansi(output).trim(), 600);
+    if output_preview.is_empty() && status != "completed" {
+        if let Some(err) = state.get("error").and_then(|v| v.as_str()) {
+            output_preview = truncate_chars(err, 600);
+        }
+    }
+    // Code Mode wraps calls in an `execute` tool; infer the underlying action for better icons/labels.
+    let mut kind = tool_kind(&tool);
+    if tool.eq_ignore_ascii_case("execute") {
+        let code = input.get("code").and_then(|v| v.as_str()).unwrap_or("");
+        kind = if code.contains("tools.edit") || code.contains("tools.write") || code.contains("tools.patch") { "edit" }
+            else if code.contains("tools.read") || code.contains("tools.view") { "read" }
+            else if code.contains("tools.glob") || code.contains("tools.grep") || code.contains("tools.list") { "search" }
+            else if code.contains("tools.bash") || code.contains("tools.shell") { "command" }
+            else { "other" };
+    }
+    ToolActivity {
+        id: part.get("id").and_then(|v| v.as_str()).or_else(|| part.get("partID").and_then(|v| v.as_str())).unwrap_or("").to_string(),
+        tool: tool.clone(),
+        status,
+        title,
+        summary,
+        path: rel_path,
+        abs_path,
+        command,
+        output_preview,
+        kind: kind.to_string(),
+    }
+}
+
+/// Parse `opencode run --format json` JSONL events into the final text and structured tool activity.
+pub fn parse_chat_events(stdout: &str, workspace: Option<&Path>, allowed_roots: &[PathBuf]) -> ChatRunOutput {
+    let ws_root = workspace.and_then(canonical_root).or_else(|| workspace.map(|p| p.to_path_buf()));
+    let cleaned = strip_ansi(stdout);
+    let mut texts: Vec<String> = Vec::new();
+    let mut fallback = String::new();
+    let mut tools: Vec<ToolActivity> = Vec::new();
+    let mut tool_index: HashMap<String, usize> = HashMap::new();
+    let mut error_text = String::new();
+    let mut seq = 0usize;
+    for raw_line in cleaned.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() { continue; }
+        let Ok(value) = serde_json::from_str::<Value>(line) else {
+            fallback.push_str(raw_line);
+            fallback.push('\n');
+            continue;
+        };
+        let kind = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
+        let part = value.get("part").cloned().unwrap_or(Value::Null);
+        match kind {
+            "text" => {
+                if let Some(text) = part.get("text").and_then(|v| v.as_str()) {
+                    let text = text.trim();
+                    if !text.is_empty() {
+                        if texts.last().map(|last| last.trim() == text).unwrap_or(false) {
+                            continue;
+                        }
+                        texts.push(text.to_string());
+                    }
+                }
+            }
+            "tool_use" => {
+                seq += 1;
+                let mut activity = tool_activity_from_part(&part, workspace, allowed_roots, ws_root.as_deref());
+                if activity.id.is_empty() {
+                    activity.id = format!("tool-{seq}");
+                }
+                if let Some(&idx) = tool_index.get(&activity.id) {
+                    tools[idx] = activity;
+                } else {
+                    tool_index.insert(activity.id.clone(), tools.len());
+                    tools.push(activity);
+                }
+            }
+            "error" => {
+                let msg = value.get("error").and_then(|v| v.as_str()).or_else(|| part.get("message").and_then(|v| v.as_str())).or_else(|| value.get("message").and_then(|v| v.as_str())).unwrap_or("OpenCode reported an error.");
+                if error_text.is_empty() { error_text = msg.to_string(); }
+            }
+            _ => {}
+        }
+    }
+    let mut text = texts.join("\n\n").trim().to_string();
+    if text.is_empty() {
+        let fb = fallback.trim().to_string();
+        text = if fb.is_empty() { error_text } else { fb };
+    }
+    ChatRunOutput { text, tools }
+}
+
+fn path_roots(state: &AppState, workspace: Option<&Path>, grants: &[PathGrant]) -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Some(ws) = workspace.and_then(canonical_root) { roots.push(ws); }
+    for grant in grants {
+        if let Some(root) = canonical_root(Path::new(&grant.path)) { roots.push(root); }
+    }
+    if let Some(dl) = canonical_root(&state.download_dir()) { roots.push(dl); }
+    roots
+}
+
+/// Run a complete Chat turn (Answer, AEDi or Agent mode) through the bundled OpenCode engine.
+/// Every mode uses `opencode run --format json`; tool events are returned so Chat and Canvas can
+/// display opened/edited files, commands and local locations.
+pub fn run_chat(
+    state: &AppState,
+    resolved: Option<&ResolvedModel>,
+    mode: &str,
+    prompt: &str,
+    workspace: Option<&Path>,
+    auto_approve: bool,
+) -> Result<ChatRunOutput> {
+    let (exe, _source) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found. Reinstall Ionity Fusion or set the engine path in Settings → Agent."))?;
+    let settings = state.load_settings();
+    if let Some(r) = resolved {
+        if !r.via_opencode && r.style != "opencode" && r.model.trim().is_empty() {
+            return Err(anyhow!("No model is selected for this role. Open Connections → AI Providers to choose one."));
+        }
+    }
+    let (config, model_ref, grants) = state
+        .vault_read(|vault| {
+            let (config, model_ref) = build_turn_config(state, vault, resolved, mode);
+            Ok((config, model_ref, vault.path_grants.clone()))
+        })
+        .map_err(|e| anyhow!(e))?;
+    let agent_override = if mode == "answer" || (mode == "aedi" && workspace.is_none()) { Some("fusion-answer") } else { None };
+    let model = model_ref
+        .or_else(|| Some(settings.agent_model.trim().to_string()).filter(|s| !s.is_empty()));
+
+    let mut args: Vec<String> = vec!["run".into(), "--standalone".into(), "--format".into(), "json".into()];
+    if let Some(model) = &model {
+        args.push("--model".into());
+        args.push(model.clone());
+    }
+    if let Some(agent) = agent_override {
+        args.push("--agent".into());
+        args.push(agent.into());
+    }
+    if auto_approve {
+        args.push("--auto".into());
+    }
+    args.push("--".into());
+    args.push(prompt.to_string());
+
+    let mut envs: BTreeMap<String, String> = BTreeMap::new();
+    envs.insert("OPENCODE_CONFIG_CONTENT".into(), config.to_string());
+    envs.insert("OPENCODE_CLIENT".into(), "ionity-fusion".into());
+    let cwd = match workspace.filter(|p| p.is_dir()) {
+        Some(ws) => ws.to_path_buf(),
+        None => {
+            let sandbox = state.dir.join("runtime").join("chat-sandbox");
+            let _ = std::fs::create_dir_all(&sandbox);
+            sandbox
+        }
+    };
+    if let Some(ws) = workspace.filter(|p| p.is_dir()) {
+        envs.insert("IONITY_WORKSPACE".into(), display_path(ws));
+    }
+    if settings.agent_read_downloads {
+        envs.insert("IONITY_DOWNLOAD_DIR".into(), display_path(&state.download_dir()));
+        envs.insert("IONITY_CACHE_DIR".into(), display_path(&state.download_dir().join("npm-cache")));
+    }
+    if !grants.is_empty() {
+        if let Ok(json) = serde_json::to_string(&grants) {
+            envs.insert("IONITY_PATH_GRANTS".into(), json);
+        }
+    }
+    let (code, stdout, stderr) = run_capture(&exe, &args, &cwd, &envs, Duration::from_secs(600))?;
+    let stderr_clean = strip_ansi(&stderr);
+    let allowed_roots = path_roots(state, workspace, &grants);
+    let parsed = parse_chat_events(&stdout, workspace, &allowed_roots);
+    if code != 0 {
+        let detail = if !stderr_clean.trim().is_empty() { stderr_clean.trim().to_string() } else { truncate_chars(stdout.trim(), 1200) };
+        return Err(anyhow!("OpenCode engine exited with code {code}. {}", truncate_chars(&detail, 1200)));
+    }
+    if parsed.text.trim().is_empty() {
+        let detail = if !stderr_clean.trim().is_empty() { stderr_clean.trim() } else { "The engine returned no text." };
+        return Err(anyhow!("OpenCode engine finished without a reply. {}", truncate_chars(detail, 600)));
+    }
+    Ok(parsed)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -430,5 +895,82 @@ mod tests {
         }
         let size = std::fs::metadata(&exe).map(|m| m.len()).unwrap_or(0);
         assert!(size > 100_000_000, "bundled OpenCode engine looks incomplete ({size} bytes)");
+    }
+
+    #[test]
+    fn parse_chat_events_extracts_text_and_local_tools() {
+        let ws = std::env::temp_dir().join(format!("ionity-oc-parse-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(ws.join("hello.txt"), "ZEBRA-42").unwrap();
+        let canon = std::fs::canonicalize(&ws).unwrap();
+        let abs = display_path(&canon.join("hello.txt"));
+        let stdout = format!(
+            "{}\n{}\n{}\n{}\n{}",
+            r#"{"type":"step_start","part":{"type":"step-start"}}"#,
+            format!(r#"{{"type":"tool_use","part":{{"id":"call_1","tool":"read","state":{{"status":"completed","title":"read","input":{{"path":"hello.txt"}},"output":"1: ZEBRA-42"}}}}}}"#),
+            format!(r#"{{"type":"tool_use","part":{{"id":"call_2","tool":"edit","state":{{"status":"completed","title":"edit","input":{{"path":"{}"}},"output":"ok"}}}}}}"#, abs.replace('\\', "\\\\")),
+            r#"{"type":"tool_use","part":{"id":"call_3","tool":"bash","state":{"status":"completed","title":"bash","input":{"command":"git status --short"},"output":" M hello.txt"}}}"#,
+            r#"{"type":"text","part":{"type":"text","text":"Found ZEBRA-42 in hello.txt."}}"#
+        );
+        let parsed = parse_chat_events(&stdout, Some(&ws), std::slice::from_ref(&canon));
+        assert_eq!(parsed.text, "Found ZEBRA-42 in hello.txt.");
+        assert_eq!(parsed.tools.len(), 3);
+        assert_eq!(parsed.tools[0].tool, "read");
+        assert_eq!(parsed.tools[0].kind, "read");
+        assert_eq!(parsed.tools[0].path.as_deref(), Some("hello.txt"));
+        assert!(parsed.tools[0].abs_path.as_deref().unwrap_or("").ends_with("hello.txt"));
+        assert_eq!(parsed.tools[1].kind, "edit");
+        assert_eq!(parsed.tools[1].path.as_deref(), Some("hello.txt"));
+        assert_eq!(parsed.tools[2].kind, "command");
+        assert_eq!(parsed.tools[2].command.as_deref(), Some("git status --short"));
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn parse_chat_events_rejects_paths_outside_allowed_roots() {
+        let ws = std::env::temp_dir().join(format!("ionity-oc-parse-{}", uuid::Uuid::new_v4()));
+        let outside = std::env::temp_dir().join(format!("ionity-oc-outside-{}.txt", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&ws).unwrap();
+        std::fs::write(&outside, "secret").unwrap();
+        let canon = std::fs::canonicalize(&ws).unwrap();
+        let stdout = format!(
+            r#"{{"type":"tool_use","part":{{"id":"call_1","tool":"read","state":{{"status":"completed","input":{{"path":"{}"}},"output":"x"}}}}}}"#,
+            display_path(&outside).replace('\\', "\\\\")
+        );
+        let parsed = parse_chat_events(&stdout, Some(&ws), std::slice::from_ref(&canon));
+        assert_eq!(parsed.tools.len(), 1);
+        assert!(parsed.tools[0].path.is_none());
+        assert!(parsed.tools[0].abs_path.is_none(), "outside paths must not be linked from the Canvas");
+        let _ = std::fs::remove_file(&outside);
+        let _ = std::fs::remove_dir_all(&ws);
+    }
+
+    #[test]
+    fn bridge_model_keeps_opencode_accounts_native_and_bridges_other_providers() {
+        let native = ResolvedModel { via_opencode: true, style: "opencode".into(), full_model: "deepseek/deepseek-flash".into(), model: "deepseek/deepseek-flash".into(), ..Default::default() };
+        let (model_ref, provider) = bridge_model(&native);
+        assert_eq!(model_ref, "deepseek/deepseek-flash");
+        assert!(provider.is_none());
+
+        let openai = ResolvedModel { provider_id: "openai".into(), label: "OpenAI".into(), style: "openai".into(), base_url: "https://api.openai.com/v1".into(), api_key: "sk-test".into(), model: "gpt-4o-mini".into(), ..Default::default() };
+        let (model_ref, provider) = bridge_model(&openai);
+        assert_eq!(model_ref, "fusion/gpt-4o-mini");
+        let (pid, entry) = provider.expect("OpenAI-compatible providers need a config bridge");
+        assert_eq!(pid, "fusion");
+        assert_eq!(entry["package"], "@opencode/ai/providers/openai-compatible");
+        assert_eq!(entry["settings"]["baseURL"], "https://api.openai.com/v1");
+        assert_eq!(entry["settings"]["apiKey"], "sk-test");
+
+        let ollama = ResolvedModel { provider_id: "ollama".into(), label: "Ollama".into(), style: "ollama".into(), base_url: "http://127.0.0.1:11434".into(), model: "ollama/llama3.2:3b".into(), ..Default::default() };
+        let (model_ref, provider) = bridge_model(&ollama);
+        assert_eq!(model_ref, "fusion/llama3.2:3b");
+        let (_, entry) = provider.unwrap();
+        assert_eq!(entry["settings"]["baseURL"], "http://127.0.0.1:11434/v1");
+        assert_eq!(entry["settings"]["apiKey"], "ollama");
+
+        let anthropic = ResolvedModel { provider_id: "anthropic".into(), label: "Anthropic".into(), style: "anthropic".into(), api_key: "sk-ant".into(), model: "claude-sonnet-4-5".into(), ..Default::default() };
+        let (model_ref, provider) = bridge_model(&anthropic);
+        assert_eq!(model_ref, "fusion-anthropic/claude-sonnet-4-5");
+        assert_eq!(provider.unwrap().1["package"], "@opencode/ai/providers/anthropic");
     }
 }

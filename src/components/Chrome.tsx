@@ -8,6 +8,7 @@ import {
   Lock,
   MessageSquare,
   Minus,
+  PanelLeftClose,
   Plug,
   Settings,
   Square,
@@ -97,6 +98,8 @@ export function Sidebar({
   onOpenRootNote,
   onLock,
   opening,
+  open,
+  onClose,
 }: {
   view: ViewId;
   onNavigate: (view: ViewId) => void;
@@ -106,6 +109,8 @@ export function Sidebar({
   onOpenRootNote: () => void;
   onLock: () => void;
   opening: boolean;
+  open: boolean;
+  onClose: () => void;
 }) {
   const workspace = dashboard?.workspace ?? null;
   const activeView: ViewId = view === "memory" ? "workspace" : view;
@@ -116,10 +121,16 @@ export function Sidebar({
   const engine = dashboard?.engine;
 
   return (
-    <aside className="sidebar">
+    <>
+      {open ? <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" /> : null}
+      <aside className={cls("sidebar drawer", open && "open")} aria-hidden={!open} aria-label="Navigation drawer">
       <div className="side-brand">
         <img className="wordmark" src="/brand/ionity-wordmark.png" alt="Ionity" draggable={false} />
         <span className="fusion-pill">FUSION</span>
+        <span className="grow" />
+        <button type="button" className="icon-btn side-close" onClick={onClose} aria-label="Close navigation" title="Close navigation">
+          <PanelLeftClose size={16} />
+        </button>
       </div>
 
       <div className="workspace-card">
@@ -157,7 +168,7 @@ export function Sidebar({
         {PRIMARY_NAV.map((item) => {
           const Icon = item.icon;
           return (
-            <button key={item.id} type="button" className={cls("nav-item", activeView === item.id && "active")} onClick={() => onNavigate(item.id)}>
+            <button key={item.id} type="button" className={cls("nav-item", activeView === item.id && "active")} onClick={() => { onNavigate(item.id); onClose(); }}>
               <Icon size={17} />
               <span>{item.label}</span>
               {counts[item.id] ? <span className="nav-count">{counts[item.id]}</span> : null}
@@ -173,7 +184,7 @@ export function Sidebar({
             {engine ? (engine.available ? <><b>OpenCode</b> engine ready</> : <><b>Engine</b> needs attention</>) : "Checking engine…"}
           </span>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm btn-block" onClick={onLock}>
+        <button type="button" className="btn btn-secondary btn-sm btn-block" onClick={() => { onClose(); onLock(); }}>
           <Lock size={14} /> Lock vault
         </button>
         <div className="foot-meta">
@@ -181,6 +192,7 @@ export function Sidebar({
           <span>Policy 986 AED</span>
         </div>
       </div>
-    </aside>
+      </aside>
+    </>
   );
 }

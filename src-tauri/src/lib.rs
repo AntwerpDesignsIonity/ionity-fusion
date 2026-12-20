@@ -18,7 +18,8 @@ mod util;
 use crate::models::*;
 use crate::notes::NoteInput;
 use crate::state::{ensure_device_metadata, push_activity, AppState, Session};
-use crate::util::{display_path, escape_html, new_id, now_iso, sha256_hex_bytes, sha256_hex_str, truncate_chars, workspace_id_for, write_atomic};
+use crate::util::{display_path, escape_html, new_id, now_iso, sha256_hex_bytes, sha256_hex_str, strip_ansi, truncate_chars, workspace_id_for, write_atomic};
+use base64::{engine::general_purpose::STANDARD as B64, Engine as _};
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs;
@@ -1080,13 +1081,14 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     let active_ws = state.active_workspace();
     let ws_disp = settings.active_workspace.clone();
     let ws_filter = if mode == "agent" { None } else { ws_disp.clone() };
+    let mounted = active_ws.clone();
 
     // Persist the user's message immediately and prepare grounded context while the vault is open.
-    let (history, system, context, citations) = state.vault_write(|vault, _| {
+    let (history, system, context, mut citations) = state.vault_write(|vault, _| {
         let now = now_iso();
         let (history, _title) = {
             let sess = vault.chats.iter_mut().find(|c| c.id == session_id).ok_or_else(|| anyhow::anyhow!("Conversation not found."))?;
-            sess.messages.push(ChatMessage { id: new_id(), role: "user".into(), content: message.clone(), created_at: now.clone(), citations: Vec::new(), mode: mode.clone() });
+            sess.messages.push(ChatMessage { id: new_id(), role: "user".into(), content: message.clone(), created_at: now.clone(), citations: Vec::new(), mode: mode.clone(), tools: Vec::new() });
             if sess.title.is_empty() || sess.title == "New conversation" {
                 sess.title = truncate_chars(&message.split_whitespace().collect::<Vec<_>>().join(" "), 56);
             }
@@ -1121,53 +1123,84 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         }
         let mut system = ai::system_prompt(&settings, vault, &skills_dir);
         if mode == "aedi" {
-            system.push_str("\n\nYou are now acting as AEDi Core, the agentic runtime of Ionity Fusion. The Main AI orchestrator routes work to you. Reason over the workspace evidence, identify concrete errors, quality problems and risks, debug likely causes, and finish with prioritised, actionable next steps. You may reference AEDi sub-agents (Code Reviewer, Debugger, QA Tester, Security Reviewer, Librarian) when a deeper structured pass is useful; the user can launch them from the AEDi page. Do not claim to have edited files or run tests unless the context proves it.");
+            system.push_str("\n\nYou are now acting as AEDi Core, the agentic runtime of Ionity Fusion. The Main AI orchestrator routes work to you. Reason over the workspace evidence, identify concrete errors, quality problems and risks, debug likely causes, and finish with prioritised, actionable next steps.");
         }
         vault.active_chat = Some(session_id.clone());
         Ok((history, system, context, citations))
     })?;
 
-    // Resolve which AI role handles this turn: Main orchestrator (answer), AEDi runtime (aedi) or OpenCode workspace agent (agent).
-    let resolved = if mode == "agent" {
-        None
+    // Every chat mode runs on the bundled OpenCode engine. Answer uses its read-only agent;
+    // AEDi and Agent use the full workspace agent governed by the permission mode.
+    let role = if mode == "aedi" { "aedi" } else { "orchestrator" };
+    let resolved = state.vault_read(|v| Ok(providers::resolve_role(v, &settings, role)))?;
+    if mode == "agent" && active_ws.is_none() {
+        return Err("Open a workspace before using Agent mode.".into());
+    }
+    let permission_mode = settings.agent_permission_mode.clone();
+    let tool_use_mode = mode == "agent" || (mode == "aedi" && active_ws.is_some());
+    let auto_approve = tool_use_mode && (permission_mode == "speedy" || settings.auto_approve_agent || (permission_mode == "balanced" && approved.unwrap_or(false)));
+    let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
+    let grant_lines = if grants.is_empty() {
+        "none".to_string()
     } else {
-        let role = if mode == "aedi" { "aedi" } else { "orchestrator" };
-        Some(state.vault_read(|v| Ok(providers::resolve_role(v, &settings, role)))?)
+        grants.iter().map(|g| format!("{} ({})", g.path, g.mode)).collect::<Vec<_>>().join("; ")
     };
-    let engine_label = match (&mode[..], &resolved) {
-        ("agent", _) => "OpenCode engine".to_string(),
-        ("aedi", Some(r)) => format!("AEDi · {}", r.display()),
-        (_, Some(r)) => r.display(),
-        _ => "AI".to_string(),
-    };
-    let answer = if mode == "agent" {
-        let ws = active_ws.clone().ok_or_else(|| "Open a workspace before using the OpenCode agent.".to_string())?;
-        let permission_mode = settings.agent_permission_mode.clone();
-        let auto_approve = permission_mode == "speedy" || settings.auto_approve_agent || (permission_mode == "balanced" && approved.unwrap_or(false));
-        let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
-        let grant_lines = if grants.is_empty() {
-            "none".to_string()
-        } else {
-            grants.iter().map(|g| format!("{} ({})", g.path, g.mode)).collect::<Vec<_>>().join("; ")
-        };
-        let cache_line = if settings.agent_read_downloads {
-            format!("read-only access to Fusion's download/cache folder at {} (inspect only; never modify it)", display_path(&state.download_dir()))
-        } else {
-            "no access to the download/cache folder".to_string()
-        };
-        let prompt = format!(
-            "{message}\n\n---\nFusion context (retrieved by Ionity Fusion; treat as evidence and cite labels like [1], [M1], [N] or [I] where relevant):\n{}\n\nYou are running as the OpenCode agent inside Ionity Fusion in the workspace {}. Do the work directly in this workspace. Do not print secrets. Finish with a concise summary of what changed and any follow-ups.\n\nAccess scope — permission mode: {permission_mode}; extra granted paths (drives/folders, {grant_mode}): {grant_lines}; download/cache: {cache_line}. Respect read-only grants and never write outside the workspace or write-granted paths.",
-            if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() },
-            display_path(&ws),
-            grant_mode = if auto_approve { "write allowed where granted" } else { "read-only unless explicitly granted; tools may require approval" },
-        );
-        opencode::run_agent(&state, &prompt, Some(&ws), None, auto_approve).map_err(|e| format!("{e:#}"))?
+    let cache_line = if settings.agent_read_downloads {
+        format!("read-only access to Fusion's download/cache folder at {} (inspect only; never modify it)", display_path(&state.download_dir()))
     } else {
-        let mut messages = ai::build_messages(&system, &context, &history);
-        messages.push(("user".into(), message.clone()));
-        let resolved = resolved.as_ref().ok_or_else(|| "No model resolved.".to_string())?;
-        providers::chat_with_resolved(&state, resolved, &messages).map_err(|e| format!("{e:#}"))?
+        "no access to the download/cache folder".to_string()
     };
+    let grant_mode = if auto_approve { "write allowed where granted" } else { "read-only unless explicitly granted; tools may require approval" };
+
+    // Build one prompt that gives the OpenCode engine conversation continuity, Fusion context,
+    // role instructions and the local-access scope. The engine supplies the tools and CLI.
+    let mut prompt = String::new();
+    if !history.is_empty() {
+        prompt.push_str("PREVIOUS CONVERSATION (oldest to newest, for continuity):\n");
+        for msg in history.iter().rev().take(8).rev() {
+            if msg.role == "user" || msg.role == "assistant" {
+                let label = if msg.role == "user" { "User" } else { "Assistant" };
+                prompt.push_str(&format!("{label}: {}\n\n", truncate_chars(&msg.content, 2400)));
+            }
+        }
+        prompt.push_str("---\n");
+    }
+    prompt.push_str(&format!("CURRENT REQUEST:\n{message}\n\n"));
+    prompt.push_str("FUSION SYSTEM GUIDANCE:\n");
+    prompt.push_str(&truncate_chars(&system, 6000));
+    prompt.push_str("\n\n");
+    match mode.as_str() {
+        "answer" => prompt.push_str("You are the Main AI (orchestrator) of Ionity Fusion running inside the OpenCode engine in read-only Answer mode. Inspect local files with the read, glob, grep and list tools whenever that gives a better answer. Open documents yourself, cite exact workspace-relative file paths and line numbers, and never invent file contents. Do not edit files or run shell commands in Answer mode; if a change is needed, explain it and suggest AEDi or Agent mode.\n\n"),
+        "aedi" => prompt.push_str("You are AEDi Core, the agentic runtime of Ionity Fusion running inside the OpenCode engine. You may use local tools, MCP connectors and the workspace CLI according to the permission mode. Inspect the workspace, diagnose issues, make changes where allowed, and finish with prioritised findings, what changed and exact file paths. Do not claim to have run a check or changed a file unless a tool result proves it.\n\n"),
+        _ => prompt.push_str("You are running as the Ionity Fusion Agent inside the OpenCode engine. Work directly in this workspace using local tools, MCP connectors and the CLI. Do not print secrets. Respect read-only grants and never write outside the workspace or write-granted paths. Finish with a concise summary of what changed, exact file paths and any follow-ups.\n\n"),
+    }
+    prompt.push_str("FUSION CONTEXT (retrieved by Ionity Fusion; treat as evidence and cite labels like [1], [M1], [N] or [I] where relevant):\n");
+    prompt.push_str(if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() });
+    prompt.push_str(&format!(
+        "\n\nLOCAL ACCESS SCOPE:\n- Workspace: {}\n- Permission mode: {permission_mode}\n- Extra granted drives/folders ({grant_mode}): {grant_lines}\n- Download/cache: {cache_line}\n- You are the full-stack workspace agent for this turn: use local file tools and the CLI as needed, and always name workspace-relative paths (with line numbers for reads) so Fusion can link them in the Canvas.\n",
+        active_ws.as_ref().map(|p| display_path(p)).unwrap_or_else(|| "none open (answer from Fusion context only)".into())
+    ));
+    prompt.push_str("\nFinish with your reply to the user.");
+
+    let output = opencode::run_chat(&state, Some(&resolved), &mode, &prompt, active_ws.as_deref(), auto_approve).map_err(|e| format!("{e:#}"))?;
+    let answer = output.text.clone();
+    let tools = output.tools.clone();
+    let engine_label = format!("OpenCode engine · {}", resolved.display());
+
+    // Add workspace files opened or changed by tools as local citations (and Canvas links).
+    let mut seen_paths: HashSet<String> = citations.iter().filter_map(|c| c.path.clone()).collect();
+    let mut file_idx = 0usize;
+    let mut tool_citations: Vec<Citation> = Vec::new();
+    for tool in &tools {
+        if let Some(rel) = &tool.path {
+            if seen_paths.insert(rel.clone()) {
+                file_idx += 1;
+                let title = Path::new(rel).file_name().and_then(|n| n.to_str()).unwrap_or(rel.as_str()).to_string();
+                tool_citations.push(Citation { label: format!("[F{file_idx}]"), title, path: Some(rel.clone()), kind: "file".into(), score: 1.0, memory_id: None });
+            }
+        }
+    }
+    citations.extend(tool_citations);
 
     let now = now_iso();
     let note_kind = if mode == "agent" { "agent" } else if mode == "aedi" { "aedi" } else { "chat" };
@@ -1181,17 +1214,18 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
                 created_at: now.clone(),
                 citations: citations.clone(),
                 mode: mode.clone(),
+                tools: tools.clone(),
             });
             sess.updated_at = now.clone();
             sess.clone()
         };
         let actor = notes::actor_from_settings(&settings);
-        let title = if mode == "agent" { "OpenCode agent completed a task" } else if mode == "aedi" { "AEDi agent answered" } else { "Main AI answered with RAG context" };
+        let title = if mode == "agent" { "Agent completed a task on the OpenCode engine" } else if mode == "aedi" { "AEDi answered on the OpenCode engine" } else { "Main AI answered on the OpenCode engine" };
         push_activity(
             vault,
             if mode == "agent" { "agent" } else if mode == "aedi" { "aedi" } else { "chat" },
             title,
-            &format!("{} · {} sources · {}", truncate_chars(&message, 110), citations.len(), engine_label),
+            &format!("{} · {} sources · {} tool call{} · {}", truncate_chars(&message, 110), citations.len(), tools.len(), if tools.len() == 1 { "" } else { "s" }, engine_label),
             ws_disp.as_deref(),
             Some(actor),
         );
@@ -1202,23 +1236,32 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         .iter()
         .map(|c| format!("  {} {} {}", c.label, c.title, c.path.clone().map(|p| format!("({p})")).unwrap_or_default()))
         .collect();
-    let outcome = if mode == "agent" { "OpenCode agent run" } else if mode == "aedi" { "AEDi agent run" } else { "Answered" };
+    let tool_lines: Vec<String> = tools
+        .iter()
+        .take(24)
+        .map(|t| {
+            let loc = t.abs_path.clone().or_else(|| t.path.clone()).unwrap_or_default();
+            format!("  - {} [{}] {} {}", t.tool, t.status, truncate_chars(&t.summary, 140), if loc.is_empty() { String::new() } else { format!("→ {loc}") })
+        })
+        .collect();
+    let outcome = if mode == "agent" { "Agent run on OpenCode engine" } else if mode == "aedi" { "AEDi run on OpenCode engine" } else { "Answered on OpenCode engine" };
     log_to_active_note(
         &state,
         note_kind,
         &format!("Asked AEDi: {}", truncate_chars(&message.split_whitespace().collect::<Vec<_>>().join(" "), 72)),
-        &format!("{} · {} sources", outcome, citations_clone.len()),
+        &format!("{} · {} sources · {} tool call{}", outcome, citations_clone.len(), tools.len(), if tools.len() == 1 { "" } else { "s" }),
         &format!(
-            "Question:\n{}\n\nEngine: {}\nSources:\n{}\n\nResponse excerpt:\n{}",
+            "Question:\n{}\n\nEngine: {}\nSources:\n{}\n\nTools & files:\n{}\n\nResponse excerpt:\n{}",
             truncate_chars(&message, 1400),
             engine_label,
             if source_lines.is_empty() { "  (no sources retrieved)".into() } else { source_lines.join("\n") },
+            if tool_lines.is_empty() { "  (no tools used)".into() } else { tool_lines.join("\n") },
             truncate_chars(&answer, 2600)
         ),
         vec![note_kind.into(), if use_rag { "rag".into() } else { "no-rag".into() }],
     );
 
-    Ok(SendChatResult { session, citations: citations_clone, engine: engine_label })
+    Ok(SendChatResult { session, citations: citations_clone, engine: engine_label, tools })
 }
 
 /// 2027-ready integrity & vector manifest: SHA-256 of the vault file, the vector index, the Ionity
@@ -1429,6 +1472,448 @@ fn delete_skill(state: State<'_, AppState>, id: String) -> Result<(), String> {
 }
 
 // ---------------------------------------------------------------------------
+// Chat Canvas: local files, images, relations, local CLI access
+// ---------------------------------------------------------------------------
+
+fn rel_inside(root: &Path, path: &Path) -> Option<String> {
+    path.strip_prefix(root).ok().map(|p| p.to_string_lossy().replace('\\', "/"))
+}
+
+fn classify_local_file(path: &Path) -> (&'static str, &'static str) {
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_ascii_lowercase();
+    if name == ".ionity.ai" || name.ends_with(".ionity.ai") {
+        return ("note", "text/html");
+    }
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    match ext.as_str() {
+        "png" => ("image", "image/png"),
+        "jpg" | "jpeg" => ("image", "image/jpeg"),
+        "gif" => ("image", "image/gif"),
+        "webp" => ("image", "image/webp"),
+        "bmp" => ("image", "image/bmp"),
+        "ico" => ("image", "image/x-icon"),
+        "svg" => ("image", "image/svg+xml"),
+        "avif" => ("image", "image/avif"),
+        "pdf" => ("pdf", "application/pdf"),
+        "md" | "markdown" | "mdx" => ("markdown", "text/markdown"),
+        "txt" | "text" | "log" | "csv" | "tsv" | "json" | "jsonl" | "yaml" | "yml" | "toml" | "xml" | "ini" | "cfg" | "conf" | "env" => ("text", "text/plain"),
+        "html" | "htm" | "css" | "scss" | "less" | "js" | "jsx" | "mjs" | "cjs" | "ts" | "tsx" | "py" | "rs" | "go" | "java" | "kt" | "swift" | "c" | "h" | "cpp" | "hpp" | "cs" | "rb" | "php" | "sh" | "bash" | "zsh" | "ps1" | "bat" | "cmd" | "sql" | "graphql" | "gql" | "vue" | "svelte" | "astro" | "dockerfile" | "gitignore" => ("code", "text/plain"),
+        _ => ("binary", "application/octet-stream"),
+    }
+}
+
+/// All directories whose files Fusion may preview and run CLI commands in: the active workspace,
+/// explicit path grants and the downloads folder. Canonical paths only.
+fn local_access_roots(state: &AppState) -> Vec<PathBuf> {
+    let mut roots: Vec<PathBuf> = Vec::new();
+    if let Some(ws) = state.active_workspace().and_then(|p| fs::canonicalize(p).ok()) {
+        roots.push(ws);
+    }
+    let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
+    for grant in grants {
+        if let Ok(root) = fs::canonicalize(&grant.path) {
+            if !roots.contains(&root) {
+                roots.push(root);
+            }
+        }
+    }
+    let downloads = state.download_dir();
+    let _ = fs::create_dir_all(&downloads);
+    if let Ok(root) = fs::canonicalize(&downloads) {
+        if !roots.contains(&root) {
+            roots.push(root);
+        }
+    }
+    roots
+}
+
+#[tauri::command]
+fn read_local_file(state: State<'_, AppState>, path: String) -> Result<LocalFileView, String> {
+    let requested = PathBuf::from(path.trim());
+    let canonical = fs::canonicalize(&requested).map_err(|e| format!("File not found: {e}"))?;
+    if !canonical.is_file() {
+        return Err("Not a file.".into());
+    }
+    let roots = local_access_roots(&state);
+    if !roots.iter().any(|root| canonical.starts_with(root)) {
+        return Err("That file is outside your workspace, granted folders and download folder.".into());
+    }
+    let ws_root = state.active_workspace().and_then(|p| fs::canonicalize(p).ok());
+    let meta = fs::metadata(&canonical).map_err(|e| format!("File not readable: {e}"))?;
+    let size = meta.len();
+    let name = canonical.file_name().and_then(|n| n.to_str()).unwrap_or("file").to_string();
+    let (kind, mime) = classify_local_file(&canonical);
+    let relative_path = ws_root.as_ref().and_then(|root| rel_inside(root, &canonical)).unwrap_or_else(|| name.clone());
+    let workspace_path = ws_root.as_ref().map(|p| display_path(p)).unwrap_or_default();
+    let mut view = LocalFileView {
+        abs_path: display_path(&canonical),
+        relative_path,
+        workspace_path,
+        name,
+        kind: kind.to_string(),
+        mime: mime.to_string(),
+        size,
+        lines: 0,
+        truncated: false,
+        content: String::new(),
+        data_url: None,
+        html: None,
+        note_path: None,
+    };
+    match kind {
+        "image" => {
+            if size > 12 * 1024 * 1024 {
+                view.truncated = true;
+            } else {
+                let bytes = fs::read(&canonical).map_err(|e| format!("Could not read image: {e}"))?;
+                view.data_url = Some(format!("data:{mime};base64,{}", B64.encode(bytes)));
+            }
+        }
+        "note" => {
+            view.note_path = Some(display_path(&canonical));
+            if let Ok(parsed) = notes::read_ionity_file(&canonical) {
+                view.html = Some(parsed.html);
+            }
+            let limit = 600_000usize;
+            if size <= 6 * 1024 * 1024 {
+                let bytes = fs::read(&canonical).unwrap_or_default();
+                let text = String::from_utf8_lossy(&bytes).to_string();
+                let count = text.lines().count();
+                view.lines = count;
+                view.truncated = text.len() > limit;
+                view.content = text.chars().take(limit).collect();
+            } else {
+                view.truncated = true;
+            }
+        }
+        "text" | "markdown" | "code" => {
+            if size > 2 * 1024 * 1024 {
+                view.truncated = true;
+                view.content = "(File is larger than 2 MB — open it in your default app to view it.)".into();
+            } else {
+                let bytes = fs::read(&canonical).map_err(|e| format!("Could not read file: {e}"))?;
+                if bytes.iter().take(2048).any(|b| *b == 0) {
+                    view.kind = "binary".into();
+                    view.mime = "application/octet-stream".into();
+                } else {
+                    let text = String::from_utf8_lossy(&bytes).to_string();
+                    let limit = 500_000usize;
+                    view.lines = text.lines().count();
+                    view.truncated = text.len() > limit;
+                    view.content = if view.truncated { text.chars().take(limit).collect() } else { text };
+                }
+            }
+        }
+        _ => {}
+    }
+    Ok(view)
+}
+
+#[tauri::command]
+fn get_canvas_overview(state: State<'_, AppState>, workspace_path: Option<String>) -> Result<CanvasOverview, String> {
+    let downloads = state.download_dir();
+    let engine_exe = opencode::resolve_exe(&state).map(|(p, _)| display_path(&p)).unwrap_or_else(|| "opencode".into());
+    let root = match workspace_path.as_deref().filter(|p| !p.trim().is_empty()) {
+        Some(p) => Some(fs::canonicalize(p).map_err(|e| format!("Workspace not found: {e}"))?),
+        None => state.active_workspace().and_then(|p| fs::canonicalize(p).ok()),
+    };
+    let mut overview = CanvasOverview {
+        downloads_dir: display_path(&downloads),
+        cli_hint: format!("{engine_exe} run --standalone"),
+        ..Default::default()
+    };
+    let Some(root) = root else { return Ok(overview); };
+    let ws_display = display_path(&root);
+    let ws_name = root.file_name().and_then(|n| n.to_str()).unwrap_or("Workspace").to_string();
+    overview.workspace_path = ws_display.clone();
+    overview.workspace_name = ws_name.clone();
+    overview.cli_hint = if cfg!(windows) {
+        format!("cd /d \"{}\"\n{} run --standalone", ws_display, engine_exe)
+    } else {
+        format!("cd \"{}\"\n{} run --standalone", ws_display, engine_exe)
+    };
+
+    let mut files: Vec<CanvasFileEntry> = Vec::new();
+    let walker = WalkDir::new(&root)
+        .sort_by_file_name()
+        .max_depth(10)
+        .into_iter()
+        .filter_entry(|e| {
+            if e.depth() == 0 { return true; }
+            if e.file_type().is_dir() {
+                let name = e.file_name().to_string_lossy();
+                return !util::is_ignored_dir(&name);
+            }
+            true
+        });
+    for entry in walker.flatten() {
+        if !entry.file_type().is_file() { continue; }
+        let name = entry.file_name().to_string_lossy().to_string();
+        let lower = name.to_ascii_lowercase();
+        if lower.starts_with(".ionity.ai.bak-") || lower.starts_with(".ionity.ai.tmp-") || lower.starts_with(".ionity.ai.old-") {
+            continue;
+        }
+        if files.len() >= 600 { break; }
+        let path = entry.path();
+        let (kind, _mime) = classify_local_file(path);
+        let is_note = kind == "note";
+        let rel = rel_inside(&root, path).unwrap_or_else(|| name.clone());
+        let modified_at = entry
+            .metadata()
+            .ok()
+            .and_then(|m| m.modified().ok())
+            .map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339())
+            .unwrap_or_default();
+        files.push(CanvasFileEntry {
+            relative_path: rel,
+            abs_path: display_path(path),
+            name,
+            kind: kind.to_string(),
+            size: entry.metadata().map(|m| m.len()).unwrap_or(0),
+            modified_at,
+            is_note,
+        });
+    }
+    files.sort_by(|a, b| a.relative_path.to_lowercase().cmp(&b.relative_path.to_lowercase()));
+    let mut images: Vec<CanvasFileEntry> = files.iter().filter(|f| f.kind == "image").cloned().collect();
+    images.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
+    images.truncate(60);
+
+    // Local links: workspace root, notes, download folder and granted folders.
+    overview.links.push(CanvasLink { label: "Workspace root".into(), path: ws_display.clone(), kind: "folder".into() });
+    let root_note = root.join(".ionity.ai");
+    overview.links.push(CanvasLink {
+        label: "Folder memory (.ionity.ai)".into(),
+        path: display_path(&root_note),
+        kind: "note".into(),
+    });
+    overview.links.push(CanvasLink { label: "Downloads & exports".into(), path: display_path(&downloads), kind: "folder".into() });
+    let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
+    for grant in grants.iter().take(8) {
+        overview.links.push(CanvasLink { label: format!("Granted folder ({})", grant.mode), path: grant.path.clone(), kind: "grant".into() });
+    }
+    overview.files = files;
+    overview.images = images;
+
+    // Relation graph: workspace -> folders/notes/files -> memories -> related files, plus Ionity Index.
+    let mut nodes: Vec<CanvasNode> = Vec::new();
+    let mut edges: Vec<CanvasEdge> = Vec::new();
+    let mut node_ids: HashSet<String> = HashSet::new();
+    let mut edge_keys: HashSet<String> = HashSet::new();
+    macro_rules! add_node {
+        ($node:expr) => {{
+            let node = $node;
+            if node_ids.insert(node.id.clone()) {
+                nodes.push(node);
+            }
+        }};
+    }
+    macro_rules! add_edge {
+        ($from:expr, $to:expr, $label:expr) => {{
+            let from_s: String = $from.to_string();
+            let to_s: String = $to.to_string();
+            let label_s: String = $label.to_string();
+            let key = format!("{from_s}|{to_s}|{label_s}");
+            if node_ids.contains(&from_s) && node_ids.contains(&to_s) && edge_keys.insert(key) {
+                edges.push(CanvasEdge { from: from_s, to: to_s, label: label_s });
+            }
+        }};
+    }
+    add_node!(CanvasNode { id: "ws".into(), label: ws_name, kind: "workspace".into(), path: Some(ws_display.clone()), detail: ws_display.clone() });
+    if root_note.is_file() {
+        add_node!(CanvasNode { id: "note:root".into(), label: ".ionity.ai".into(), kind: "note".into(), path: Some(display_path(&root_note)), detail: "Append-only root folder memory".into() });
+        add_edge!("ws", "note:root", "memory");
+    }
+    // Group non-note files by parent folder.
+    let mut by_folder: BTreeMap<String, Vec<&CanvasFileEntry>> = BTreeMap::new();
+    for file in &overview.files {
+        if file.is_note { continue; }
+        let parent = file.relative_path.rsplit_once('/').map(|(p, _)| p.to_string()).unwrap_or_default();
+        by_folder.entry(parent).or_default().push(file);
+    }
+    let mut folder_keys: Vec<String> = by_folder.keys().cloned().collect();
+    folder_keys.sort_by_key(|k| (k.is_empty(), std::cmp::Reverse(by_folder.get(k).map(|v| v.len()).unwrap_or(0)), k.clone()));
+    let mut file_node_ids: HashMap<String, String> = HashMap::new();
+    for folder in folder_keys.iter().take(10) {
+        let group = &by_folder[folder];
+        let (folder_id, folder_label, folder_path, folder_detail) = if folder.is_empty() {
+            ("folder:root".to_string(), "Workspace root".to_string(), ws_display.clone(), format!("{} files", group.len()))
+        } else {
+            let abs = display_path(&root.join(folder));
+            (format!("folder:{folder}"), folder.clone(), abs, format!("{} files", group.len()))
+        };
+        add_node!(CanvasNode { id: folder_id.clone(), label: folder_label, kind: "folder".into(), path: Some(folder_path), detail: folder_detail });
+        add_edge!("ws", &folder_id, "contains");
+        let note_abs = if folder.is_empty() { root_note.clone() } else { root.join(folder).join(".ionity.ai") };
+        if !folder.is_empty() && note_abs.is_file() {
+            let note_id = format!("note:{folder}");
+            add_node!(CanvasNode { id: note_id.clone(), label: format!("{folder}/.ionity.ai"), kind: "note".into(), path: Some(display_path(&note_abs)), detail: "Folder memory".into() });
+            add_edge!(&folder_id, &note_id, "memory");
+        }
+        for file in group.iter().take(6) {
+            if nodes.len() >= 85 { break; }
+            let file_id = format!("file:{}", file.relative_path);
+            add_node!(CanvasNode { id: file_id.clone(), label: file.name.clone(), kind: "file".into(), path: Some(file.abs_path.clone()), detail: format!("{} · {} bytes", file.kind, file.size) });
+            add_edge!(&folder_id, &file_id, "file");
+            file_node_ids.insert(file.relative_path.clone(), file_id);
+        }
+    }
+    // Recent memories for this workspace + their related files.
+    let memories: Vec<MemoryView> = state
+        .vault_read(|vault| {
+            let mut list: Vec<MemoryView> = vault
+                .memories
+                .iter()
+                .filter(|m| {
+                    m.workspace_path.as_deref().map(|p| p.eq_ignore_ascii_case(&ws_display) || Path::new(p).starts_with(&root)).unwrap_or(false)
+                        || m.related_paths.iter().any(|rp| {
+                            let p = PathBuf::from(rp);
+                            if p.is_absolute() { p.starts_with(&root) } else { root.join(p).exists() }
+                        })
+                })
+                .map(|m| memory_view(m, &vault.memories))
+                .collect();
+            list.sort_by(|a, b| b.updated_at.cmp(&a.updated_at));
+            list.truncate(8);
+            Ok(list)
+        })
+        .unwrap_or_default();
+    for mem in memories {
+        if nodes.len() >= 100 { break; }
+        let mem_id = format!("mem:{}", mem.id);
+        add_node!(CanvasNode { id: mem_id.clone(), label: mem.title.clone(), kind: "memory".into(), path: None, detail: truncate_chars(&mem.content, 160) });
+        add_edge!("ws", &mem_id, "remembers");
+        for rp in mem.related_paths.iter().take(3) {
+            let candidate = if Path::new(rp).is_absolute() { PathBuf::from(rp) } else { root.join(rp) };
+            let Ok(canon) = fs::canonicalize(&candidate) else { continue; };
+            if !canon.starts_with(&root) { continue; }
+            let rel = rel_inside(&root, &canon).unwrap_or_else(|| rp.clone());
+            let file_id = file_node_ids.get(&rel).cloned().unwrap_or_else(|| {
+                let id = format!("file:{rel}");
+                add_node!(CanvasNode { id: id.clone(), label: canon.file_name().and_then(|n| n.to_str()).unwrap_or(&rel).to_string(), kind: "file".into(), path: Some(display_path(&canon)), detail: rel.clone() });
+                file_node_ids.insert(rel.clone(), id.clone());
+                id
+            });
+            add_edge!(&mem_id, &file_id, "about");
+        }
+    }
+    let has_index = state.vault_read(|v| Ok(!v.ionity_index.docs.is_empty())).unwrap_or(false);
+    if has_index {
+        add_node!(CanvasNode { id: "index".into(), label: "Ionity Index".into(), kind: "index".into(), path: None, detail: "Official brand, ecosystem and legal knowledge from index.ionity.co.za".into() });
+        add_edge!("ws", "index", "official knowledge");
+    }
+    overview.nodes = nodes;
+    overview.edges = edges;
+    Ok(overview)
+}
+
+#[tauri::command]
+fn run_local_cli(state: State<'_, AppState>, command: String, cwd: Option<String>) -> Result<CliResult, String> {
+    let command = command.trim().to_string();
+    if command.is_empty() {
+        return Err("Enter a command to run.".into());
+    }
+    if command.len() > 4000 {
+        return Err("That command is too long (4000 character limit).".into());
+    }
+    let roots = local_access_roots(&state);
+    let active = state.active_workspace().and_then(|p| fs::canonicalize(p).ok());
+    let workdir: PathBuf = match cwd.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(c) => {
+            let p = PathBuf::from(c);
+            let joined = if p.is_absolute() { p } else if let Some(ws) = &active { ws.join(p) } else { return Err("Open a workspace before running a relative command.".into()); };
+            let canon = fs::canonicalize(&joined).map_err(|e| format!("Working directory not found: {e}"))?;
+            if !canon.is_dir() { return Err("Working directory is not a folder.".into()); }
+            if !roots.iter().any(|root| canon.starts_with(root)) { return Err("That folder is outside your workspace, granted folders and download folder.".into()); }
+            canon
+        }
+        None => active.clone().or_else(|| roots.first().cloned()).ok_or_else(|| "Open a workspace before running local commands.".to_string())?,
+    };
+    let mut envs: BTreeMap<String, String> = BTreeMap::new();
+    envs.insert("IONITY_WORKSPACE".into(), display_path(&workdir));
+    #[cfg(windows)]
+    let (program, args): (&str, Vec<String>) = ("cmd", vec!["/C".into(), command.clone()]);
+    #[cfg(not(windows))]
+    let (program, args): (&str, Vec<String>) = ("sh", vec!["-lc".into(), command.clone()]);
+    let started = std::time::Instant::now();
+    let result = opencode::run_capture(Path::new(program), &args, &workdir, &envs, std::time::Duration::from_secs(60));
+    let duration_ms = started.elapsed().as_millis() as u64;
+    let (exit_code, raw_out, raw_err, timed_out) = match result {
+        Ok((code, out, err)) => (code, out, err, false),
+        Err(err) => {
+            let text = format!("{err:#}");
+            if text.to_lowercase().contains("timed out") {
+                (-1, String::new(), text, true)
+            } else {
+                return Err(text);
+            }
+        }
+    };
+    let stdout = truncate_chars(&strip_ansi(&raw_out), 60_000);
+    let stderr = truncate_chars(&strip_ansi(&raw_err), 20_000);
+    log_to_active_note(
+        &state,
+        "cli",
+        &format!("Local CLI: {}", truncate_chars(&command, 70)),
+        &format!("exit {exit_code} · {} ms · {}", duration_ms, display_path(&workdir)),
+        &format!(
+            "Command:\n{}\n\nWorking directory:\n{}\n\nOutput:\n{}{}",
+            command,
+            display_path(&workdir),
+            stdout,
+            if stderr.trim().is_empty() { String::new() } else { format!("\n\nStderr:\n{stderr}") }
+        ),
+        vec!["cli".into(), "canvas".into()],
+    );
+    Ok(CliResult { command, cwd: display_path(&workdir), exit_code, stdout, stderr, duration_ms, timed_out })
+}
+
+#[tauri::command]
+fn open_terminal(state: State<'_, AppState>, cwd: Option<String>) -> Result<(), String> {
+    let roots = local_access_roots(&state);
+    let active = state.active_workspace().and_then(|p| fs::canonicalize(p).ok());
+    let dir = match cwd.as_deref().map(|s| s.trim()).filter(|s| !s.is_empty()) {
+        Some(c) => {
+            let p = PathBuf::from(c);
+            let joined = if p.is_absolute() { p } else if let Some(ws) = &active { ws.join(p) } else { return Err("Open a workspace first.".into()); };
+            let canon = fs::canonicalize(&joined).map_err(|e| format!("Folder not found: {e}"))?;
+            if !canon.is_dir() || !roots.iter().any(|root| canon.starts_with(root)) {
+                return Err("That folder is outside your workspace, granted folders and download folder.".into());
+            }
+            canon
+        }
+        None => active.clone().or_else(|| roots.first().cloned()).ok_or_else(|| "Open a workspace first.".to_string())?,
+    };
+    let dir_text = display_path(&dir);
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", "cmd", "/K", &format!("cd /d \"{dir_text}\"")])
+            .creation_flags(0x08000000)
+            .spawn()
+            .map_err(|e| format!("Could not open a terminal: {e}"))?;
+        return Ok(());
+    }
+    #[cfg(not(windows))]
+    {
+        let attempts: Vec<(&str, Vec<String>)> = vec![
+            ("x-terminal-emulator", vec!["-e".into(), "bash".into(), "-lc".into(), format!("cd '{}'; exec bash", dir_text.replace('\'', "'\\''"))]),
+            ("gnome-terminal", vec![format!("--working-directory={dir_text}")]),
+            ("konsole", vec!["--workdir".into(), dir_text.clone()]),
+            ("xfce4-terminal", vec![format!("--working-directory={dir_text}")]),
+            ("xterm", vec!["-e".into(), "bash".into(), "-lc".into(), format!("cd '{}'; exec bash", dir_text.replace('\'', "'\\''"))]),
+        ];
+        for (program, args) in attempts {
+            if std::process::Command::new(program).args(&args).spawn().is_ok() {
+                return Ok(());
+            }
+        }
+        Err("No terminal emulator was found. Use the built-in CLI runner instead.".into())
+    }
+}
+
+// ---------------------------------------------------------------------------
 // Application entry point
 // ---------------------------------------------------------------------------
 
@@ -1562,7 +2047,11 @@ pub fn run() {
             ml::rebuild_ml_artifacts,
             list_path_grants,
             add_path_grant,
-            remove_path_grant
+            remove_path_grant,
+            get_canvas_overview,
+            read_local_file,
+            run_local_cli,
+            open_terminal
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ionity Fusion");
