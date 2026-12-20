@@ -49,6 +49,9 @@ JSON-RPC handshake/tool call, and the **real** Ionity Index API.
 > After the smoke run a small default-weight fix was applied to the ML pipeline (first feedback now
 > starts from 62% vectors / 38% keywords before applying the update, instead of clamping from zero);
 > this is covered by the new unit test `initial_weights_default_to_classic_blend` (24 tests total).
+> A final release rebuild (97.77 MiB installer) included that fix and the setup-guide CSS fix; the
+> cloud setup-steps popup and final launch were re-verified on the packaged `dist/IonityFusion.exe`.
+> POC summary: [`../POC.md`](../POC.md) · next steps: [`../NEXT_STEPS.md`](../NEXT_STEPS.md).
 
 ## 3. MCP verification notes
 

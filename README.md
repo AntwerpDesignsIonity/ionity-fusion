@@ -15,6 +15,10 @@ memory vault; MCP connectors and skills extend what the agent can do.
 > The prebuilt `opencode.exe` engine and Windows binaries are not committed to git (GitHub file-size limits);
 > build the engine with `scripts/build-opencode.ps1` and install the app with `npm run build:app`, or download
 > them from the repository's Releases page.
+>
+> **Start with:** [POC.md](POC.md) (what is proven and how to demo it) · [NEXT_STEPS.md](NEXT_STEPS.md)
+> (P0/P1/P2 production roadmap) · [docs/QA.md](docs/QA.md) · [docs/AGENTIC.md](docs/AGENTIC.md) ·
+> [docs/RELEASE_NOTES_v1.0.0.md](docs/RELEASE_NOTES_v1.0.0.md).
 
 ---
 
@@ -178,9 +182,15 @@ follow Ionity's navy/blue identity and the calm, professional feel of taxpilot.c
 
 ## Build from source
 
+**One command (recommended):**
+
+```powershell
+pwsh scripts/bootstrap.ps1          # downloads Bun 1.4.4, builds the OpenCode engine, npm ci, tests, NSIS build, packages ..\dist
+```
+
 Prerequisites on Windows x64: Node.js 24+, npm 11+, Rust stable (MSVC toolchain + Visual Studio
 2022 C++ build tools), WebView2 runtime (included in Windows 11), network access for crates/npm and
-the NSIS toolchain that Tauri downloads automatically.
+the NSIS toolchain that Tauri downloads automatically. Manual steps:
 
 ```powershell
 # 1. Frontend + Tauri app + NSIS installer
