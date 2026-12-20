@@ -1,0 +1,185 @@
+IONITY FUSION - END-USER LICENCE, TERMS & CONDITIONS
+===============================================================================
+Ionity Fusion 1.0.0  -  Legal pack IF-LEGAL-2026.1  -  Effective 20 December 2026
+Published by Ionity Global (Pty) Ltd, Centurion, Gauteng, South Africa
+Copyright (c) 2018-2026 Antwerp Designs | Ionity (Pty) Ltd | Ionity Global (Pty) Ltd
+Policy 986 AED  -  Licence AED 900 (Hardware & Software)  -  All Rights Reserved
+===============================================================================
+
+PLEASE READ THIS AGREEMENT CAREFULLY BEFORE INSTALLING OR USING IONITY FUSION.
+
+1. ACCEPTANCE AND PARTIES
+This End-User Licence and Terms ("Agreement") is a binding agreement between
+you ("User", "you") and Ionity Global (Pty) Ltd, with Ionity (Pty) Ltd
+(formerly Antwerp Designs) and Antwerp Designs (jointly, "Ionity", "we", "us").
+By installing, launching, or using the Ionity Fusion application, installer,
+or any bundled documentation, skills, templates or brand assets (the
+"Software"), you confirm that you have read, understood and accepted this
+Agreement. If you do not accept it, do not install or use the Software.
+
+2. THE SOFTWARE AND ITS COMPONENTS
+2.1 Ionity Fusion is a Windows desktop workspace that combines a branded
+    application shell with the OpenCode engine, local folder notes (.ionity.ai),
+    a hybrid retrieval-augmented memory index, an encrypted personal vault,
+    Model Context Protocol (MCP) connector management, and a skills library.
+2.2 The OpenCode engine and the Ionity asset repository are distributed under
+    the MIT License. Their copyright and permission notices are reproduced in
+    the legal folder of this installation and in the Software's Legal screen.
+    Nothing in this Agreement removes rights you receive under the MIT License
+    for MIT-licensed components.
+2.3 Ionity names, wordmarks, AEDi artwork, icons, templates, application design,
+    documentation and other Ionity materials are Ionity Protected Material and
+    are not licensed under MIT except where expressly stated.
+
+3. LICENCE GRANT AND RESTRICTIONS
+3.1 Subject to this Agreement and to your valid entitlement, Ionity grants you a
+    limited, revocable, non-exclusive, non-transferable, non-sublicensable
+    licence to install and use the Software on devices you own or lawfully
+    control for your personal or internal business purposes.
+3.2 Any use of Ionity Protected Material for revenue, income, profit, asset
+    accumulation, knowledge-base enrichment, training, product development or
+    any other gain requires a valid written licence rooted in the Rights-Holder,
+    including Licence AED 900 for hardware and software where applicable.
+3.3 You may not: (a) remove or alter copyright, trade mark, Policy 986 AED or
+    Licence AED 900 notices; (b) use Ionity marks or assets to imply endorsement
+    or partnership without written permission; (c) sell, sublicense, rent or
+    commercially redistribute the Software or Ionity Protected Material without
+    a written licence; (d) reverse engineer, circumvent, tamper with or disable
+    security features except as permitted by applicable law; or (e) use the
+    Software to violate law, infringe rights, distribute malware, or access
+    systems you are not authorised to access.
+3.4 Open-source components remain governed by their own licences. Where this
+    Agreement conflicts with an open-source licence for that component, the
+    open-source licence prevails for that component only.
+
+4. POLICY 986 AED AND LICENCE AED 900
+4.1 Policy 986 AED (Policy 986 AED - Active Master Policy on Intellectual
+    Property, Metadata, Digital Assets (NFT) and Data Protection, document
+    POL-986-AED-2026-001, Version 8.0, 06 October 2026, as amended from time to
+    time) is the active master policy of the Ionity ecosystem and is
+    incorporated into this Agreement by reference. The official PDF is bundled
+    in the legal folder.
+4.2 Licence AED 900 is the Rights-Holder's standard licence for hardware and
+    software (Policy 986 AED clause 6.2). Its terms are issued separately and
+    are incorporated by reference. The AED licence instrument supplied in the
+    legal folder (Version 1.13, EDSTAMP-ZAR01251124B64) is included for notice.
+4.3 In the event of inconsistency between this Agreement and Policy 986 AED or
+    an issued Licence AED 900 instrument, the Policy and that instrument prevail
+    in intent to the extent of the inconsistency. Mandatory rights under
+    applicable consumer and data-protection law are not excluded.
+4.4 Policy 986 AED and Licence AED 900 are Ionity legal instruments. This
+    summary is provided for convenience and does not amend them.
+
+5. WEBSITE TERMS AND PRIVACY NOTICE (www.ionity.co.za)
+5.1 The Ionity website Terms of Use and Privacy Notice (last updated
+    20 September 2026, Policy 986 AED) are incorporated by reference as they
+    apply to Ionity's website, AEDi assistant, Edge Lab, RuView and public
+    materials. They are reproduced in the legal folder for your reference.
+5.2 The website terms state, among other things: use the site lawfully and do
+    not attempt unauthorised access or interfere with availability; AEDi replies
+    are generated automatically, may be incomplete or wrong and are not advice,
+    a quotation or a contractual commitment; on-device demos are illustrative
+    and not an audit, certification or security assessment; Ionity IP is
+    governed by Policy 986 AED and the AED 900 licence where indicated; and
+    South African law governs.
+5.3 The Privacy Notice states that Ionity collects as little as possible, never
+    sells personal information, and must be contacted for access, correction,
+    deletion or objection at ai@ionity.today or +27 646 999 877.
+
+6. AI OUTPUTS, BYOK AND THIRD-PARTY SERVICES
+6.1 Ionity Fusion does not include a language model. To answer questions or run
+    the optional OpenCode agent, the Software connects to the model provider
+    you configure (for example an OpenAI-compatible endpoint, a local Ollama
+    server, or an OpenCode provider account). Your prompts, retrieved context
+    and selected file excerpts are sent to that provider under its terms and
+    privacy policy. Do not send information you are not permitted to share.
+6.2 AI outputs are probabilistic and may be wrong, incomplete or insecure.
+    Verify important results. The Software is a tool, not a lawyer, accountant,
+    doctor or other professional adviser, and outputs are not professional
+    advice.
+6.3 Third-party MCP servers installed through the connector catalog are
+    separate programs fetched from package registries. Their licences, privacy
+    practices and security are their own. Review permissions before enabling
+    automatic agent tool approval. You are responsible for credentials you add.
+6.4 The optional location feature uses a third-party IP geolocation service
+    (ipwho.is) only when you turn it on. It stores coarse city, region, country,
+    latitude/longitude and timezone as note metadata. It is off by default.
+
+7. LOCAL DATA, MEMORY AND GEOLOCATION METADATA
+7.1 Workspace notes (.ionity.ai) are ordinary HTML files written into folders
+    you open. Log entries are append-only and hash-chained. They include the
+    work timestamp, action, device name, Windows user name, client ID, locale,
+    timezone, and - only with your consent - approximate location metadata.
+    Remove or redact notes before sharing a folder if that metadata is sensitive.
+7.2 Your encrypted vault (memory, index, chat history, connector settings and
+    API keys) is stored locally in your Windows application-data folder. It is
+    encrypted at rest with AES-256-GCM using a key derived from your vault
+    passphrase with Argon2id. Ionity does not receive your vault, passphrase or
+    keys. If you lose your passphrase, the vault cannot be recovered.
+7.3 Exports are encrypted with a passphrase you choose. Anyone with the export
+    file and its passphrase can read it. Store both responsibly.
+7.4 Uninstalling can optionally remove local application data. Workspace folders
+    and .ionity.ai files you created are not deleted by the uninstaller.
+
+8. SECURITY AND YOUR RESPONSIBILITIES
+8.1 Use a strong, unique vault passphrase; lock the vault when leaving your PC
+    unattended; keep Windows and your model provider account secure; rotate API
+    keys; and review MCP connectors and skills before use.
+8.2 No software is perfectly secure. You are responsible for lawful use,
+    backups, and for verifying that connectors, skills and agent actions are
+    appropriate for your environment. Automatic agent approval is off by default.
+
+9. UPDATES, SUPPORT AND FEES
+9.1 This build is a starter release. Updates, support, subscriptions and
+    enterprise terms may be offered separately in writing. Licence fees, where
+    applicable, are governed by your written agreement with Ionity.
+9.2 Contact: ai@ionity.today  -  +27 646 999 877  -  Centurion, South Africa.
+    Policy 986 AED: www.ionity.co.za  -  www.ionity.today.
+
+10. NO WARRANTY
+THE SOFTWARE AND IONITY PROTECTED MATERIAL ARE PROVIDED "AS IS", WITHOUT
+WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, TITLE AND NON-INFRINGEMENT,
+TO THE FULLEST EXTENT PERMITTED BY LAW. Ionity does not warrant that the
+Software will be error-free, uninterrupted, secure or fit for a particular
+purpose, or that AI or connector outputs will be accurate.
+
+11. LIMITATION OF LIABILITY
+TO THE FULLEST EXTENT PERMITTED BY LAW, IONITY GLOBAL (PTY) LTD, IONITY (PTY)
+LTD, ANTWERP DESIGNS AND THEIR DIRECTORS, EMPLOYEES AND PARTNERS ARE NOT
+LIABLE FOR ANY INDIRECT, INCIDENTAL, SPECIAL, CONSEQUENTIAL OR PUNITIVE
+DAMAGES, OR FOR LOSS OF PROFITS, DATA, GOODWILL OR BUSINESS OPPORTUNITY,
+ARISING FROM OR RELATING TO THE SOFTWARE OR THIS AGREEMENT, EVEN IF ADVISED OF
+THE POSSIBILITY. NOTHING IN THIS AGREEMENT LIMITS LIABILITY THAT CANNOT BE
+LIMITED UNDER APPLICABLE LAW, INCLUDING THE SOUTH AFRICAN CONSUMER PROTECTION
+ACT WHERE IT APPLIES. LIQUIDATED DAMAGES AND ENFORCEMENT UNDER POLICY 986 AED
+ARE GOVERNED BY THAT POLICY.
+
+12. TERMINATION
+This Agreement terminates automatically if you materially breach it. On
+termination you must stop using the Software and destroy copies of Ionity
+Protected Material in your possession, without prejudice to open-source rights
+and rights under Policy 986 AED.
+
+13. GENERAL
+13.1 This Agreement, Policy 986 AED, the AED licence instruments and the
+    incorporated Ionity website terms and privacy notice are the entire
+    agreement regarding the Software and supersede prior understandings on the
+    same subject.
+13.2 If any provision is unenforceable, it is severed to the minimum extent
+    necessary and the remainder continues in force.
+13.3 This Agreement is governed by the laws of the Republic of South Africa.
+    Courts of the Republic of South Africa have jurisdiction, subject to any
+    mandatory consumer forum rights and the dispute provisions of Policy
+    986 AED where applicable.
+13.4 Ionity may update this Agreement with new releases; the version accepted
+    at first run is recorded in the app. Continued use after an update means
+    you accept the updated Agreement.
+
+ACKNOWLEDGEMENT
+By selecting "I accept" in the installer and creating your vault, you confirm
+that you accept this Agreement, Policy 986 AED and Licence AED 900, and that
+you have read the incorporated website Terms of Use and Privacy Notice.
+
+Ionity Global (Pty) Ltd  -  Policy 986 AED  -  Licence AED 900  -  IF-LEGAL-2026.1
+===============================================================================

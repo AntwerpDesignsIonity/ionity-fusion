@@ -1,0 +1,615 @@
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { openPath } from "@tauri-apps/plugin-opener";
+import {
+  Bot,
+  BrainCircuit,
+  ChevronDown,
+  ChevronUp,
+  CircleAlert,
+  Clock,
+  Code2,
+  FolderOpen,
+  FolderPlus,
+  GraduationCap,
+  HardDrive,
+  Network,
+  Pencil,
+  Play,
+  Plus,
+  ShieldCheck,
+  Sparkles,
+  Terminal,
+  Trash2,
+  Workflow,
+} from "lucide-react";
+import { api } from "../lib/api";
+import type { AiHubView, AediRun, AediState, Bootstrap, Dashboard, MlStatus, PathGrant, SubAgent, SubAgentInput } from "../lib/types";
+import { cls, formatDuration, relativeTime, truncate } from "../lib/format";
+import { EmptyState, Markdown, Modal, Spinner, Toggle, useToast } from "./ui";
+import { Skills } from "./Skills";
+
+type Tab = "agents" | "automation" | "learning" | "runs" | "skills";
+
+const TRIGGERS = [
+  { id: "review", label: "Code review", runKind: "review" },
+  { id: "debug", label: "Debugging", runKind: "debug" },
+  { id: "qa", label: "QA / tests", runKind: "debug" },
+  { id: "security", label: "Security review", runKind: "review" },
+  { id: "enrich", label: "Folder enrichment", runKind: "enrich" },
+];
+
+function makeInput(agent: SubAgent): SubAgentInput {
+  return {
+    id: agent.id,
+    name: agent.name,
+    description: agent.description,
+    system_prompt: agent.system_prompt,
+    trigger: agent.trigger,
+    enabled: agent.enabled,
+    inherit_model: agent.inherit_model,
+    connection_id: agent.connection_id,
+    model: agent.model,
+  };
+}
+
+export function AediPage({
+  bootstrap,
+  dashboard,
+  onRefresh,
+  onNavigate,
+}: {
+  bootstrap: Bootstrap;
+  dashboard: Dashboard;
+  onRefresh: () => Promise<void>;
+  onNavigate: (view: "connectors" | "chat" | "workspace") => void;
+}) {
+  const toast = useToast();
+  const [tab, setTab] = useState<Tab>("agents");
+  const [state, setState] = useState<AediState | null>(null);
+  const [hub, setHub] = useState<AiHubView | null>(null);
+  const [ml, setMl] = useState<MlStatus | null>(null);
+  const [grants, setGrants] = useState<PathGrant[]>([]);
+  const [grantMode, setGrantMode] = useState<"read" | "write">("read");
+  const [grantBusy, setGrantBusy] = useState(false);
+  const [mlBusy, setMlBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [running, setRunning] = useState<string | null>(null);
+  const [busyAgent, setBusyAgent] = useState<string | null>(null);
+  const [expandedRun, setExpandedRun] = useState<string | null>(null);
+  const [editing, setEditing] = useState<SubAgent | "new" | null>(null);
+  const [budget, setBudget] = useState(String(bootstrap.settings.aedi_runs_per_hour || 6));
+  const [prefBusy, setPrefBusy] = useState<string | null>(null);
+
+  // sub-agent form
+  const [fName, setFName] = useState("");
+  const [fDesc, setFDesc] = useState("");
+  const [fPrompt, setFPrompt] = useState("");
+  const [fTrigger, setFTrigger] = useState("review");
+  const [fInherit, setFInherit] = useState(true);
+  const [fConn, setFConn] = useState("");
+  const [fModel, setFModel] = useState("");
+  const [savingAgent, setSavingAgent] = useState(false);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    setError("");
+    try {
+      const [s, h, mlStatus, grantList] = await Promise.all([api.getAediState(), api.getAiHub(), api.getMlStatus(), api.listPathGrants()]);
+      setState(s);
+      setHub(h);
+      setMl(mlStatus);
+      setGrants(grantList);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { setBudget(String(bootstrap.settings.aedi_runs_per_hour || 6)); }, [bootstrap.settings.aedi_runs_per_hour]);
+
+  const workspace = dashboard.workspace;
+  const runsCount = state?.runs.length ?? 0;
+
+  const runAedi = async (kind: string) => {
+    if (!workspace) {
+      toast("error", "Open a workspace before running AEDi.");
+      return;
+    }
+    setRunning(kind);
+    try {
+      const result = await api.runAedi(kind, workspace.path, null);
+      toast("success", `${result.run.title} finished in ${formatDuration(result.run.duration_ms)} · ${result.run.summary}`);
+      setExpandedRun(result.run.id);
+      setTab("runs");
+      await load();
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+      await load().catch(() => {});
+    } finally {
+      setRunning(null);
+    }
+  };
+
+  const toggleAgent = async (agent: SubAgent, enabled: boolean) => {
+    setBusyAgent(agent.id);
+    try {
+      await api.toggleSubagent(agent.id, enabled);
+      await load();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyAgent(null);
+    }
+  };
+
+  const openEditor = (agent: SubAgent | "new") => {
+    setEditing(agent);
+    if (agent === "new") {
+      setFName("");
+      setFDesc("");
+      setFPrompt("");
+      setFTrigger("review");
+      setFInherit(true);
+      setFConn("");
+      setFModel("");
+    } else {
+      setFName(agent.name);
+      setFDesc(agent.description);
+      setFPrompt(agent.system_prompt);
+      setFTrigger(agent.trigger);
+      setFInherit(agent.inherit_model);
+      setFConn(agent.connection_id);
+      setFModel(agent.model);
+    }
+  };
+
+  const selectedConnModels = useMemo(() => hub?.connections.find((c) => c.id === fConn)?.models ?? [], [hub, fConn]);
+
+  const saveAgent = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!fName.trim() || !fPrompt.trim()) return;
+    setSavingAgent(true);
+    try {
+      await api.saveSubagent({
+        id: editing !== "new" && editing ? editing.id : null,
+        name: fName.trim(),
+        description: fDesc.trim(),
+        system_prompt: fPrompt.trim(),
+        trigger: fTrigger,
+        inherit_model: fInherit,
+        connection_id: fInherit ? "" : fConn,
+        model: fInherit ? "" : fModel,
+      });
+      setEditing(null);
+      await load();
+      await onRefresh();
+      toast("success", editing === "new" ? "Sub-agent added under AEDi." : "Sub-agent updated.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setSavingAgent(false);
+    }
+  };
+
+  const removeAgent = async (agent: SubAgent) => {
+    if (!window.confirm(`Delete the custom sub-agent “${agent.name}”?`)) return;
+    setBusyAgent(agent.id);
+    try {
+      await api.deleteSubagent(agent.id);
+      await load();
+      toast("success", "Sub-agent deleted.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyAgent(null);
+    }
+  };
+
+  const chooseGrant = async () => {
+    try {
+      const picked = await open({ title: grantMode === "write" ? "Choose a drive or folder the agent may read and write" : "Choose a drive or folder the agent may read", directory: true, multiple: false });
+      if (typeof picked !== "string" || !picked) return;
+      setGrantBusy(true);
+      setGrants(await api.addPathGrant(picked, grantMode));
+      await onRefresh();
+      toast("success", `${picked} granted (${grantMode}) to agent runs and logged in .ionity.ai.`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setGrantBusy(false);
+    }
+  };
+
+  const removeGrant = async (path: string) => {
+    setGrantBusy(true);
+    try {
+      setGrants(await api.removePathGrant(path));
+      await onRefresh();
+      toast("success", "Path grant removed.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setGrantBusy(false);
+    }
+  };
+
+  const rebuildMl = async () => {
+    setMlBusy(true);
+    try {
+      setMl(await api.rebuildMlArtifacts());
+      toast("success", "ML artifacts rebuilt in the ml/ folder.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setMlBusy(false);
+    }
+  };
+
+  const updatePref = async (key: string, patch: Record<string, unknown>, message?: string) => {
+    setPrefBusy(key);
+    try {
+      await api.updatePreferences(patch);
+      await onRefresh();
+      await load();
+      if (message) toast("success", message);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setPrefBusy(null);
+    }
+  };
+
+  return (
+    <div className="page fade-in">
+      <div className="page-head">
+        <div>
+          <div className="eyebrow"><BrainCircuit size={13} /> AEDi · agentic layer</div>
+          <h1 className="page-title" style={{ marginTop: 6 }}>AEDi does the work. Main AI orchestrates.</h1>
+          <p className="page-sub">AEDi is loaded by its own connected model — or inherits the Main AI. It enriches folders, reviews code, hunts bugs and runs specialist sub-agents, always logging results to <span className="mono">.ionity.ai</span>.</p>
+        </div>
+        <div className="row wrap gap-8" style={{ flex: "none", justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void runAedi("debug")} disabled={!workspace || !!running || !state?.aedi_configured} title={!workspace ? "Open a workspace first" : "Run debugger + QA sub-agents"}>
+            {running === "debug" ? <span className="spinner" /> : <Terminal size={14} />} Debug pass
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void runAedi("enrich")} disabled={!workspace || !!running || !state?.aedi_configured} title="Librarian writes the folder narrative and tags">
+            {running === "enrich" ? <span className="spinner" /> : <Sparkles size={14} />} Enrich folder
+          </button>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => void runAedi("review")} disabled={!workspace || !!running || !state?.aedi_configured} title={!state?.aedi_configured ? "Assign the AEDi role in Connections first" : "Run Code Reviewer + Security Reviewer"}>
+            {running === "review" ? <span className="spinner" /> : <Play size={14} />} {running === "review" ? "AEDi is reviewing…" : "Run review"}
+          </button>
+        </div>
+      </div>
+
+      {!state?.aedi_configured && !loading ? (
+        <div className="banner warn mb-16">
+          <CircleAlert size={16} />
+          <div className="grow"><b>AEDi has no model yet.</b> Connect a provider or account in Connections → AI Providers and assign the AEDi role. Quick Scan can detect connected OpenCode accounts and keys on this PC.</div>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate("connectors")}>Open Connections</button>
+        </div>
+      ) : null}
+      {!workspace ? (
+        <div className="banner info mb-16"><CircleAlert size={16} /><div className="grow">Open a workspace to let AEDi review files and enrich its folder memory.</div><button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate("workspace")}>Workspace</button></div>
+      ) : null}
+
+      <div className="hub-tabs mb-16">
+        <button type="button" className={tab === "agents" ? "active" : ""} onClick={() => setTab("agents")}><Bot size={14} /> Agents</button>
+        <button type="button" className={tab === "automation" ? "active" : ""} onClick={() => setTab("automation")}><Workflow size={14} /> Automation</button>
+        <button type="button" className={tab === "learning" ? "active" : ""} onClick={() => setTab("learning")}><GraduationCap size={14} /> Learning{ml?.examples ? <span className="badge">{ml.examples}</span> : null}</button>
+        <button type="button" className={tab === "runs" ? "active" : ""} onClick={() => setTab("runs")}><Clock size={14} /> Runs{runsCount ? <span className="badge">{runsCount}</span> : null}</button>
+        <button type="button" className={tab === "skills" ? "active" : ""} onClick={() => setTab("skills")}><Sparkles size={14} /> Skills</button>
+      </div>
+
+      {error ? <div className="banner error mb-16"><CircleAlert size={15} /> {error}</div> : null}
+
+      {tab === "skills" ? (
+        <Skills onRefresh={onRefresh} embedded />
+      ) : loading && !state ? (
+        <div className="card card-pad row muted"><Spinner /> Loading AEDi…</div>
+      ) : state ? (
+        <>
+          {tab === "agents" ? (
+            <>
+              <div className="grid-2 mb-16">
+                <div className="card card-pad">
+                  <div className="row-between mb-8">
+                    <div className="card-title"><Network size={16} /> Main AI · Orchestrator</div>
+                    <span className="badge badge-blue">User-facing</span>
+                  </div>
+                  <div className="small muted" style={{ lineHeight: 1.6 }}>Handles normal chat answers with RAG, decides when work belongs to AEDi, and stays the single voice talking to you.</div>
+                  <div className="model-pill mt-12"><span className="status-dot green" /> <span className="ellipsis">{state.orchestrator_model}</span></div>
+                  <div className="row wrap gap-8 mt-12">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate("connectors")}>Change model</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate("chat")}>Open chat</button>
+                  </div>
+                </div>
+                <div className="card card-pad" style={{ background: "linear-gradient(160deg, var(--brand-softer), var(--surface))" }}>
+                  <div className="row-between mb-8">
+                    <div className="card-title"><BrainCircuit size={16} /> AEDi Core · Agent runtime</div>
+                    <span className={cls("badge", state.aedi_configured ? "badge-green" : "badge-amber")}>{state.aedi_configured ? "Ready" : "Needs a model"}</span>
+                  </div>
+                  <div className="small muted" style={{ lineHeight: 1.6 }}>Runs the pipeline: folder enrichment, code quality and error review, debugging, QA and security passes through specialist sub-agents. Accepts delegated jobs from Main AI.</div>
+                  <div className="model-pill mt-12"><span className={cls("status-dot", state.aedi_configured ? "green" : "amber")} /> <span className="ellipsis">{state.aedi_model}</span></div>
+                  <div className="row wrap gap-8 mt-12">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => onNavigate("connectors")}>Assign AEDi model</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => setTab("automation")}>Pipeline settings</button>
+                  </div>
+                </div>
+              </div>
+
+              <div className="row-between mb-12">
+                <div>
+                  <div className="card-title"><Bot size={16} /> Sub-agents under AEDi</div>
+                  <div className="card-sub">Specialists AEDi calls in sequence for a run. Each inherits AEDi's model unless you override it.</div>
+                </div>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => openEditor("new")}><Plus size={14} /> Add sub-agent</button>
+              </div>
+
+              <div className="grid-2">
+                {state.subagents.map((agent) => (
+                  <article key={agent.id} className={cls("card skill-card", !agent.enabled && "disabled")}>
+                    <div className="row-between" style={{ alignItems: "flex-start" }}>
+                      <div className="row gap-8">
+                        <div className={cls("skill-icon", !agent.builtin && "custom")}>{agent.trigger === "security" ? <ShieldCheck size={17} /> : agent.trigger === "review" ? <Code2 size={17} /> : agent.trigger === "enrich" ? <Sparkles size={17} /> : <Terminal size={17} />}</div>
+                        <div>
+                          <div className="skill-name" style={{ fontSize: 14.5 }}>{agent.name}</div>
+                          <div className="row wrap gap-6 mt-4">
+                            <span className="badge badge-blue">{TRIGGERS.find((t) => t.id === agent.trigger)?.label ?? agent.trigger}</span>
+                            <span className={cls("badge", agent.builtin ? "" : "badge-violet")}>{agent.builtin ? "Built-in" : "Custom"}</span>
+                          </div>
+                        </div>
+                      </div>
+                      <Toggle checked={agent.enabled} onChange={(next) => void toggleAgent(agent, next)} disabled={busyAgent === agent.id} label={`Toggle ${agent.name}`} />
+                    </div>
+                    <div className="skill-desc" style={{ marginTop: 2 }}>{truncate(agent.description, 170)}</div>
+                    <div className="skill-foot">
+                      <span className="badge">{agent.inherit_model ? "Inherits AEDi model" : truncate(`${hub?.connections.find((c) => c.id === agent.connection_id)?.label ?? "Custom"}: ${agent.model.split("/").pop()}`, 34)}</span>
+                      <span className="grow" />
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => openEditor(agent)}><Pencil size={13} /> Edit</button>
+                      {!agent.builtin ? <button type="button" className="icon-btn danger" title="Delete sub-agent" onClick={() => void removeAgent(agent)} disabled={busyAgent === agent.id}><Trash2 size={14} /></button> : null}
+                    </div>
+                  </article>
+                ))}
+              </div>
+            </>
+          ) : null}
+
+          {tab === "automation" ? (
+            <div className="settings-stack" style={{ maxWidth: 920 }}>
+              <section className="card section-card">
+                <div className="section-title"><Workflow size={17} /> Pipeline automation</div>
+                <div className="section-desc">Opt in per PC. Basic indexing stays free and instant; these switches let AEDi spend model calls on deep passes. Every run is capped by the hourly budget and logged to <span className="mono">.ionity.ai</span>.</div>
+                <div className="toggle-row">
+                  <div><div className="tr-title">Enrich folder notes after indexing</div><div className="tr-desc">The Librarian sub-agent writes a short “what is alive in this folder” narrative and tags into the root <span className="mono">.ionity.ai</span> after each index.</div></div>
+                  <Toggle checked={bootstrap.settings.aedi_auto_enrich} onChange={(v) => void updatePref("aedi_auto_enrich", { aedi_auto_enrich: v }, v ? "AEDi will enrich folder notes after indexing." : "Folder enrichment automation off.")} disabled={prefBusy === "aedi_auto_enrich"} label="Auto enrich folders" />
+                </div>
+                <div className="toggle-row">
+                  <div><div className="tr-title">Review changed files after indexing</div><div className="tr-desc">Runs the code review + security pass on the most recently changed files and appends findings to the folder memory. Findings are advisory; files are not edited.</div></div>
+                  <Toggle checked={bootstrap.settings.aedi_auto_review} onChange={(v) => void updatePref("aedi_auto_review", { aedi_auto_review: v }, v ? "AEDi will review changed files after indexing." : "Code review automation off.")} disabled={prefBusy === "aedi_auto_review"} label="Auto review after index" />
+                </div>
+                <div className="toggle-row">
+                  <div><div className="tr-title">Hourly run budget</div><div className="tr-desc">Maximum AEDi runs (manual and automatic) in any rolling hour. Currently used: <b>{state.runs_last_hour}</b> of {state.runs_per_hour}. AEDi refuses runs beyond this budget.</div></div>
+                  <div className="row gap-8">
+                    <input className="input" type="number" min={1} max={100} value={budget} onChange={(e) => setBudget(e.target.value)} style={{ width: 84 }} />
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { const n = Number(budget); if (!Number.isFinite(n) || n < 1) { toast("error", "Budget must be at least 1."); return; } void updatePref("aedi_auto_budget", { aedi_runs_per_hour: Math.round(n) }, "AEDi run budget updated."); }} disabled={prefBusy === "aedi_auto_budget"}>Save</button>
+                  </div>
+                </div>
+              </section>
+
+              <section className="card section-card">
+                <div className="section-title"><ShieldCheck size={17} /> Agent access &amp; permission mode</div>
+                <div className="section-desc">Controls the OpenCode workspace Agent mode (Chat → Agent). Agent runs receive the workspace plus any granted paths. Every grant and cache access is logged in <span className="mono">.ionity.ai</span> for safety review.</div>
+                <div className="row-between mb-8" style={{ gap: 16, alignItems: "flex-start" }}>
+                  <div>
+                    <div className="tr-title">Permission mode</div>
+                    <div className="tr-desc">
+                      {bootstrap.settings.agent_permission_mode === "speedy" ? "Speedy: auto-approves all agent tools and roads — no confirmation prompts. Use only in folders you trust." : bootstrap.settings.agent_permission_mode === "strict" ? "Strict: never auto-approves tools; critical operations are refused rather than pre-approved." : "Balanced (default): Fusion asks before each tool-using agent run (critical actions), and grants apply only after you confirm."}
+                    </div>
+                  </div>
+                  <div className="segmented">
+                    {(["strict", "balanced", "speedy"] as const).map((m) => (
+                      <button key={m} type="button" className={((bootstrap.settings.agent_permission_mode || "balanced") === m) ? "active" : ""} onClick={() => void updatePref("agent_perm", { agent_permission_mode: m }, `Agent permission mode: ${m}.`)} disabled={prefBusy === "agent_perm"}>
+                        {m === "strict" ? "Strict" : m === "balanced" ? "Balanced" : "Speedy"}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <div className="toggle-row">
+                  <div><div className="tr-title">Read-only access to downloads &amp; cache</div><div className="tr-desc">Lets agent runs inspect Fusion's download/cache folder (connector caches, backups) when needed. Access is logged; writes are not permitted by this grant.</div></div>
+                  <Toggle checked={bootstrap.settings.agent_read_downloads} onChange={(v) => void updatePref("agent_dl", { agent_read_downloads: v }, v ? "Agent cache/download read access enabled and logged." : "Agent cache/download access disabled.")} disabled={prefBusy === "agent_dl"} label="Agent read downloads" />
+                </div>
+                <div className="toggle-row" style={{ display: "block" }}>
+                  <div className="row-between mb-8">
+                    <div><div className="tr-title">Extra drives &amp; folders for the agent</div><div className="tr-desc">Grant any drive or folder read or full read/write permission. Grants are stored encrypted and included in agent runs; read-only grants must not be written to.</div></div>
+                    <div className="row gap-8" style={{ flex: "none" }}>
+                      <div className="segmented">
+                        <button type="button" className={grantMode === "read" ? "active" : ""} onClick={() => setGrantMode("read")}>Read</button>
+                        <button type="button" className={grantMode === "write" ? "active" : ""} onClick={() => setGrantMode("write")}>Read + write</button>
+                      </div>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => void chooseGrant()} disabled={grantBusy}>{grantBusy ? <span className="spinner" /> : <FolderPlus size={14} />} Add folder / drive…</button>
+                    </div>
+                  </div>
+                  {grants.length === 0 ? <div className="small muted">No extra paths granted. The agent works only in the active workspace (plus read-only downloads if enabled).</div> : (
+                    <div className="col gap-8">
+                      {grants.map((g) => (
+                        <div className="provider-row" key={g.path}>
+                          <div className="connector-icon">{g.path.toLowerCase().startsWith("c:") || /^[a-z]:\\?$/i.test(g.path) ? <HardDrive size={16} /> : <FolderOpen size={16} />}</div>
+                          <div className="grow"><div className="strong mono" style={{ fontSize: 12, overflowWrap: "anywhere" }}>{g.path}</div><div className="small muted mt-4">granted {relativeTime(g.added_at)}</div></div>
+                          <span className={cls("badge", g.mode === "write" ? "badge-amber" : "badge-green")}>{g.mode === "write" ? "Read + write" : "Read only"}</span>
+                          <button type="button" className="icon-btn danger" title="Remove grant" onClick={() => void removeGrant(g.path)} disabled={grantBusy}><Trash2 size={14} /></button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              </section>
+
+              <section className="card section-card">
+                <div className="section-title"><Network size={17} /> How Main AI and AEDi work together</div>
+                <div className="section-desc" style={{ marginBottom: 0 }}>Main AI is the orchestrator you talk to. In Chat, switch the mode to <b>AEDi</b> to send a request straight to AEDi's runtime, or run structured passes here. AEDi writes a summary into the run history, the workspace folder memory and your activity log. Pipeline runs are advisory — AEDi proposes fixes and next steps; only Chat → Agent can execute edits, under the permission mode above.</div>
+              </section>
+            </div>
+          ) : null}
+
+          {tab === "learning" ? (
+            <div className="settings-stack" style={{ maxWidth: 960 }}>
+              <div className="grid-3">
+                <div className="card stat-card"><div className="stat-top"><span>Feedback learned</span><span className="stat-icon green"><GraduationCap size={15} /></span></div><div className="stat-value">{ml?.examples ?? 0}</div><div className="stat-sub">{ml?.feedback_up ?? 0} helpful · {ml?.feedback_down ?? 0} not helpful</div></div>
+                <div className="card stat-card"><div className="stat-top"><span>RAG blend after learning</span><span className="stat-icon"><BrainCircuit size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>{Math.round((ml?.vector_weight ?? 0.62) * 100)}% vectors · {Math.round((ml?.keyword_weight ?? 0.38) * 100)}% keywords</div><div className="stat-sub">Memory boost {(ml?.memory_boost ?? 0.06).toFixed(2)} · updated live per feedback</div></div>
+                <div className="card stat-card"><div className="stat-top"><span>ML artifacts</span><span className="stat-icon violet"><HardDrive size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>ml/ folder</div><div className="stat-sub">dataset.jsonl · model.json · preferences.json</div></div>
+              </div>
+              <section className="card section-card">
+                <div className="row-between mb-8">
+                  <div className="section-title"><GraduationCap size={17} /> On-device ML pipeline &amp; learning memory</div>
+                  <div className="row gap-8">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rebuildMl()} disabled={mlBusy}>{mlBusy ? <span className="spinner" /> : <Workflow size={14} />} Rebuild artifacts</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { if (ml?.ml_dir) openPath(ml.ml_dir).catch((e) => toast("error", String(e))); }}><FolderOpen size={14} /> Open ml/ folder</button>
+                  </div>
+                </div>
+                <div className="section-desc">Every “Helpful / Not helpful” rating in Chat updates retrieval weights in real time (vector vs keyword balance, memory boost, per-file and per-tag boosts), writes a stripped example, and refreshes a separate <b>AEDi learning profile</b> memory that RAG recalls. Artifacts live in <span className="mono">{ml?.ml_dir || "ml"}</span> for copy/export/inspection. API keys, tokens and emails are stripped before anything is stored. This is lightweight online preference learning — not neural network weight training.</div>
+                <div className="kv-grid mb-12">
+                  <div className="kv" style={{ gridColumn: "1 / -1" }}><span className="k">Dataset (stripped JSONL)</span><span className="v mono" style={{ fontSize: 11.5 }}>{ml?.dataset_path || "—"}</span></div>
+                  <div className="kv" style={{ gridColumn: "1 / -1" }}><span className="k">Model &amp; preferences</span><span className="v mono" style={{ fontSize: 11.5 }}>{ml?.model_path || "—"} · {ml?.preferences_path || "—"}</span></div>
+                  <div className="kv"><span className="k">Last online update</span><span className="v">{ml?.updated_at ? relativeTime(ml.updated_at) : "No feedback yet"}</span></div>
+                  <div className="kv"><span className="k">Memory relation</span><span className="v">“AEDi learning profile” memory (searchable in Memory &amp; RAG)</span></div>
+                </div>
+                <div className="row wrap gap-8">
+                  {(ml?.top_paths ?? []).slice(0, 8).map((p) => <span key={p.key} className={cls("tag", p.weight > 0 ? "tag-pos" : "tag-neg")}>{p.weight > 0 ? "+" : ""}{p.weight.toFixed(2)} · {p.key}</span>)}
+                  {(ml?.top_tags ?? []).slice(0, 6).map((t) => <span key={t.key} className={cls("tag", t.weight > 0 ? "tag-pos" : "tag-neg")}>#{t.key} {t.weight > 0 ? "+" : ""}{t.weight.toFixed(2)}</span>)}
+                  {(!ml || (ml.top_paths.length === 0 && ml.top_tags.length === 0)) ? <span className="small muted">No learned weights yet. Give an assistant reply a thumbs-up or thumbs-down in Chat to start the pipeline.</span> : null}
+                </div>
+              </section>
+              <section className="card section-card">
+                <div className="section-title"><Sparkles size={17} /> Recent learning examples</div>
+                <div className="section-desc">Stripped excerpts stored in the learning dataset. Use this to check what AEDi learned from your feedback.</div>
+                {!ml || ml.recent_examples.length === 0 ? <div className="small muted">No feedback yet. In Chat, press <b>Helpful</b> or <b>Not helpful</b> under any assistant reply.</div> : (
+                  <div className="col gap-10">
+                    {ml.recent_examples.map((ex) => (
+                      <div className="card card-pad" key={ex.id} style={{ boxShadow: "none" }}>
+                        <div className="row wrap gap-8 mb-8"><span className={cls("badge", ex.rating === "up" ? "badge-green" : "badge-red")}>{ex.rating === "up" ? <><ShieldCheck size={11} /> Helpful</> : <>Not helpful</>}</span><span className="small muted">{relativeTime(ex.timestamp)}</span>{ex.cited_paths.slice(0, 4).map((p) => <span key={p} className="tag">{p}</span>)}</div>
+                        <div className="small strong">Q: {ex.prompt}</div>
+                        <div className="small muted mt-4" style={{ lineHeight: 1.55 }}>A: {ex.answer}</div>
+                        {ex.note ? <div className="small mt-4" style={{ color: "var(--ink-2)" }}><b>Correction note:</b> {ex.note}</div> : null}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </section>
+            </div>
+          ) : null}
+
+          {tab === "runs" ? (
+            state.runs.length === 0 ? (
+              <EmptyState icon={<Clock size={22} />} title="No AEDi runs yet">
+                Open a workspace and press <b>Run review</b>, <b>Debug pass</b> or <b>Enrich folder</b>. Each run shows its sub-agents, model, duration and findings here and in the folder's .ionity.ai note.
+              </EmptyState>
+            ) : (
+              <div className="col gap-12">
+                {state.runs.map((run: AediRun) => {
+                  const open = expandedRun === run.id;
+                  return (
+                    <article key={run.id} className="card card-pad">
+                      <div className="row-between" style={{ alignItems: "flex-start" }}>
+                        <div className="grow">
+                          <div className="row wrap gap-8">
+                            <span className="card-title" style={{ fontSize: 14.5 }}>{run.title}</span>
+                            <span className={cls("badge", run.status === "done" ? "badge-green" : "badge-red")}>{run.status === "done" ? "Completed" : "Failed"}</span>
+                            <span className="badge badge-violet">{run.kind}</span>
+                          </div>
+                          <div className="small muted mt-4" style={{ lineHeight: 1.55 }}>{run.summary}</div>
+                          <div className="row wrap gap-8 mt-8">
+                            {run.agents_used.map((a) => <span key={a} className="tag">{a}</span>)}
+                            <span className="tag">{run.model_used}</span>
+                            <span className="tag">{formatDuration(run.duration_ms)}</span>
+                            <span className="tag">{relativeTime(run.created_at)}</span>
+                          </div>
+                        </div>
+                        <button type="button" className="btn btn-ghost btn-sm" onClick={() => setExpandedRun(open ? null : run.id)}>
+                          {open ? <ChevronUp size={14} /> : <ChevronDown size={14} />} {open ? "Hide" : "Details"}
+                        </button>
+                      </div>
+                      {open ? (
+                        <div className="mt-12" style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+                          {run.error ? <div className="banner warn mb-12"><CircleAlert size={15} /><span>{run.error}</span></div> : null}
+                          <div className="legal-md"><Markdown content={run.details || run.summary} /></div>
+                          {run.workspace_path ? <div className="small muted mt-8">Workspace: <span className="mono">{run.workspace_path}</span></div> : null}
+                        </div>
+                      ) : null}
+                    </article>
+                  );
+                })}
+              </div>
+            )
+          ) : null}
+        </>
+      ) : null}
+
+      {editing ? (
+        <Modal
+          title={editing === "new" ? "Add a sub-agent" : `Edit ${editing.name}`}
+          subtitle="Sub-agents run under AEDi with their own instructions. Model calls count against AEDi's hourly budget."
+          icon={<Bot size={18} />}
+          size="lg"
+          onClose={() => setEditing(null)}
+          footer={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setEditing(null)}>Cancel</button>
+              <button type="submit" form="subagent-form" className="btn btn-primary" disabled={savingAgent || !fName.trim() || !fPrompt.trim()}>
+                {savingAgent ? <span className="spinner" /> : <Bot size={15} />} Save sub-agent
+              </button>
+            </>
+          }
+        >
+          <form id="subagent-form" className="col gap-12" onSubmit={saveAgent}>
+            <div className="form-grid">
+              <div className="field">
+                <label className="field-label" htmlFor="sa-name">Name</label>
+                <input id="sa-name" className="input" value={fName} onChange={(e) => setFName(e.target.value)} placeholder="e.g. Performance reviewer" autoFocus disabled={savingAgent} />
+              </div>
+              <div className="field">
+                <label className="field-label" htmlFor="sa-trigger">Runs during</label>
+                <select id="sa-trigger" className="select" value={fTrigger} onChange={(e) => setFTrigger(e.target.value)} disabled={savingAgent}>
+                  {TRIGGERS.map((t) => <option key={t.id} value={t.id}>{t.label}</option>)}
+                </select>
+              </div>
+              <div className="field span-2">
+                <label className="field-label" htmlFor="sa-desc">Short description</label>
+                <input id="sa-desc" className="input" value={fDesc} onChange={(e) => setFDesc(e.target.value)} placeholder="What this sub-agent is responsible for" disabled={savingAgent} />
+              </div>
+              <div className="field span-2">
+                <label className="field-label" htmlFor="sa-prompt">Instructions (system prompt)</label>
+                <textarea id="sa-prompt" className="textarea mono" rows={8} value={fPrompt} onChange={(e) => setFPrompt(e.target.value)} placeholder="You are the Performance Reviewer under AEDi. Inspect the supplied files for…" disabled={savingAgent} />
+              </div>
+            </div>
+            <div className="toggle-row" style={{ borderTop: "1px solid var(--line)", paddingTop: 12 }}>
+              <div><div className="tr-title">Inherit AEDi's model</div><div className="tr-desc">Recommended. Turn off to give this sub-agent its own provider and model.</div></div>
+              <Toggle checked={fInherit} onChange={setFInherit} label="Inherit AEDi model" />
+            </div>
+            {!fInherit ? (
+              <div className="form-grid">
+                <div className="field">
+                  <label className="field-label" htmlFor="sa-conn">Provider connection</label>
+                  <select id="sa-conn" className="select" value={fConn} onChange={(e) => { setFConn(e.target.value); setFModel(""); }}>
+                    <option value="">Choose…</option>
+                    {(hub?.connections ?? []).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+                  </select>
+                </div>
+                <div className="field">
+                  <label className="field-label" htmlFor="sa-model">Model</label>
+                  <select id="sa-model" className="select" value={fModel} onChange={(e) => setFModel(e.target.value)} disabled={!fConn}>
+                    <option value="">Choose…</option>
+                    {selectedConnModels.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
+                  </select>
+                </div>
+              </div>
+            ) : null}
+          </form>
+        </Modal>
+      ) : null}
+    </div>
+  );
+}

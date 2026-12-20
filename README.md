@@ -1,0 +1,261 @@
+# Ionity Fusion
+
+**The software of 2027 — a native-AI Windows workspace with folders that remember.**
+
+Ionity Fusion is a branded desktop application built on the MIT-licensed OpenCode engine
+(`AntwerpDesignsIonity/opencode`) and Ionity Global brand assets
+(`Ionity-Global/ionity-assets-ionity-global-jwva`). It gives AEDi a real workspace: every folder
+carries an append-only, hash-chained `.ionity.ai` memory, a hybrid semantic index and an encrypted
+memory vault; MCP connectors and skills extend what the agent can do.
+
+> **Status:** Windows x64 release 1.0.0 · Legal pack `IF-LEGAL-2026.1` · Policy 986 AED · Licence AED 900
+>
+> **Public source:** <https://github.com/AntwerpDesignsIonity/ionity-fusion> · OpenCode engine fork: <https://github.com/AntwerpDesignsIonity/opencode> · Brand/assets: <https://github.com/Ionity-Global/ionity-assets-ionity-global-jwva> · Brand & legal reference: <https://index.ionity.co.za>
+>
+> The prebuilt `opencode.exe` engine and Windows binaries are not committed to git (GitHub file-size limits);
+> build the engine with `scripts/build-opencode.ps1` and install the app with `npm run build:app`, or download
+> them from the repository's Releases page.
+
+---
+
+## What changed in the agentic update
+
+- **Connections → AI Providers & Accounts:** spring-loaded Quick Scan of this PC (OpenCode connected accounts, environment keys, Ollama, LM Studio), automatic first connection as Main AI, native **Anthropic Claude**, **Google Gemini**, OpenAI-compatible, Ollama and OpenCode-account gateway adapters, per-provider model lists, role assignment (Main AI / AEDi), Test buttons, encrypted key storage.
+- **AEDi agent layer:** separate AEDi role model (or inherit Main AI), built-in sub-agents (Code Reviewer, Debugger, QA Tester, Security Reviewer, Librarian), real pipeline runs (`Run review`, `Debug pass`, `Enrich folder`) that append `aedi` entries to `.ionity.ai`, opt-in automation after indexing with an hourly run budget, run history, Skills moved under AEDi. Chat modes: **Answer** (Main AI), **AEDi** (agent runtime), **Agent** (OpenCode workspace agent).
+- **Ionity Index built in:** syncs `index.ionity.co.za` public corpus into the encrypted vault, cites it as `[I]` with the required Policy 986 AED attribution, live `/api/rag` search, and legal snapshot `IONITY-INDEX-SOURCES.md` in the in-app legal reader.
+- **2027-ready integrity:** Vault & privacy now shows SHA-256 of the vault file, vector index digest (dimension, chunk + memory vectors), Ionity Index snapshot digest, and verification of every `.ionity.ai` hash chain in the active workspace.
+- **Less clutter:** 6-item sidebar (Home, Chat, Workspace, AEDi, Connections, Settings), tabbed hubs, gear shortcut in the title bar, compact spacing, setup-guide popups instead of long static explanations, branded opening page with official Ionity ecosystem relations.
+- **MCP health test:** an online connector's **Test** button performs a real read-only `tools/call` (for example Memory graph `read_graph`) after `initialize` + `tools/list`, reporting protocol, latency and result.
+- **Download folder:** Settings → Download folder controls connector package caches, exports and run artifacts (reconnects connectors on change).
+- **Official remote MCP connectors with browser OAuth:** GitHub remote (`https://api.githubcopilot.com/mcp/`), Notion, Linear, Sentry, Stripe, Supabase, any custom remote URL, Local folder/Drive (full permission) and Google Drive helper — connected through `mcp-remote` (opens the browser), with optional header tokens, `Test` doing a real `tools/call`, and sessions cached in the download folder.
+- **Multiple keys per provider:** add the same provider twice (for example separate Main AI and AEDi/agent keys) and assign each independently.
+- **Google Sign-In + Firebase free-tier cloud backup:** OAuth 2.0 Authorization Code + PKCE in the system browser, Firebase Identity Toolkit sign-in (Spark plan, no VM), and Firestore backup of the locally encrypted `.ionityvault` (zero-knowledge ciphertext only). Restore downloads the encrypted backup to your download folder.
+- **ML / online learning pipeline:** Helpful / Not helpful feedback in Chat updates RAG weights and boosts in real time, writes stripped secret-free examples to `<app data>/ml/{dataset.jsonl,model.json,preferences.json}`, and maintains a separate “AEDi learning profile” memory. AEDi → Learning shows all artifacts.
+- **Agent permissions, grants & cache access:** Strict / Balanced (default, asks before critical tool-using runs) / Speedy modes; grant any drive or folder Read or Read+write permission; optional read-only access to downloads/cache for agents, all logged in `.ionity.ai`.
+
+---
+
+## Deliverables
+
+| Artefact | Where |
+| --- | --- |
+| Windows application (portable EXE) | `dist/IonityFusion.exe` |
+| Branded Windows installer (NSIS) | `dist/Ionity Fusion_1.0.0_x64-setup.exe` |
+| Application source | `ionity-fusion/` |
+| OpenCode fork + branding overlay | `opencode/` (see `opencode/BRANDING.md`) |
+| Ionity brand, policy and legal source assets | `ionity-assets/` |
+| Legal pack shipped and shown in the app | `ionity-fusion/src-tauri/resources/legal/` |
+
+The installer is branded end to end (icon, header, sidebar, wizard copy, finish page, legal page
+with acceptance checkbox, Open-with registration for `.ai`/`.ionity.ai` documents, folder context
+menu "Open in Ionity Fusion", uninstaller cleanup). The registered verbs actually work: launching
+`ionity-fusion.exe "<folder>"` or `ionity-fusion.exe "<file>.ionity.ai|.ai"` queues that folder or
+document, and Fusion opens it right after the vault is unlocked (folders are opened and indexed;
+HTML `.ai` documents open in the rendered/source viewer). It is **not code-signed** — a production
+release needs an Authenticode certificate; Windows SmartScreen will warn until then.
+
+---
+
+## What is inside
+
+### 1. Folder memory — `.ionity.ai`
+
+Open a folder and Fusion creates `.ionity.ai`; when indexing with per-folder notes enabled, every
+indexed subfolder gets its own `.ionity.ai` too.
+
+- It is an **ordinary HTML5 document** saved as `.ionity.ai`. Double-click it in a browser, open it
+  as text, or open it in Fusion's viewer (rendered HTML or source).
+- It contains a readable **"What is alive in this folder"** overview, a newest-first log, and a
+  machine-readable `<script type="application/json" id="ionity-ai-state">` block used by Fusion.
+- **Append-only:** entries are never removed or rewritten. Each entry is linked to the previous
+  entry's SHA-256 hash (`prev_hash` → `hash`) so edits are detectable. Fusion refuses to append to a
+  note whose chain is broken.
+- **What gets logged:** genesis/adoption, workspace opened, index scans, files added/modified/removed
+  per folder, manual notes, memory saves/removals, chat questions/answers, OpenCode agent runs,
+  connector add/connect/remove, skill add/import/remove, vault imports/exports, geolocation refresh.
+- **Metadata on every entry:** timestamp (local offset), kind, title, summary, details, files, tags,
+  workspace/folder paths, plus actor = client ID, device ID, PC hostname, Windows user, locale,
+  timezone and — only with explicit consent — coarse IP geolocation (city, region, country,
+  latitude/longitude, source).
+- **Foreign files are never destroyed.** If a `.ionity.ai` file already exists in another format,
+  Fusion backs it up intact as `.ionity.ai.bak-<timestamp>`, records an `adopted` entry with an
+  excerpt, then starts a verifiable chain.
+
+### 2. Hybrid RAG and semantic indexing
+
+- Scans up to 6,000 text files per workspace (768 KB per file), skipping build/dependency folders
+  (`node_modules`, `.git`, `target`, `dist`, `build`, `.venv`, …), chunking with a two-line overlap.
+- Incremental: unchanged files keep their vectors; only changed files are re-chunked/re-embedded;
+  deleted files are removed from the index and logged as removals.
+- **Embedding engines**
+  - **Local vectors (default, offline):** deterministic 384-dimensional concept-hash embeddings over
+    tokens, token bigrams and character trigrams. No model download, no network, strong for code and
+    keyword-heavy recall. It is *not* a neural language model — the UI says so.
+  - **Ollama embeddings:** real embedding vectors from a local Ollama server (default
+    `nomic-embed-text` via `/api/embeddings`). If Ollama is unreachable at scan time, Fusion falls
+    back to local vectors and records a warning in the scan report and `.ionity.ai` entry.
+- **Retrieval:** blended score = 0.62 × vector cosine + 0.38 × keyword coverage + small path/title
+  and memory-priority boosts. Documents and memories are ranked together; memories carry a small
+  +0.06 prior.
+- Every chat turn and agent run receives the top 6 chunks, top 4 memories and the latest entries of
+  the active folder's `.ionity.ai` with citable labels `[1]`, `[M1]`, `[N]`.
+
+### 3. Encrypted vault, memory and portability
+
+- One local vault (`fusion.vault` in the app data folder) holds memories, chunks and vectors, files
+  metadata, conversations, activity, connector settings/tokens and the chat-model API key.
+- **AES-256-GCM** authenticated encryption; **Argon2id** (19 MiB, t=2, p=1, 32-byte key); fresh salt
+  on creation, fresh 96-bit nonce on every save; key zeroized when the vault is locked or closed.
+- **Memory vault UI:** add/edit/delete memories with tags, links to other memories and related file
+  paths; a retrieval test panel shows the exact hits and blended scores; a relations view shows
+  explicit links, file relations and shared-tag relations.
+- **Encrypted export/import (`.ionityvault`):** export creates a fresh passphrase-encrypted bundle
+  containing memories, indexed chunks/vectors, conversations, activity and custom skills. Import
+  decrypts it and loads the exported index so the AI immediately "knows" those workspaces on the new
+  PC. API keys and connector secrets are **never** exported. Built-in skills travel with the app.
+- **Device & client memory:** each installation stores a client ID, device ID, hostname, Windows
+  user, OS, locale, timezone, first/last seen and optional coarse location; all activities are kept
+  in the vault's activity log (last 400) and surfaced in Home / Vault & privacy.
+
+### 4. Automated MCP connectors
+
+- Catalog: Filesystem (scoped to the active workspace), Memory graph, Sequential thinking, GitHub,
+  Brave Search, Slack and the official Everything demo server, plus custom local stdio servers.
+- Adding a connector is one click (plus a token field when needed). Fusion provisions it with
+  `npx -y`, spawns it hidden, performs a real MCP JSON-RPC handshake (`initialize` →
+  `notifications/initialized` → `tools/list`) and stores the discovered tools on the connector card.
+- Enabled connectors and the Fusion skills directory are injected into every OpenCode agent run via
+  `OPENCODE_CONFIG_CONTENT` in OpenCode v2 shape (`mcp.servers.<name>` with `type: "local"`,
+  `command`, `environment`) and can be written to `opencode/fusion-config.json` on demand.
+- Secrets live in the encrypted vault; connectors can auto-connect once per unlock.
+
+### 5. Skills
+
+- Open `SKILL.md` convention (YAML frontmatter + Markdown body), compatible with Claude- and
+  OpenCode-style skills.
+- Five built-in skills: `folder-notes`, `rag-memory`, `security-review`, `mcp-connectors`,
+  `ionity-brand`.
+- Create skills in-app, import any folder containing `SKILL.md`, enable/disable, view; custom skills
+  can be deleted and are included in encrypted exports. Enabled skills are injected into AEDi's
+  system prompt (budgeted) and discovered by OpenCode through the `skills` config path.
+
+### 6. Chat and the OpenCode agent
+
+- **Answer mode:** grounded completion using your configured model — any OpenAI-compatible
+  `/chat/completions` endpoint (OpenAI, OpenRouter, LM Studio, vLLM, …) or a local Ollama server
+  (`/api/chat`). Streaming is not used; replies are saved to the encrypted vault with citations.
+- **Agent mode:** launches the bundled OpenCode engine (`opencode.exe`, built from the pulled
+  `AntwerpDesignsIonity/opencode` source) with `opencode run --standalone --format default` in the
+  active workspace. Fusion injects RAG context, the folder note and its generated config (skills +
+  MCP connectors). The agent's final reply and sources are saved to chat and appended to
+  `.ionity.ai` as an `agent` entry.
+- `--auto` (tool auto-approval) is **off by default** and only enabled by an explicit Settings
+  switch with a warning.
+- The engine default is `dev` build `v0.0.0-dev-202612201112`; set an Agent model override
+  (e.g. `openai/gpt-4o-mini`) or configure OpenCode's own global config as you normally would.
+
+### 7. GUI
+
+A custom, frameless, light-first desktop UI (dark mode and "follow Windows" included) built with
+React, Vite and hand-written CSS: title bar, workspace sidebar, dashboard with RAG hero search,
+file browser + preview, folder memory viewer, chat with citations, memory/RAG lab, connector
+manager, skills library, vault & privacy centre, settings and a legal reader. Palette and voice
+follow Ionity's navy/blue identity and the calm, professional feel of taxpilot.co.za.
+
+---
+
+## Quick start (installed app)
+
+1. Run `Ionity Fusion_1.0.0_x64-setup.exe`. Accept the legal pack (EULA + www.ionity.co.za terms and
+   privacy notice + Policy 986 AED + Licence AED 900). The installer is per-user (no admin prompt).
+2. On first launch create a vault passphrase (min 8 characters). It cannot be recovered.
+3. Open Settings → **AI & models** and add an API key + model (or select Ollama), then **Save & test
+   connection**.
+4. On Home press **Open folder**. Fusion creates `.ionity.ai`, indexes the folder and opens the
+   Workspace page.
+5. Ask AEDi from Home, Chat or the workspace; save memories in **Memory & RAG**; add tools in
+   **Connectors**; manage instructions in **Skills**.
+
+## Build from source
+
+Prerequisites on Windows x64: Node.js 24+, npm 11+, Rust stable (MSVC toolchain + Visual Studio
+2022 C++ build tools), WebView2 runtime (included in Windows 11), network access for crates/npm and
+the NSIS toolchain that Tauri downloads automatically.
+
+```powershell
+# 1. Frontend + Tauri app + NSIS installer
+cd ionity-fusion
+npm install
+npm run build:app          # -> src-tauri/target/release/ionity-fusion.exe + NSIS setup
+
+# 2. Tests and checks
+npm run test:rust          # 12 backend tests (crypto, notes, RAG, indexer, MCP/config mapping) + 1 ignored live handshake test
+npm run build              # TypeScript + Vite production build
+
+# 3. Rebuild the OpenCode engine (already done in this workspace)
+#    OpenCode 2.6.6's build script requires Bun ^1.4.4.
+$bun = "E:\.DeepSeek\.Ionity Fusion\tools\bun-1.4.4\bun-windows-x64\bun.exe"
+cd ..\opencode
+& $bun install --frozen-lockfile
+cd packages\cli
+& $bun run script/build.ts --single --skip-web-ui --skip-install --outdir=dist-fusion
+copy dist-fusion\cli-windows-x64\bin\opencode.exe ..\..\..\ionity-fusion\src-tauri\resources\opencode\opencode.exe
+```
+
+The generated installer lands in `ionity-fusion/src-tauri/target/release/bundle/nsis/` and is copied
+to `dist/` for delivery. See `docs/BUILD.md` for details and release checks.
+
+## Repository layout
+
+```
+.
+├── opencode/                  pulled AntwerpDesignsIonity/opencode (engine source + fork overlay)
+├── ionity-assets/             pulled Ionity-Global asset repository (brand, Policy 986 AED, EULA)
+├── tools/bun-1.4.4/           Bun 1.4.4 used to build the OpenCode engine
+├── dist/                      IonityFusion.exe + branded NSIS installer + checksums
+└── ionity-fusion/
+    ├── src/                   React + TypeScript UI
+    ├── src-tauri/
+    │   ├── src/               Rust backend (vault, notes, RAG, indexer, MCP, skills, OpenCode)
+    │   ├── resources/         legal pack, built-in skills, brand art, bundled opencode.exe
+    │   ├── installer/         NSIS hooks and bitmap art
+    │   └── tauri.conf.json
+    ├── docs/                  architecture, security, legal, build and QA notes
+    └── scripts/make-assets.py brand asset generator
+```
+
+## Honest limitations of this starter release
+
+- **Unsigned binaries.** No Authenticode certificate is available here; sign before public
+  distribution. The OpenCode engine is a 273 MB Bun single-file executable, so the installer is
+  large (~130 MB compressed).
+- **Local embeddings are concept-hash vectors**, not a bundled transformer model. Select Ollama
+  embeddings in Settings for neural embeddings; re-index after switching.
+- **Agent mode needs a configured model.** Fusion passes `OPENAI_API_KEY` / `OPENAI_BASE_URL` for
+  OpenAI-style providers and an optional `--model`; other OpenCode providers follow OpenCode's own
+  global configuration. It has not been exercised against a paid live model in this offline build.
+- **Licence AED 900 source PDF** in `ionity-assets` is titled Version 1.13 with "AED 990
+  EDSTAMP-ZAR01251124B64". It is shipped unmodified and referenced as Licence AED 900 per Policy 986
+  AED §6.2. Confirm the current commercial instrument with the Rights-Holder (ai@ionity.today).
+- **No passphrase-rotation UI** yet; export an encrypted backup and keep it safe. Lost passphrases
+  are unrecoverable by design.
+- **`.ai` files:** Fusion-created `.ionity.ai` and HTML `.ai` documents are rendered as HTML. Binary
+  Adobe Illustrator `.ai` files are not parsed.
+- **MCP connectors** download npm packages on first connect and run locally with your user rights;
+  package availability and tool names belong to their upstream projects. The GitHub/Slack/Brave
+  templates use the official `@modelcontextprotocol/server-*` packages as published at build time.
+- **First connect / Ollama** need network or a running local Ollama server; failures are reported on
+  the connector/card and in the chat error banner rather than silently ignored.
+
+## Legal
+
+Code in this repository is MIT-licensed (see `LICENSE` and the legal folder). Ionity names,
+wordmarks, AEDi artwork, icons, templates and documentation remain Ionity Protected Material
+governed by **Policy 986 AED** and **Licence AED 900**. The complete pack — Fusion EULA, the
+www.ionity.co.za Terms of Use and Privacy Notice, Policy 986 AED v8.0 PDF + text, the AED licence
+instrument PDF + text, Ionity EULA, Ionity licence models, asset and OpenCode MIT licences and
+third-party notices — is in `src-tauri/resources/legal/` and readable inside the app under
+**Legal & licences**.
+
+Ionity Global (Pty) Ltd · Centurion, South Africa · ai@ionity.today · +27 646 999 877 ·
+[www.ionity.co.za](https://www.ionity.co.za)

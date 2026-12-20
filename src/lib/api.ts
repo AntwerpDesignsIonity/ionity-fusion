@@ -1,0 +1,175 @@
+import { invoke } from "@tauri-apps/api/core";
+import type {
+  AediRunResult,
+  AediState,
+  AiHubView,
+  AiSettingsInput,
+  Bootstrap,
+  ChatSession,
+  CloudBackup,
+  CloudConfigInput,
+  CloudStatus,
+  CloudUploadResult,
+  Dashboard,
+  ExportResult,
+  FilePreview,
+  GeoInfo,
+  ImportResult,
+  IndexDoc,
+  IndexReport,
+  IntegrityReport,
+  IonityFileView,
+  IonityIndexStatus,
+  LegalDocContent,
+  LegalDocMeta,
+  McpInstance,
+  McpTestResult,
+  McpTemplate,
+  MemoryInput,
+  MemoryView,
+  MlStatus,
+  NoteView,
+  PathGrant,
+  PendingOpen,
+  PreferencesInput,
+  ProviderConnectionInput,
+  ProviderConnectionView,
+  Relation,
+  ScanResult,
+  SearchHit,
+  SendChatResult,
+  Settings,
+  SkillDetail,
+  SkillRecord,
+  SubAgent,
+  SubAgentInput,
+  TreeEntry,
+  WorkspaceSummary,
+  EngineInfo,
+} from "./types";
+
+async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
+  try {
+    return await invoke<T>(command, args);
+  } catch (error) {
+    if (typeof error === "string") throw new Error(error);
+    if (error instanceof Error) throw error;
+    throw new Error(String(error));
+  }
+}
+
+export const api = {
+  getBootstrap: () => call<Bootstrap>("get_bootstrap"),
+  takePendingOpen: () => call<PendingOpen | null>("take_pending_open"),
+  initializeVault: (password: string, acceptLegal: boolean, geoConsent: boolean) =>
+    call<Bootstrap>("initialize_vault", { password, acceptLegal, geoConsent }),
+  unlockVault: (password: string) => call<Bootstrap>("unlock_vault", { password }),
+  lockVault: () => call<void>("lock_vault"),
+  refreshGeolocation: () => call<GeoInfo>("refresh_geolocation"),
+  updatePreferences: (prefs: PreferencesInput) => call<Bootstrap>("update_preferences", { prefs }),
+  setDownloadDir: (path: string | null) => call<Bootstrap>("set_download_dir", { path }),
+
+  // AI provider hub
+  getAiHub: () => call<AiHubView>("get_ai_hub"),
+  scanAiSources: () => call<ScanResult>("scan_ai_sources"),
+  connectAiSource: (sourceRef: string) => call<ProviderConnectionView>("connect_ai_source", { sourceRef }),
+  saveProviderConnection: (input: ProviderConnectionInput) => call<ProviderConnectionView>("save_provider_connection", { input }),
+  refreshProviderModels: (id: string) => call<ProviderConnectionView>("refresh_provider_models", { id }),
+  deleteProviderConnection: (id: string) => call<AiHubView>("delete_provider_connection", { id }),
+  setRole: (role: "orchestrator" | "aedi", connectionId: string | null, model: string | null) =>
+    call<AiHubView>("set_role", { role, connectionId, model }),
+  testProviderConnection: (connectionId: string, model?: string | null) =>
+    call<string>("test_provider_connection", { connectionId, model: model ?? null }),
+  testRole: (role: "orchestrator" | "aedi") => call<string>("test_role", { role }),
+
+  // AEDi agent layer & Ionity Index
+  getAediState: () => call<AediState>("get_aedi_state"),
+  runAedi: (kind: string, workspacePath?: string | null, files?: string[] | null) =>
+    call<AediRunResult>("run_aedi", { kind, workspacePath: workspacePath ?? null, files: files ?? null }),
+  saveSubagent: (input: SubAgentInput) => call<SubAgent>("save_subagent", { input }),
+  toggleSubagent: (id: string, enabled: boolean) => call<SubAgent>("toggle_subagent", { id, enabled }),
+  deleteSubagent: (id: string) => call<void>("delete_subagent", { id }),
+  syncIonityIndex: () => call<IonityIndexStatus>("sync_ionity_index"),
+  getIonityIndexStatus: () => call<IonityIndexStatus>("ionity_index_status"),
+  queryIonityIndex: (query: string) => call<IndexDoc[]>("query_ionity_index", { query }),
+  getIntegrityReport: () => call<IntegrityReport>("get_integrity_report"),
+
+  // Google Sign-In + Firebase free-tier encrypted cloud backup
+  getCloudStatus: () => call<CloudStatus>("get_cloud_status"),
+  saveCloudConfig: (input: CloudConfigInput) => call<CloudStatus>("save_cloud_config", { input }),
+  googleSignIn: () => call<CloudStatus>("google_sign_in"),
+  cloudSignOut: () => call<CloudStatus>("cloud_sign_out"),
+  cloudBackup: (passphrase: string, label?: string | null) => call<CloudUploadResult>("cloud_backup", { passphrase, label: label ?? null }),
+  cloudListBackups: () => call<CloudBackup[]>("cloud_list_backups"),
+  cloudDownloadBackup: (id: string, savePath?: string | null) => call<string>("cloud_download_backup", { id, savePath: savePath ?? null }),
+  saveAiSettings: (input: AiSettingsInput) => call<Bootstrap>("save_ai_settings", { input }),
+  testProvider: () => call<string>("test_provider"),
+  setOpencodePath: (path: string | null) => call<EngineInfo>("set_opencode_path", { path }),
+  getEngineInfo: () => call<EngineInfo>("get_engine_info"),
+  syncOpencodeConfig: () => call<string>("sync_opencode_config"),
+
+  getLegalDocuments: () => call<LegalDocMeta[]>("get_legal_documents"),
+  readLegalDocument: (id: string) => call<LegalDocContent>("read_legal_document", { id }),
+
+  getDashboard: () => call<Dashboard>("get_dashboard"),
+  openWorkspace: (path: string) => call<WorkspaceSummary>("open_workspace", { path }),
+  indexWorkspace: (path?: string | null) => call<IndexReport>("index_workspace", { path: path ?? null }),
+  getWorkspace: (path?: string | null) => call<WorkspaceSummary>("get_workspace", { path: path ?? null }),
+  workspaceTree: (path?: string | null) => call<TreeEntry[]>("workspace_tree", { path: path ?? null }),
+  readWorkspaceFile: (relPath: string, path?: string | null) =>
+    call<FilePreview>("read_workspace_file", { relPath, path: path ?? null }),
+  readIonityFile: (path: string) => call<IonityFileView>("read_ionity_file", { path }),
+  readFolderNote: (folder: string) => call<NoteView>("read_folder_note", { folder }),
+  appendFolderNote: (folder: string, title: string, details: string, tags?: string[], files?: string[]) =>
+    call<NoteView>("append_folder_note", { folder, title, details, tags: tags ?? null, files: files ?? null }),
+
+  ragSearch: (query: string, limit?: number, workspaceOnly?: boolean) =>
+    call<SearchHit[]>("rag_search", { query, limit: limit ?? 12, workspaceOnly: workspaceOnly ?? false }),
+  listMemories: () => call<MemoryView[]>("list_memories"),
+  saveMemory: (input: MemoryInput) => call<MemoryView>("save_memory", { input }),
+  deleteMemory: (id: string) => call<void>("delete_memory", { id }),
+  getMemoryRelations: () => call<Relation[]>("get_memory_relations"),
+  exportVault: (path: string, passphrase: string) => call<ExportResult>("export_vault", { path, passphrase }),
+  importVault: (path: string, passphrase: string, merge: boolean) =>
+    call<ImportResult>("import_vault", { path, passphrase, merge }),
+
+  listChats: () => call<ChatSession[]>("list_chats"),
+  newChat: () => call<ChatSession>("new_chat"),
+  selectChat: (sessionId: string) => call<ChatSession>("select_chat", { sessionId }),
+  deleteChat: (sessionId: string) => call<ChatSession[]>("delete_chat", { sessionId }),
+  sendChat: (sessionId: string, message: string, mode: "answer" | "aedi" | "agent", useRag: boolean, approved?: boolean) =>
+    call<SendChatResult>("send_chat", { sessionId, message, mode, useRag, approved: approved ?? false }),
+
+  // ML feedback & agent path permissions
+  recordFeedback: (messageId: string, rating: "up" | "down", note?: string | null) =>
+    call<MlStatus>("record_feedback", { messageId, rating, note: note ?? null }),
+  getMlStatus: () => call<MlStatus>("get_ml_status"),
+  rebuildMlArtifacts: () => call<MlStatus>("rebuild_ml_artifacts"),
+  listPathGrants: () => call<PathGrant[]>("list_path_grants"),
+  addPathGrant: (path: string, mode: "read" | "write") => call<PathGrant[]>("add_path_grant", { path, mode }),
+  removePathGrant: (path: string) => call<PathGrant[]>("remove_path_grant", { path }),
+
+  listSkills: () => call<SkillRecord[]>("list_skills"),
+  readSkill: (id: string) => call<SkillDetail>("read_skill", { id }),
+  createSkill: (name: string, description: string, instructions: string) =>
+    call<SkillRecord>("create_skill", { name, description, instructions }),
+  importSkill: (folder: string) => call<SkillRecord>("import_skill", { folder }),
+  toggleSkill: (id: string, enabled: boolean) => call<SkillRecord>("toggle_skill", { id, enabled }),
+  deleteSkill: (id: string) => call<void>("delete_skill", { id }),
+
+  mcpCatalog: () => call<McpTemplate[]>("mcp_catalog"),
+  mcpList: () => call<McpInstance[]>("mcp_list_instances"),
+  addMcpConnector: (templateId: string, fields: Record<string, string>, name?: string | null) =>
+    call<McpInstance>("add_mcp_connector", { templateId, fields, name: name ?? null }),
+  addCustomConnector: (name: string, commandLine: string, env: Record<string, string>) =>
+    call<McpInstance>("add_custom_connector", { name, commandLine, env }),
+  mcpConnect: (id: string) => call<McpInstance>("mcp_connect", { id }),
+  mcpDisconnect: (id: string) => call<McpInstance>("mcp_disconnect", { id }),
+  mcpRemove: (id: string) => call<void>("mcp_remove", { id }),
+  mcpAutoConnect: () => call<McpInstance[]>("mcp_auto_connect"),
+  mcpTestConnection: (id: string) => call<McpTestResult>("mcp_test_connection", { id }),
+  mcpCallTool: (id: string, tool: string, args?: Record<string, unknown>) =>
+    call<unknown>("mcp_call_tool", { id, tool, arguments: args ?? {} }),
+};
+
+export type { Settings };

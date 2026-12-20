@@ -1,0 +1,707 @@
+export type ViewId =
+  | "home"
+  | "workspace"
+  | "chat"
+  | "memory"
+  | "connectors"
+  | "skills"
+  | "vault"
+  | "legal"
+  | "settings"
+  | "aedi";
+
+export interface GeoInfo {
+  status: string;
+  city: string;
+  region: string;
+  country: string;
+  country_code: string;
+  latitude: number | null;
+  longitude: number | null;
+  timezone: string;
+  source: string;
+  updated_at: string;
+  message: string;
+}
+
+export interface DeviceInfo {
+  client_id: string;
+  device_id: string;
+  hostname: string;
+  username: string;
+  os: string;
+  locale: string;
+  timezone: string;
+  first_seen: string;
+  last_seen: string;
+  geo: GeoInfo | null;
+}
+
+export interface ProviderSettings {
+  style: "openai" | "ollama" | string;
+  base_url: string;
+  model: string;
+}
+
+export interface EmbeddingSettings {
+  engine: "local" | "ollama" | string;
+  ollama_url: string;
+  ollama_model: string;
+}
+
+export interface RecentWorkspace {
+  path: string;
+  name: string;
+  workspace_id: string;
+  last_opened: string;
+  files_indexed: number;
+  chunks: number;
+  last_indexed: string | null;
+  note_path: string;
+}
+
+export interface Settings {
+  initialized: boolean;
+  legal_version: string;
+  legal_accepted_at: string | null;
+  theme: "light" | "dark" | "system" | string;
+  geo_consent: boolean;
+  notes_per_folder: boolean;
+  auto_index: boolean;
+  auto_connect_mcp: boolean;
+  auto_approve_agent: boolean;
+  provider: ProviderSettings;
+  embedding: EmbeddingSettings;
+  agent_model: string;
+  opencode_path: string | null;
+  recent_workspaces: RecentWorkspace[];
+  active_workspace: string | null;
+  device: DeviceInfo;
+  download_dir: string | null;
+  aedi_auto_review: boolean;
+  aedi_auto_enrich: boolean;
+  aedi_runs_per_hour: number;
+  agent_permission_mode: "strict" | "balanced" | "speedy" | string;
+  agent_read_downloads: boolean;
+}
+
+export interface Bootstrap {
+  first_run: boolean;
+  locked: boolean;
+  app_version: string;
+  legal_version: string;
+  data_dir: string;
+  vault_path: string;
+  settings: Settings;
+  has_api_key: boolean;
+  skills_count: number;
+  mcp_instances: number;
+  memories: number;
+  chunks: number;
+}
+
+export interface Actor {
+  client_id: string;
+  device_id: string;
+  hostname: string;
+  username: string;
+  locale: string;
+  timezone: string;
+  geo: {
+    city: string;
+    region: string;
+    country: string;
+    country_code: string;
+    latitude: number | null;
+    longitude: number | null;
+    source: string;
+  } | null;
+}
+
+export interface NoteEntry {
+  seq: number;
+  timestamp: string;
+  kind: string;
+  title: string;
+  summary: string;
+  details: string;
+  files: string[];
+  tags: string[];
+  actor: Actor | null;
+  workspace: string;
+  folder: string;
+  prev_hash: string;
+  hash: string;
+}
+
+export interface AliveSummary {
+  headline: string;
+  last_activity_at: string;
+  last_activity_title: string;
+  total_entries: number;
+  recent_files: string[];
+  recent_tags: string[];
+  entry_counts: Record<string, number>;
+}
+
+export interface NoteView {
+  path: string;
+  folder_name: string;
+  workspace: string;
+  folder: string;
+  created_at: string;
+  updated_at: string;
+  total_entries: number;
+  entries: NoteEntry[];
+  alive: AliveSummary;
+  valid_chain: boolean;
+  chain_error: string | null;
+  html_size: number;
+}
+
+export interface IonityFileView {
+  path: string;
+  name: string;
+  native: boolean;
+  html: string;
+  note: NoteView | null;
+}
+
+export interface WorkspaceSummary {
+  path: string;
+  name: string;
+  workspace_id: string;
+  note_path: string;
+  files_indexed: number;
+  files_total: number;
+  chunks: number;
+  last_indexed: string | null;
+  note: NoteView | null;
+}
+
+export interface Activity {
+  id: string;
+  timestamp: string;
+  kind: string;
+  title: string;
+  detail: string;
+  workspace_path: string | null;
+  actor: Actor | null;
+}
+
+export interface EngineInfo {
+  available: boolean;
+  path: string;
+  version: string;
+  source: string;
+  bundled_path: string;
+  synced_config_path: string;
+  note: string;
+}
+
+export interface Dashboard {
+  workspace: WorkspaceSummary | null;
+  recent_workspaces: RecentWorkspace[];
+  activity: Activity[];
+  memories: number;
+  chunks: number;
+  chats: number;
+  mcp_online: number;
+  mcp_total: number;
+  skills_enabled: number;
+  skills_total: number;
+  engine: EngineInfo;
+}
+
+export interface IndexReport {
+  workspace_path: string;
+  engine_requested: string;
+  engine_used: string;
+  files_scanned: number;
+  files_indexed: number;
+  files_updated: number;
+  files_unchanged: number;
+  files_removed: number;
+  files_skipped: number;
+  chunks: number;
+  folders_noted: number;
+  duration_ms: number;
+  indexed_at: string;
+  warnings: string[];
+}
+
+export interface TreeEntry {
+  relative_path: string;
+  name: string;
+  is_dir: boolean;
+  depth: number;
+  size: number;
+  indexed: boolean;
+  is_ionity_note: boolean;
+  is_skill: boolean;
+}
+
+export interface FilePreview {
+  relative_path: string;
+  name: string;
+  content: string;
+  truncated: boolean;
+  size: number;
+  lines: number;
+}
+
+export interface SearchHit {
+  id: string;
+  kind: "doc" | "memory" | string;
+  title: string;
+  location: string;
+  workspace_path: string | null;
+  snippet: string;
+  score: number;
+  tags: string[];
+  created_at: string;
+}
+
+export interface MemoryView {
+  id: string;
+  title: string;
+  content: string;
+  tags: string[];
+  links: string[];
+  related_paths: string[];
+  workspace_path: string | null;
+  source: string;
+  created_at: string;
+  updated_at: string;
+  embed_engine: string;
+  linked_titles: string[];
+}
+
+export interface Relation {
+  from: string;
+  to: string;
+  kind: string;
+  label: string;
+}
+
+export interface Citation {
+  label: string;
+  title: string;
+  path: string | null;
+  kind: string;
+  score: number;
+  memory_id: string | null;
+}
+
+export interface ChatMessage {
+  id: string;
+  role: "user" | "assistant" | string;
+  content: string;
+  created_at: string;
+  citations: Citation[];
+  mode: string;
+}
+
+export interface ChatSession {
+  id: string;
+  title: string;
+  created_at: string;
+  updated_at: string;
+  messages: ChatMessage[];
+}
+
+export interface SendChatResult {
+  session: ChatSession;
+  citations: Citation[];
+  engine: string;
+}
+
+export interface McpField {
+  key: string;
+  label: string;
+  placeholder: string;
+  secret: boolean;
+  required: boolean;
+  help: string;
+  env_var: string;
+}
+
+export interface McpTemplate {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  needs_workspace: boolean;
+  fields: McpField[];
+  command_preview: string;
+  website: string;
+  badge: string;
+}
+
+export interface McpToolInfo {
+  name: string;
+  description: string;
+}
+
+export interface McpInstance {
+  id: string;
+  template_id: string;
+  name: string;
+  status: "offline" | "connecting" | "online" | "error" | "disabled" | string;
+  command: string[];
+  env: Record<string, string>;
+  enabled: boolean;
+  auto_connect: boolean;
+  tools: McpToolInfo[];
+  last_error: string;
+  last_checked: string | null;
+  added_at: string;
+}
+
+export interface SkillRecord {
+  id: string;
+  name: string;
+  description: string;
+  enabled: boolean;
+  builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface SkillDetail {
+  record: SkillRecord;
+  instructions: string;
+}
+
+export interface LegalDocMeta {
+  id: string;
+  title: string;
+  kind: string;
+  file: string;
+  description: string;
+  bytes: number;
+  abs_path: string;
+  optional: boolean;
+}
+
+export interface LegalDocContent {
+  meta: LegalDocMeta;
+  content: string;
+}
+
+export interface ExportResult {
+  path: string;
+  bytes: number;
+  memories: number;
+  chunks: number;
+  skills: number;
+  exported_at: string;
+}
+
+export interface ImportResult {
+  memories_added: number;
+  memories_updated: number;
+  chunks_loaded: number;
+  chats_added: number;
+  skills_loaded: number;
+  connectors_added: number;
+  imported_at: string;
+}
+
+export interface MemoryInput {
+  id?: string | null;
+  title: string;
+  content: string;
+  tags?: string[];
+  links?: string[];
+  related_paths?: string[];
+  workspace_path?: string | null;
+}
+
+export interface PreferencesInput {
+  theme?: string;
+  notes_per_folder?: boolean;
+  auto_index?: boolean;
+  auto_connect_mcp?: boolean;
+  auto_approve_agent?: boolean;
+  geo_consent?: boolean;
+  aedi_auto_review?: boolean;
+  aedi_auto_enrich?: boolean;
+  aedi_runs_per_hour?: number;
+  agent_permission_mode?: string;
+  agent_read_downloads?: boolean;
+}
+
+export interface PathGrant {
+  path: string;
+  mode: "read" | "write" | string;
+  added_at: string;
+}
+
+export interface PathWeight {
+  key: string;
+  weight: number;
+}
+
+export interface MlExample {
+  id: string;
+  timestamp: string;
+  rating: string;
+  prompt: string;
+  answer: string;
+  note: string;
+  model: string;
+  workspace_path: string;
+  cited_paths: string[];
+  cited_tags: string[];
+  mode: string;
+}
+
+export interface MlStatus {
+  version: number;
+  updated_at: string;
+  last_trained_at: string;
+  feedback_up: number;
+  feedback_down: number;
+  examples: number;
+  vector_weight: number;
+  keyword_weight: number;
+  memory_boost: number;
+  top_paths: PathWeight[];
+  top_tags: PathWeight[];
+  recent_examples: MlExample[];
+  ml_dir: string;
+  dataset_path: string;
+  model_path: string;
+  preferences_path: string;
+}
+
+export interface ModelInfo {
+  id: string;
+  label: string;
+}
+
+export interface ProviderConnectionView {
+  id: string;
+  provider_id: string;
+  label: string;
+  auth_kind: "api_key" | "opencode_account" | "local" | string;
+  base_url: string;
+  opencode_provider: string;
+  models: ModelInfo[];
+  has_key: boolean;
+  key_hint: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface RoleTarget {
+  connection_id: string;
+  model: string;
+}
+
+export interface RoleAssignments {
+  orchestrator: RoleTarget | null;
+  aedi: RoleTarget | null;
+}
+
+export interface DiscoveredSource {
+  id: string;
+  kind: "opencode_account" | "env_key" | "local_runtime" | string;
+  provider_id: string;
+  label: string;
+  detail: string;
+  base_url: string;
+  masked_secret: string;
+  source_ref: string;
+  models: ModelInfo[];
+  recommended_role: string;
+  connected: boolean;
+}
+
+export interface ScanResult {
+  sources: DiscoveredSource[];
+  scanned_at: string;
+  opencode_available: boolean;
+  notes: string[];
+}
+
+export interface SubAgent {
+  id: string;
+  name: string;
+  description: string;
+  system_prompt: string;
+  trigger: "review" | "debug" | "qa" | "security" | "enrich" | string;
+  enabled: boolean;
+  inherit_model: boolean;
+  connection_id: string;
+  model: string;
+  builtin: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AediRun {
+  id: string;
+  kind: string;
+  title: string;
+  status: string;
+  summary: string;
+  details: string;
+  agents_used: string[];
+  model_used: string;
+  workspace_path: string | null;
+  created_at: string;
+  duration_ms: number;
+  error: string | null;
+}
+
+export interface AediState {
+  subagents: SubAgent[];
+  runs: AediRun[];
+  orchestrator_model: string;
+  aedi_model: string;
+  aedi_configured: boolean;
+  auto_review: boolean;
+  auto_enrich: boolean;
+  runs_per_hour: number;
+  runs_last_hour: number;
+}
+
+export interface AediRunResult {
+  run: AediRun;
+  note_appended: boolean;
+}
+
+export interface AiHubView {
+  connections: ProviderConnectionView[];
+  roles: RoleAssignments;
+  has_legacy_key: boolean;
+  legacy_provider: ProviderSettings;
+  subagents: SubAgent[];
+}
+
+export interface ProviderConnectionInput {
+  id?: string | null;
+  provider_id: string;
+  label?: string | null;
+  auth_kind?: string | null;
+  base_url?: string | null;
+  api_key?: string | null;
+  models?: ModelInfo[] | null;
+  opencode_provider?: string | null;
+}
+
+export interface SubAgentInput {
+  id?: string | null;
+  name: string;
+  description?: string | null;
+  system_prompt: string;
+  trigger?: string | null;
+  enabled?: boolean | null;
+  inherit_model?: boolean | null;
+  connection_id?: string | null;
+  model?: string | null;
+}
+
+export interface IonityIndexStatus {
+  synced_at: string | null;
+  docs: number;
+  chunks: number;
+  source: string;
+}
+
+export interface IndexDoc {
+  id: string;
+  title: string;
+  content: string;
+  url: string;
+  category: string;
+}
+
+export interface NoteIntegrity {
+  path: string;
+  folder: string;
+  entries: number;
+  valid_chain: boolean;
+  head_hash: string;
+}
+
+export interface IntegrityReport {
+  generated_at: string;
+  vault_sha256: string;
+  vault_bytes: number;
+  vector_engine: string;
+  vector_dim: number;
+  chunk_vectors: number;
+  memory_vectors: number;
+  vector_index_sha256: string;
+  notes: NoteIntegrity[];
+  notes_valid: number;
+  index_snapshot_docs: number;
+  index_snapshot_sha256: string;
+  export_format: string;
+}
+
+export interface CloudStatus {
+  configured: boolean;
+  signed_in: boolean;
+  email: string;
+  name: string;
+  picture: string;
+  uid: string;
+  project_id: string;
+  client_id: string;
+  has_client_secret: boolean;
+  has_firebase_api_key: boolean;
+}
+
+export interface CloudBackup {
+  id: string;
+  label: string;
+  created_at: string;
+  bytes: number;
+  app_version: string;
+}
+
+export interface CloudUploadResult {
+  id: string;
+  created_at: string;
+  bytes: number;
+  label: string;
+}
+
+export interface CloudConfigInput {
+  client_id: string;
+  client_secret?: string | null;
+  firebase_api_key?: string | null;
+  project_id: string;
+}
+
+export interface McpTestResult {
+  ok: boolean;
+  tool_called: string | null;
+  output: string;
+  tools: number;
+  protocol: string;
+  server: string;
+  latency_ms: number;
+  message: string;
+}
+
+export interface PendingOpen {
+  kind: "workspace" | "file" | string;
+  path: string;
+}
+
+export interface AiSettingsInput {
+  provider_style: string;
+  base_url: string;
+  model: string;
+  api_key?: string | null;
+  clear_api_key?: boolean;
+  embedding_engine: string;
+  ollama_url: string;
+  ollama_model: string;
+  agent_model?: string | null;
+}

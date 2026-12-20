@@ -1,0 +1,963 @@
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
+
+pub const APP_VERSION: &str = "1.0.0";
+pub const LEGAL_VERSION: &str = "IF-LEGAL-2026.1";
+pub const NOTE_SCHEMA: &str = "ionity.ai/1.0";
+pub const VAULT_VERSION: u32 = 1;
+
+// ---------------------------------------------------------------------------
+// Device, client and geolocation metadata
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct GeoInfo {
+    /// not_requested | ok | error | disabled
+    pub status: String,
+    pub city: String,
+    pub region: String,
+    pub country: String,
+    pub country_code: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub timezone: String,
+    pub source: String,
+    pub updated_at: String,
+    pub message: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct DeviceInfo {
+    pub client_id: String,
+    pub device_id: String,
+    pub hostname: String,
+    pub username: String,
+    pub os: String,
+    pub locale: String,
+    pub timezone: String,
+    pub first_seen: String,
+    pub last_seen: String,
+    pub geo: Option<GeoInfo>,
+}
+
+/// Actor snapshot stored with each log entry and activity record.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Actor {
+    pub client_id: String,
+    pub device_id: String,
+    pub hostname: String,
+    pub username: String,
+    pub locale: String,
+    pub timezone: String,
+    pub geo: Option<GeoActor>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct GeoActor {
+    pub city: String,
+    pub region: String,
+    pub country: String,
+    pub country_code: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub source: String,
+}
+
+// ---------------------------------------------------------------------------
+// Settings (plaintext, non-secret preferences)
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct ProviderSettings {
+    /// "openai" (OpenAI-compatible chat/completions) or "ollama" (/api/chat)
+    pub style: String,
+    pub base_url: String,
+    pub model: String,
+}
+
+impl Default for ProviderSettings {
+    fn default() -> Self {
+        Self {
+            style: "openai".into(),
+            base_url: "https://api.openai.com/v1".into(),
+            model: "gpt-4o-mini".into(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct EmbeddingSettings {
+    /// "local" (offline concept-hash vectors) or "ollama" (real embedding model)
+    pub engine: String,
+    pub ollama_url: String,
+    pub ollama_model: String,
+}
+
+impl Default for EmbeddingSettings {
+    fn default() -> Self {
+        Self {
+            engine: "local".into(),
+            ollama_url: "http://127.0.0.1:11434".into(),
+            ollama_model: "nomic-embed-text".into(),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct RecentWorkspace {
+    pub path: String,
+    pub name: String,
+    pub workspace_id: String,
+    pub last_opened: String,
+    pub files_indexed: usize,
+    pub chunks: usize,
+    pub last_indexed: Option<String>,
+    pub note_path: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug)]
+#[serde(default)]
+pub struct Settings {
+    pub initialized: bool,
+    pub legal_version: String,
+    pub legal_accepted_at: Option<String>,
+    pub theme: String,
+    pub geo_consent: bool,
+    pub notes_per_folder: bool,
+    pub auto_index: bool,
+    pub auto_connect_mcp: bool,
+    pub auto_approve_agent: bool,
+    pub provider: ProviderSettings,
+    pub embedding: EmbeddingSettings,
+    pub agent_model: String,
+    pub opencode_path: Option<String>,
+    pub recent_workspaces: Vec<RecentWorkspace>,
+    pub active_workspace: Option<String>,
+    pub device: DeviceInfo,
+    /// Folder for Fusion-managed downloads, connector package caches, exports and run artifacts.
+    pub download_dir: Option<String>,
+    /// AEDi automation (opt-in): review changed files after indexing and/or enrich folder notes.
+    pub aedi_auto_review: bool,
+    pub aedi_auto_enrich: bool,
+    pub aedi_runs_per_hour: u32,
+    /// strict (never auto-approve tools) | balanced (ask before tool-using agent runs) | speedy (auto-approve all)
+    pub agent_permission_mode: String,
+    /// Allow agent runs read-only visibility of the download/cache folder (logged for safety).
+    pub agent_read_downloads: bool,
+}
+
+impl Default for Settings {
+    fn default() -> Self {
+        Self {
+            initialized: false,
+            legal_version: LEGAL_VERSION.into(),
+            legal_accepted_at: None,
+            theme: "light".into(),
+            geo_consent: false,
+            notes_per_folder: true,
+            auto_index: true,
+            auto_connect_mcp: true,
+            auto_approve_agent: false,
+            provider: ProviderSettings::default(),
+            embedding: EmbeddingSettings::default(),
+            agent_model: String::new(),
+            opencode_path: None,
+            recent_workspaces: Vec::new(),
+            active_workspace: None,
+            device: DeviceInfo::default(),
+            download_dir: None,
+            aedi_auto_review: false,
+            aedi_auto_enrich: false,
+            aedi_runs_per_hour: 6,
+            agent_permission_mode: "balanced".into(),
+            agent_read_downloads: true,
+        }
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Encrypted vault contents
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Secrets {
+    pub llm_api_key: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Memory {
+    pub id: String,
+    pub title: String,
+    pub content: String,
+    pub tags: Vec<String>,
+    pub links: Vec<String>,
+    pub related_paths: Vec<String>,
+    pub workspace_path: Option<String>,
+    pub source: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub embedding: Vec<f32>,
+    pub local_embedding: Vec<f32>,
+    pub embed_engine: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ChunkDoc {
+    pub id: String,
+    pub workspace_id: String,
+    pub workspace_path: String,
+    pub rel_path: String,
+    pub folder: String,
+    pub title: String,
+    pub content: String,
+    pub start_line: usize,
+    pub end_line: usize,
+    pub file_hash: String,
+    pub updated_at: String,
+    pub embedding: Vec<f32>,
+    pub local_embedding: Vec<f32>,
+    pub embed_engine: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct IndexedFile {
+    pub workspace_id: String,
+    pub workspace_path: String,
+    pub rel_path: String,
+    pub file_hash: String,
+    pub mtime: i64,
+    pub size: u64,
+    pub chunk_count: usize,
+    pub indexed_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Activity {
+    pub id: String,
+    pub timestamp: String,
+    pub kind: String,
+    pub title: String,
+    pub detail: String,
+    pub workspace_path: Option<String>,
+    pub actor: Option<Actor>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct Citation {
+    pub label: String,
+    pub title: String,
+    pub path: Option<String>,
+    pub kind: String,
+    pub score: f32,
+    pub memory_id: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ChatMessage {
+    pub id: String,
+    pub role: String,
+    pub content: String,
+    pub created_at: String,
+    pub citations: Vec<Citation>,
+    pub mode: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ChatSession {
+    pub id: String,
+    pub title: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub messages: Vec<ChatMessage>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct McpToolInfo {
+    pub name: String,
+    pub description: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct McpInstance {
+    pub id: String,
+    pub template_id: String,
+    pub name: String,
+    /// offline | connecting | online | error | disabled
+    pub status: String,
+    pub command: Vec<String>,
+    pub env: BTreeMap<String, String>,
+    pub enabled: bool,
+    pub auto_connect: bool,
+    pub tools: Vec<McpToolInfo>,
+    pub last_error: String,
+    pub last_checked: Option<String>,
+    pub added_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SkillRecord {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub enabled: bool,
+    pub builtin: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SkillFile {
+    pub path: String,
+    pub content: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SkillExport {
+    pub record: SkillRecord,
+    pub files: Vec<SkillFile>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ModelInfo {
+    pub id: String,
+    pub label: String,
+}
+
+/// A configured AI provider credential: API key, OpenCode connected account, or local runtime.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ProviderConnection {
+    pub id: String,
+    /// anthropic | google | openai | openrouter | deepseek | groq | mistral | xai | together | opencode | ollama | lmstudio | custom
+    pub provider_id: String,
+    pub label: String,
+    /// api_key | opencode_account | local
+    pub auth_kind: String,
+    pub base_url: String,
+    /// Secret API key; stored only inside the encrypted vault and never returned to the UI.
+    pub api_key: String,
+    /// For OpenCode connected accounts: the OpenCode provider id (deepseek, google-ai-plan, ...).
+    pub opencode_provider: String,
+    pub models: Vec<ModelInfo>,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
+#[serde(default)]
+pub struct RoleTarget {
+    pub connection_id: String,
+    pub model: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct RoleAssignments {
+    /// Main chat model / orchestrator.
+    pub orchestrator: Option<RoleTarget>,
+    /// AEDi agent runtime model.
+    pub aedi: Option<RoleTarget>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SubAgent {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub system_prompt: String,
+    /// review | debug | qa | security | enrich
+    pub trigger: String,
+    pub enabled: bool,
+    /// When true, use the AEDi role model; otherwise the connection/model override below.
+    pub inherit_model: bool,
+    pub connection_id: String,
+    pub model: String,
+    pub builtin: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct AediRun {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    /// done | error
+    pub status: String,
+    pub summary: String,
+    pub details: String,
+    pub agents_used: Vec<String>,
+    pub model_used: String,
+    pub workspace_path: Option<String>,
+    pub created_at: String,
+    pub duration_ms: u64,
+    pub error: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct IndexDoc {
+    pub id: String,
+    pub title: String,
+    pub content: String,
+    pub url: String,
+    pub category: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct IonityIndexCache {
+    pub synced_at: String,
+    pub docs: Vec<IndexDoc>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct CloudAccount {
+    pub uid: String,
+    pub email: String,
+    pub name: String,
+    pub picture: String,
+    /// Firebase refresh token (stored only inside the encrypted vault).
+    pub firebase_refresh_token: String,
+    pub firebase_id_token: String,
+    pub signed_in_at: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct CloudState {
+    pub client_id: String,
+    pub client_secret: String,
+    pub firebase_api_key: String,
+    pub project_id: String,
+    pub account: Option<CloudAccount>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CloudStatus {
+    pub configured: bool,
+    pub signed_in: bool,
+    pub email: String,
+    pub name: String,
+    pub picture: String,
+    pub uid: String,
+    pub project_id: String,
+    pub client_id: String,
+    pub has_client_secret: bool,
+    pub has_firebase_api_key: bool,
+}
+
+#[derive(Deserialize)]
+pub struct CloudConfigInput {
+    pub client_id: String,
+    pub client_secret: Option<String>,
+    pub firebase_api_key: Option<String>,
+    pub project_id: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CloudBackup {
+    pub id: String,
+    pub label: String,
+    pub created_at: String,
+    pub bytes: u64,
+    pub app_version: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CloudUploadResult {
+    pub id: String,
+    pub created_at: String,
+    pub bytes: u64,
+    pub label: String,
+}
+
+/// Explicit permission grant for a drive or folder outside the active workspace.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct PathGrant {
+    pub path: String,
+    /// "read" | "write"
+    pub mode: String,
+    pub added_at: String,
+}
+
+/// One stripped, secret-free learning example created from user feedback on an assistant reply.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct MlExample {
+    pub id: String,
+    pub timestamp: String,
+    pub rating: String,
+    pub prompt: String,
+    pub answer: String,
+    pub note: String,
+    pub model: String,
+    pub workspace_path: String,
+    pub cited_paths: Vec<String>,
+    pub cited_tags: Vec<String>,
+    pub mode: String,
+}
+
+/// On-device online learning state: updated in real time from feedback and exported to the ml/ folder.
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct MlState {
+    pub version: u32,
+    pub updated_at: String,
+    pub last_trained_at: String,
+    pub feedback_up: u32,
+    pub feedback_down: u32,
+    pub examples: Vec<MlExample>,
+    pub vector_weight: f32,
+    pub keyword_weight: f32,
+    pub memory_boost: f32,
+    pub path_weights: BTreeMap<String, f32>,
+    pub tag_weights: BTreeMap<String, f32>,
+    pub folder_weights: BTreeMap<String, f32>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct MlStatus {
+    pub version: u32,
+    pub updated_at: String,
+    pub last_trained_at: String,
+    pub feedback_up: u32,
+    pub feedback_down: u32,
+    pub examples: usize,
+    pub vector_weight: f32,
+    pub keyword_weight: f32,
+    pub memory_boost: f32,
+    pub top_paths: Vec<PathWeight>,
+    pub top_tags: Vec<PathWeight>,
+    pub recent_examples: Vec<MlExample>,
+    pub ml_dir: String,
+    pub dataset_path: String,
+    pub model_path: String,
+    pub preferences_path: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct PathWeight {
+    pub key: String,
+    pub weight: f32,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct VaultData {
+    pub version: u32,
+    pub memories: Vec<Memory>,
+    pub chunks: Vec<ChunkDoc>,
+    pub files: Vec<IndexedFile>,
+    pub activity: Vec<Activity>,
+    pub chats: Vec<ChatSession>,
+    pub active_chat: Option<String>,
+    pub secrets: Secrets,
+    pub mcp_instances: Vec<McpInstance>,
+    pub skills: Vec<SkillRecord>,
+    pub providers: Vec<ProviderConnection>,
+    pub roles: RoleAssignments,
+    pub subagents: Vec<SubAgent>,
+    pub aedi_runs: Vec<AediRun>,
+    pub ionity_index: IonityIndexCache,
+    /// Optional Google Sign-In + Firebase free-tier encrypted cloud backup settings and session.
+    pub cloud: CloudState,
+    /// Extra drive/folder permissions granted to the agent.
+    pub path_grants: Vec<PathGrant>,
+    /// Online learning pipeline state (also materialised into <app data>/ml/).
+    pub ml: MlState,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct ExportBundle {
+    pub format: String,
+    pub app_version: String,
+    pub exported_at: String,
+    pub vault: VaultData,
+    pub skills: Vec<SkillExport>,
+}
+
+// ---------------------------------------------------------------------------
+// API view models
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Bootstrap {
+    pub first_run: bool,
+    pub locked: bool,
+    pub app_version: String,
+    pub legal_version: String,
+    pub data_dir: String,
+    pub vault_path: String,
+    pub settings: Settings,
+    pub has_api_key: bool,
+    pub skills_count: usize,
+    pub mcp_instances: usize,
+    pub memories: usize,
+    pub chunks: usize,
+}
+
+/// A folder or `.ionity.ai` / HTML `.ai` file passed to the app by Explorer ("Open with", folder verb).
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct PendingOpen {
+    /// "workspace" or "file"
+    pub kind: String,
+    pub path: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct GeoSnapshot {
+    pub status: String,
+    pub city: String,
+    pub region: String,
+    pub country: String,
+    pub country_code: String,
+    pub latitude: Option<f64>,
+    pub longitude: Option<f64>,
+    pub timezone: String,
+    pub source: String,
+    pub updated_at: String,
+}
+
+impl From<&GeoInfo> for GeoSnapshot {
+    fn from(g: &GeoInfo) -> Self {
+        Self {
+            status: g.status.clone(),
+            city: g.city.clone(),
+            region: g.region.clone(),
+            country: g.country.clone(),
+            country_code: g.country_code.clone(),
+            latitude: g.latitude,
+            longitude: g.longitude,
+            timezone: g.timezone.clone(),
+            source: g.source.clone(),
+            updated_at: g.updated_at.clone(),
+        }
+    }
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct AliveSummary {
+    pub headline: String,
+    pub last_activity_at: String,
+    pub last_activity_title: String,
+    pub total_entries: usize,
+    pub recent_files: Vec<String>,
+    pub recent_tags: Vec<String>,
+    pub entry_counts: BTreeMap<String, usize>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct NoteView {
+    pub path: String,
+    pub folder_name: String,
+    pub workspace: String,
+    pub folder: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub total_entries: usize,
+    pub entries: Vec<crate::notes::NoteEntry>,
+    pub alive: AliveSummary,
+    pub valid_chain: bool,
+    pub chain_error: Option<String>,
+    pub html_size: usize,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct IonityFileView {
+    pub path: String,
+    pub name: String,
+    pub native: bool,
+    pub html: String,
+    pub note: Option<NoteView>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct WorkspaceSummary {
+    pub path: String,
+    pub name: String,
+    pub workspace_id: String,
+    pub note_path: String,
+    pub files_indexed: usize,
+    pub files_total: usize,
+    pub chunks: usize,
+    pub last_indexed: Option<String>,
+    pub note: Option<NoteView>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct IndexReport {
+    pub workspace_path: String,
+    pub engine_requested: String,
+    pub engine_used: String,
+    pub files_scanned: usize,
+    pub files_indexed: usize,
+    pub files_updated: usize,
+    pub files_unchanged: usize,
+    pub files_removed: usize,
+    pub files_skipped: usize,
+    pub chunks: usize,
+    pub folders_noted: usize,
+    pub duration_ms: u128,
+    pub indexed_at: String,
+    pub warnings: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Dashboard {
+    pub workspace: Option<WorkspaceSummary>,
+    pub recent_workspaces: Vec<RecentWorkspace>,
+    pub activity: Vec<Activity>,
+    pub memories: usize,
+    pub chunks: usize,
+    pub chats: usize,
+    pub mcp_online: usize,
+    pub mcp_total: usize,
+    pub skills_enabled: usize,
+    pub skills_total: usize,
+    pub engine: crate::opencode::EngineInfo,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct TreeEntry {
+    pub relative_path: String,
+    pub name: String,
+    pub is_dir: bool,
+    pub depth: usize,
+    pub size: u64,
+    pub indexed: bool,
+    pub is_ionity_note: bool,
+    pub is_skill: bool,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct FilePreview {
+    pub relative_path: String,
+    pub name: String,
+    pub content: String,
+    pub truncated: bool,
+    pub size: u64,
+    pub lines: usize,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct SearchHit {
+    pub id: String,
+    pub kind: String,
+    pub title: String,
+    pub location: String,
+    pub workspace_path: Option<String>,
+    pub snippet: String,
+    pub score: f32,
+    pub tags: Vec<String>,
+    pub created_at: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct MemoryView {
+    pub id: String,
+    pub title: String,
+    pub content: String,
+    pub tags: Vec<String>,
+    pub links: Vec<String>,
+    pub related_paths: Vec<String>,
+    pub workspace_path: Option<String>,
+    pub source: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub embed_engine: String,
+    pub linked_titles: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct Relation {
+    pub from: String,
+    pub to: String,
+    pub kind: String,
+    pub label: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct SendChatResult {
+    pub session: ChatSession,
+    pub citations: Vec<Citation>,
+    pub engine: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct McpTestResult {
+    pub ok: bool,
+    pub tool_called: Option<String>,
+    pub output: String,
+    pub tools: usize,
+    pub protocol: String,
+    pub server: String,
+    pub latency_ms: u64,
+    pub message: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct LegalDocMeta {
+    pub id: String,
+    pub title: String,
+    pub kind: String,
+    pub file: String,
+    pub description: String,
+    pub bytes: u64,
+    pub abs_path: String,
+    pub optional: bool,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct LegalDocContent {
+    pub meta: LegalDocMeta,
+    pub content: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct ProviderConnectionView {
+    pub id: String,
+    pub provider_id: String,
+    pub label: String,
+    pub auth_kind: String,
+    pub base_url: String,
+    pub opencode_provider: String,
+    pub models: Vec<ModelInfo>,
+    pub has_key: bool,
+    pub key_hint: String,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct DiscoveredSource {
+    pub id: String,
+    pub kind: String,
+    pub provider_id: String,
+    pub label: String,
+    pub detail: String,
+    pub base_url: String,
+    pub masked_secret: String,
+    pub source_ref: String,
+    pub models: Vec<ModelInfo>,
+    pub recommended_role: String,
+    pub connected: bool,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct ScanResult {
+    pub sources: Vec<DiscoveredSource>,
+    pub scanned_at: String,
+    pub opencode_available: bool,
+    pub notes: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct AiHubView {
+    pub connections: Vec<ProviderConnectionView>,
+    pub roles: RoleAssignments,
+    pub has_legacy_key: bool,
+    pub legacy_provider: ProviderSettings,
+    pub subagents: Vec<SubAgent>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct AediRunResult {
+    pub run: AediRun,
+    pub note_appended: bool,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct AediState {
+    pub subagents: Vec<SubAgent>,
+    pub runs: Vec<AediRun>,
+    pub orchestrator_model: String,
+    pub aedi_model: String,
+    pub aedi_configured: bool,
+    pub auto_review: bool,
+    pub auto_enrich: bool,
+    pub runs_per_hour: u32,
+    pub runs_last_hour: usize,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct NoteIntegrity {
+    pub path: String,
+    pub folder: String,
+    pub entries: usize,
+    pub valid_chain: bool,
+    pub head_hash: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct IntegrityReport {
+    pub generated_at: String,
+    pub vault_sha256: String,
+    pub vault_bytes: u64,
+    pub vector_engine: String,
+    pub vector_dim: usize,
+    pub chunk_vectors: usize,
+    pub memory_vectors: usize,
+    pub vector_index_sha256: String,
+    pub notes: Vec<NoteIntegrity>,
+    pub notes_valid: usize,
+    pub index_snapshot_docs: usize,
+    pub index_snapshot_sha256: String,
+    pub export_format: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct IonityIndexStatus {
+    pub synced_at: Option<String>,
+    pub docs: usize,
+    pub chunks: usize,
+    pub source: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct ImportResult {
+    pub memories_added: usize,
+    pub memories_updated: usize,
+    pub chunks_loaded: usize,
+    pub chats_added: usize,
+    pub skills_loaded: usize,
+    pub connectors_added: usize,
+    pub imported_at: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct ExportResult {
+    pub path: String,
+    pub bytes: usize,
+    pub memories: usize,
+    pub chunks: usize,
+    pub skills: usize,
+    pub exported_at: String,
+}

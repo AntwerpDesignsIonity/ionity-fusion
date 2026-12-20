@@ -1,0 +1,73 @@
+# Ionity Fusion 1.0.0 — Agentic release
+
+**Windows x64 · 20 December 2026 · Legal pack IF-LEGAL-2026.1 · Policy 986 AED · Licence AED 900**
+
+The software of 2027: a native-AI workspace where every folder carries an append-only `.ionity.ai`
+memory, AEDi acts as the agentic runtime, and Main AI orchestrates.
+
+## Highlights
+
+- **AEDi agent layer** — separate AEDi model (or inherit Main AI), built-in sub-agents (Code Reviewer,
+  Debugger, QA Tester, Security Reviewer, Librarian), structured runs (`Run review`, `Debug pass`,
+  `Enrich folder`), run history, opt-in post-index automation with an hourly budget, and Chat modes
+  **Answer / AEDi / Agent**.
+- **Connections hub** — spring-loaded Quick Scan of this PC: OpenCode connected accounts (DeepSeek,
+  GitHub Copilot, Google AI Ultra plan, OpenCode, Claude…), environment keys, Ollama and LM Studio;
+  automatic first connection as Main AI; native **Anthropic Claude**, **Google Gemini**,
+  OpenAI-compatible, Ollama and OpenCode-account gateway adapters; multiple keys per provider;
+  role assignment, model refresh and Test buttons.
+- **MCP Tools** — official remote connectors with browser OAuth via `mcp-remote` (GitHub official
+  remote, Notion, Linear, Sentry, Stripe, Supabase, custom remote URL), Local folder/Drive full
+  permission, Google Drive helper, plus the original catalog (Filesystem, Memory graph, Sequential
+  thinking, GitHub PAT, Brave Search, Slack, Everything, custom). **Test** performs a real
+  `initialize` → `tools/list` → read-only `tools/call` check. Connector caches and OAuth sessions
+  live in the configurable download folder.
+- **Ionity Index built in** — snapshot sync from `index.ionity.co.za` into the encrypted vault,
+  automatic `[I]` citations with required Policy 986 AED attribution, live `/api/rag` search, and
+  legal snapshot `IONITY-INDEX-SOURCES.md`.
+- **2027-ready integrity** — SHA-256 manifests for the vault, vector index, Ionity Index snapshot and
+  every `.ionity.ai` hash chain in the active workspace (Vault & privacy).
+- **Online ML pipeline** — Helpful / Not helpful feedback tunes RAG weights and boosts in real time,
+  writes stripped secret-free examples to `<app data>/ml/{dataset.jsonl,model.json,preferences.json}`,
+  and maintains a separate “AEDi learning profile” memory. AEDi → Learning shows all artifacts.
+- **Agent access & permissions** — Strict / Balanced (default, asks before critical tool-using runs) /
+  Speedy modes; grant any drive or folder Read or Read+write; optional logged read-only access to
+  downloads/cache for agent runs.
+- **Google Sign-In + Firebase free-tier cloud backup** — OAuth 2.0 Authorization Code + PKCE in the
+  system browser, Firebase Identity Toolkit sign-in (Spark plan, no VM), Firestore storage of locally
+  encrypted `.ionityvault` bundles only (zero-knowledge ciphertext), download for restore.
+- **Calmer UI** — 6-item sidebar (Home, Chat, Workspace, AEDi, Connections, Settings), gear shortcut
+  in the title bar, tabbed hubs, setup-guide popups, compact spacing, branded opening page with
+  official Ionity wordmark and official ecosystem links.
+
+## Fixes & polish
+
+- Workspace preview no longer blanks when opening `.ionity.ai` in the note viewer.
+- Note viewer duplicate close button removed.
+- Built-in skills show friendly titles; connector cards show friendly names while config keys stay slugs.
+- Settings and navigation reorganised to remove clutter; legacy Settings page removed.
+- Ionity Index context is only injected for relevant Ionity questions (no pollution of code Q&A).
+
+## Install
+
+1. Run `Ionity Fusion_1.0.0_x64-setup.exe` (per-user, no admin prompt). Accept the EULA + Policy 986 AED
+   + Licence AED 900 legal pack.
+2. Create your vault passphrase.
+3. Open **Connections** — Quick Scan connects the best account on this PC as Main AI automatically;
+   adjust AEDi's model or add API keys/providers as needed.
+4. Open a folder and start chatting or run AEDi.
+
+## Notes
+
+- Binaries are not code-signed in this release. Verify `SHA256SUMS.txt` from the release assets.
+- Google Sign-In requires your own Google OAuth Desktop client + Firebase project configuration (the
+  in-app Setup steps walk through it); it is optional.
+- MCP remote OAuth connectors depend on their upstream services and the `mcp-remote` package; leave the
+  header blank for browser OAuth or provide a token header where supported.
+- Local concept-hash vectors work offline everywhere; choose Ollama embeddings in Connections for
+  neural embeddings.
+- Agent pipeline runs are advisory; only Chat → Agent executes edits, under the permission mode.
+
+**Source:** https://github.com/AntwerpDesignsIonity/ionity-fusion (MIT for original code; Ionity marks
+and materials Policy 986 AED / Licence AED 900). Engine fork: https://github.com/AntwerpDesignsIonity/opencode.
+Brand/legal reference: https://index.ionity.co.za.
