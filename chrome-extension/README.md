@@ -62,7 +62,7 @@ there is no listening port.
 
 | Permission | Why |
 | --- | --- |
-| `activeTab` | Read/capture the page only after you click the extension or its context menu |
+| `activeTab`, `host_permissions` (`http://*/*`, `https://*/*`) | Read/capture the active page only when you press a capture button (Chrome requires host access for scripted page extraction and visible-tab screenshots, including after navigation) |
 | `scripting` | Extract page title, URL, selection and readable text |
 | `sidePanel` | The capture UI lives in Chrome's side panel |
 | `nativeMessaging` | Send captures to `com.ionity.fusion.bridge` |
@@ -71,7 +71,8 @@ there is no listening port.
 | `notifications` | Tell you when a right-click selection was saved or the bridge is unavailable |
 | `storage` | Reserved for local preferences |
 
-`host_permissions` is intentionally empty: the extension cannot read pages until you invoke it.
+The extension only reads/captures a page when you press **Capture page**, **Screenshot**, or the
+right-click **Send selection** menu; there is no background page scraping, analytics or remote code.
 
 ## Third-party notices
 
