@@ -2352,12 +2352,21 @@ fn open_app_browser(app: tauri::AppHandle, url: String, title: Option<String>) -
         .map(|t| t.trim().to_string())
         .filter(|t| !t.is_empty())
         .unwrap_or_else(|| format!("{host} — Ionity Browser"));
-    WebviewWindowBuilder::new(&app, &label, WebviewUrl::External(parsed))
-        .title(window_title)
-        .inner_size(1280.0, 860.0)
-        .min_inner_size(860.0, 560.0)
-        .build()
-        .map_err(|e| format!("Could not open the in-app browser window: {e}"))?;
+    // Creating a WebView2 window can wait on the first navigation (heavy sites like Canva), so build
+    // it on a background thread and return immediately: the UI toast clears at once and the window
+    // opens as soon as WebView2 is ready.
+    let app_handle = app.clone();
+    let window_label = label.clone();
+    std::thread::spawn(move || {
+        if let Err(err) = WebviewWindowBuilder::new(&app_handle, &window_label, WebviewUrl::External(parsed))
+            .title(window_title)
+            .inner_size(1280.0, 860.0)
+            .min_inner_size(860.0, 560.0)
+            .build()
+        {
+            eprintln!("[ionity-fusion] could not open in-app browser: {err}");
+        }
+    });
     Ok(label)
 }
 
