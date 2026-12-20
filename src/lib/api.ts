@@ -145,8 +145,8 @@ export const api = {
   newChat: (projectId?: string | null) => call<ChatSession>("new_chat", { projectId: projectId ?? null }),
   selectChat: (sessionId: string) => call<ChatSession>("select_chat", { sessionId }),
   deleteChat: (sessionId: string) => call<ChatSession[]>("delete_chat", { sessionId }),
-  sendChat: (sessionId: string, message: string, mode: "answer" | "aedi" | "agent", useRag: boolean, approved?: boolean) =>
-    call<SendChatResult>("send_chat", { sessionId, message, mode, useRag, approved: approved ?? false }),
+  sendChat: (sessionId: string, message: string, mode: "answer" | "aedi" | "agent", useRag: boolean, approved?: boolean, attachments?: string[]) =>
+    call<SendChatResult>("send_chat", { sessionId, message, mode, useRag, approved: approved ?? false, attachments: attachments ?? [] }),
 
   // Chat projects and scheduled tasks
   listProjects: () => call<ChatProject[]>("list_projects"),

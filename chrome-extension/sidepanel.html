@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Ionity Fusion Capture</title>
+  <link rel="stylesheet" href="sidepanel.css" />
+</head>
+<body>
+  <header class="head">
+    <div class="brand">
+      <img src="icons/icon48.png" alt="" width="28" height="28" />
+      <div>
+        <div class="brand-name">Ionity Fusion</div>
+        <div class="brand-sub">Web Capture &amp; OCR</div>
+      </div>
+    </div>
+    <span id="bridgeStatus" class="pill pill-muted" title="Native bridge status">Checking…</span>
+  </header>
+
+  <main class="main">
+    <section class="card actions-card">
+      <div class="btn-row">
+        <button id="captureBtn" class="btn btn-primary" type="button">Capture page</button>
+        <button id="shotBtn" class="btn" type="button" title="Capture only the visible tab screenshot">Screenshot</button>
+      </div>
+      <p class="hint">Captures the visible tab as a screenshot and extracts the page title, URL, selection and readable text. Everything stays on this device unless you send it through a model yourself.</p>
+    </section>
+
+    <section class="card">
+      <label class="label" for="title">Title</label>
+      <input id="title" class="input" type="text" placeholder="Capture title" />
+
+      <label class="label" for="url">Source</label>
+      <input id="url" class="input input-mono" type="text" placeholder="https://…" readonly />
+
+      <div class="label-row">
+        <label class="label" for="text">Text</label>
+        <span id="charCount" class="muted">0 chars</span>
+      </div>
+      <textarea id="text" class="input textarea" rows="9" placeholder="Capture a page or use OCR on a screenshot…"></textarea>
+
+      <div id="shotWrap" class="shot-wrap hidden">
+        <img id="shot" alt="Captured tab screenshot" />
+      </div>
+
+      <div class="ocr-row">
+        <label class="label" for="ocrLang">OCR language</label>
+        <select id="ocrLang" class="input select">
+          <option value="eng">English</option>
+          <option value="afr">Afrikaans</option>
+          <option value="eng+afr">English + Afrikaans</option>
+        </select>
+        <button id="ocrBtn" class="btn btn-soft" type="button" disabled>Run OCR on screenshot</button>
+      </div>
+      <div id="ocrNote" class="hint">OCR is on demand only — run it when a page has no selectable text (image, canvas, scanned PDF) or when you want the screenshot text.</div>
+    </section>
+
+    <section class="card">
+      <label class="check"><input id="includeShot" type="checkbox" checked /> Include screenshot with the capture</label>
+      <div class="btn-row">
+        <button id="sendBtn" class="btn btn-primary" type="button" disabled>Send to Ionity Fusion</button>
+        <button id="saveBtn" class="btn" type="button" disabled>Save as files</button>
+      </div>
+      <div id="status" class="status" role="status">Ready.</div>
+    </section>
+  </main>
+
+  <script src="vendor/tesseract.min.js"></script>
+  <script src="sidepanel.js"></script>
+</body>
+</html>

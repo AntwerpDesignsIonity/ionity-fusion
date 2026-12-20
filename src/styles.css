@@ -3237,3 +3237,13 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 .browser-app-mark { overflow: hidden; }
 .browser-app-mark img { width: 22px; height: 22px; display: block; object-fit: contain; }
 .browser-app-mark.logo-badge { background: #fff !important; border: 1px solid var(--line); }
+
+/* Chat attachments (OpenCode --file) */
+.composer-attachments { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 7px; padding-bottom: 7px; border-bottom: 1px dashed var(--line); }
+.composer-attach-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 240px; border: 1px solid color-mix(in srgb, var(--brand) 22%, var(--line)); background: var(--brand-softer); color: var(--brand); border-radius: 8px; padding: 3px 5px 3px 7px; font-size: 11px; font-weight: 600; }
+.composer-attach-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.composer-attach-chip button { border: 0; background: transparent; color: var(--muted); display: grid; place-items: center; padding: 2px; border-radius: 4px; cursor: pointer; }
+.composer-attach-chip button:hover { background: var(--surface); color: var(--red); }
+.cm-attach-row { display: flex; flex-wrap: wrap; gap: 5px; justify-content: flex-end; margin-top: 5px; }
+.cm-attach-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 220px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); border-radius: 7px; padding: 3px 7px; font-size: 10.8px; font-weight: 550; cursor: pointer; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cm-attach-chip:hover { border-color: color-mix(in srgb, var(--brand) 35%, var(--line)); color: var(--brand); background: var(--brand-softer); }

@@ -315,6 +315,7 @@ export interface ChatMessage {
   citations: Citation[];
   mode: string;
   tools: ToolActivity[];
+  attachments: string[];
 }
 
 export interface ChatSession {

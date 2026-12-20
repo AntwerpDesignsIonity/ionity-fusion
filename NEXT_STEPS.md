@@ -94,24 +94,21 @@ proof of concept to a signed, fully automated, production-grade product.
    - Index summaries (not full logs) of `.ionity.ai` per folder; configurable context budgets;
      hybrid reranker; citation coverage metrics; query rewriting for follow-ups.
 
-9. **Chrome / Edge capture extension + OCR companion**
-   - Build a Manifest V3 Side Panel extension (Chromium: Chrome, Edge, Brave) that captures the
-     current selection, readable page Markdown, the visible tab screenshot or a selected region, and
-     the source URL/title.
-   - OCR is a deliberate fallback, not always-on: bundle Tesseract.js + WASM + `eng`/`afr`
-     traineddata inside the extension for offline OCR when a page has no selectable text (image,
-     canvas, scanned PDF) or when the user clicks **OCR**. No page content leaves the machine
-     except through the chosen model action.
-   - Preferred bridge: Chrome Native Messaging host (`ionity-fusion --native-bridge`, framed JSON on
-     stdin/stdout, no listening port) registered by the Windows NSIS installer and the Linux
-     package. Captures are written to the active workspace `inbox/` as Markdown + image, indexed
-     automatically, shown in Canvas with source/URL, and logged as a `capture` entry in
-     `.ionity.ai`. Fallback: "Save to Inbox" via `chrome.downloads`.
-   - Extend Canvas with **Extract text (OCR)** for images and PDF pages (Windows.Media.Ocr or a
-     bundled Tesseract sidecar; OCR text stored in the index), image zoom/annotation, drag-and-drop
-     attachments and a side-by-side web capture card.
-   - Treat captured web text as untrusted input: show citations with source URL, warn on
-     prompt-injection patterns, keep domain allow/deny controls and no telemetry.
+9. **Chrome / Edge capture extension + OCR companion (MVP shipped; remaining production items)**
+   - Shipped: Manifest V3 side-panel extension (`chrome-extension/`) with page/selection/screenshot
+     capture, on-demand offline Tesseract.js OCR (`eng`/`afr` bundled), right-click selection send,
+     "Save as files" fallback and Chrome Native Messaging bridge (`IonityFusion.exe --native-bridge`)
+     that writes `inbox/` Markdown + screenshot and appends a `capture` entry to `.ionity.ai`.
+     Installer hooks register the host for Chrome/Edge/Chromium/Brave; portable scripts are in
+     `scripts/install-native-host.ps1` / `.sh`.
+   - Remaining: publish to Chrome Web Store / Edge Add-ons (review, listing assets, privacy form),
+     auto-update the native host manifest when the exe moves, configurable OCR languages download,
+     selectable screen-region capture, and a side-by-side web-capture card in Canvas.
+   - Extend Canvas with **Extract text (OCR)** for images/PDF pages already in the workspace
+     (Windows.Media.Ocr or a bundled Tesseract sidecar; OCR text indexed and searchable), image
+     zoom/annotation.
+   - Treat captured web text as untrusted input: show source URL, warn on prompt-injection patterns,
+     keep domain allow/deny controls and no telemetry.
 
 10. **Streaming agent progress and cancel**
    - Read the OpenCode `--format json` stdout incrementally and emit Tauri events for tool start,

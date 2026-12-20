@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
   CalendarClock,
   Check,
@@ -15,6 +16,7 @@ import {
   MessageSquare,
   MessagesSquare,
   PanelRight,
+  Paperclip,
   Pencil,
   Play,
   Plug,
@@ -33,7 +35,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity } from "../lib/types";
-import { cls, formatTime, relativeTime, truncate } from "../lib/format";
+import { basename, cls, formatTime, relativeTime, truncate } from "../lib/format";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
 import { Markdown, Modal, Spinner, useToast } from "./ui";
 
@@ -165,6 +167,7 @@ export function Chat({
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
+  const [attachments, setAttachments] = useState<string[]>([]);
   const [mode, setMode] = useState<"answer" | "aedi" | "agent">("answer");
   const [useRag, setUseRag] = useState(true);
   const [pendingMode, setPendingMode] = useState<"answer" | "aedi" | "agent">("answer");
@@ -284,6 +287,20 @@ export function Chat({
     setCanvasOpen(true);
     localStorage.setItem("fusion.canvas", "1");
   }, []);
+
+  const attachFiles = async () => {
+    if (sending || loading) return;
+    try {
+      const picked = await open({ title: "Attach local files for this turn", multiple: true, directory: false });
+      const list = Array.isArray(picked) ? picked : picked ? [picked] : [];
+      if (list.length) {
+        setAttachments((prev) => [...new Set([...prev, ...list])].slice(0, 8));
+        window.setTimeout(() => inputRef.current?.focus(), 50);
+      }
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
 
   const toggleCanvas = () => {
     setCanvasOpen((prev) => {
@@ -540,19 +557,22 @@ export function Chat({
     setError("");
     setPendingMode(mode);
     setMessage("");
+    const outgoingAttachments = [...attachments];
+    setAttachments([]);
     if (inputRef.current) inputRef.current.style.height = "auto";
     // Optimistically show the user's message immediately.
     setChats((prev) => prev.map((c) => c.id === activeId ? {
       ...c,
       title: c.title === "New conversation" || !c.title ? truncate(text.split(/\s+/).join(" "), 56) : c.title,
       updated_at: new Date().toISOString(),
-      messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode, tools: [] }],
+      messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode, tools: [], attachments: outgoingAttachments }],
     } : c));
     try {
-      const result = await api.sendChat(activeId, text, mode, useRag, approved);
+      const result = await api.sendChat(activeId, text, mode, useRag, approved, outgoingAttachments);
       setChats((prev) => sortChats([result.session, ...prev.filter((c) => c.id !== result.session.id)]));
       await onRefresh();
     } catch (err) {
+      setAttachments(outgoingAttachments);
       setError(err instanceof Error ? err.message : String(err));
       try {
         const fresh = sortChats(await api.listChats());
@@ -638,6 +658,15 @@ export function Chat({
         <div key={msg.id} className="cm-row user">
           <div className="cm-user-wrap">
             <div className="cm-user-bubble">{msg.content}</div>
+            {msg.attachments?.length ? (
+              <div className="cm-attach-row">
+                {msg.attachments.map((path) => (
+                  <button key={path} type="button" className="cm-attach-chip" title={path} onClick={() => openCanvasFile(path)}>
+                    <Paperclip size={11} /> {basename(path)}
+                  </button>
+                ))}
+              </div>
+            ) : null}
             <div className="cm-time">{formatTime(msg.created_at)}</div>
           </div>
         </div>
@@ -922,6 +951,17 @@ export function Chat({
         <div className="chat-composer-wrap">
           <div className="chat-composer-inner">
             <div className="composer-box">
+              {attachments.length > 0 ? (
+                <div className="composer-attachments">
+                  {attachments.map((path) => (
+                    <span key={path} className="composer-attach-chip" title={path}>
+                      <Paperclip size={11} />
+                      <span>{basename(path)}</span>
+                      <button type="button" onClick={() => setAttachments((prev) => prev.filter((p) => p !== path))} aria-label={`Remove ${basename(path)}`} title="Remove attachment"><X size={11} /></button>
+                    </span>
+                  ))}
+                </div>
+              ) : null}
               <textarea
                 ref={inputRef}
                 value={message}
@@ -953,6 +993,9 @@ export function Chat({
                 <button type="button" className={cls("tool-toggle", useRag && "active")} onClick={() => setUseRag((v) => !v)} disabled={sending} title="Toggle retrieval-augmented context from indexed files, memory vault, folder note and Ionity Index">
                   <Database size={13} /> {useRag ? "Fusion context on" : "Fusion context off"}
                 </button>
+                <button type="button" className="tool-toggle" onClick={() => void attachFiles()} disabled={sending || loading} title="Attach local files for this turn (passed to the OpenCode engine with --file; workspace, granted folders and downloads only)">
+                  <Paperclip size={13} /> Attach{attachments.length ? ` (${attachments.length})` : ""}
+                </button>
                 {mode !== "answer" && bootstrap.settings.auto_approve_agent ? <span className="badge badge-amber">Tools auto-approved</span> : null}
                 <span className="grow" />
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => void send()} disabled={sending || !message.trim() || loading}>
@@ -961,7 +1004,7 @@ export function Chat({
               </div>
             </div>
             <div className="composer-hint">
-              <span>Enter to send · Shift+Enter for a new line · Every answer runs on the local engine{canvasOpen ? " · click file chips to open them in the Canvas" : ""}</span>
+              <span>Enter to send · Shift+Enter for a new line · Attach up to 8 local files for the OpenCode engine{canvasOpen ? " · click file chips to open them in the Canvas" : ""}</span>
               <span>AI can be wrong — verify important details.</span>
             </div>
           </div>

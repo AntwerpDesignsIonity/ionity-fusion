@@ -23,8 +23,16 @@ if ($setup) {
     Write-Warning "NSIS setup executable not found in $nsisDir"
 }
 
+# Chrome/Edge capture extension (load unpacked or unzip) with bundled offline OCR engine.
+$extDir = Join-Path $root "chrome-extension"
+$extZip = Join-Path $dist "IonityFusion-chrome-extension.zip"
+if (Test-Path $extDir) {
+    if (Test-Path $extZip) { Remove-Item $extZip -Force }
+    Compress-Archive -Path (Join-Path $extDir "*") -DestinationPath $extZip -CompressionLevel Optimal
+}
+
 $sums = @()
-foreach ($file in Get-ChildItem $dist -File | Where-Object { $_.Extension -in ".exe" } | Sort-Object Name) {
+foreach ($file in Get-ChildItem $dist -File | Where-Object { $_.Extension -in ".exe", ".zip" } | Sort-Object Name) {
     $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
     $sums += "$hash  $($file.Name)"
     "{0,-42} {1,10:N1} MB  {2}" -f $file.Name, ($file.Length / 1MB), $hash

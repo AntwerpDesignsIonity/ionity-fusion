@@ -29,6 +29,8 @@ memory vault; MCP connectors and skills extend what the agent can do.
 - **Full-bleed Chat on the OpenCode engine:** the whole Chat now runs through the bundled OpenCode engine in every mode — **Answer** (Main AI with read-only workspace tools), **AEDi** (agent runtime with tools) and **Agent** (full workspace tools, MCP connectors and CLI). OpenCode-connected accounts run natively; other provider connections are bridged into the engine as provider definitions, so every mode can open documents, show exact local paths and use the local CLI. Navigation is an edge-sliding drawer, conversations live in a compact popover, and unnecessary header badges/logos were removed.
 - **Chat Projects & scheduled Tasks:** create Projects with a name, description and custom instructions that are injected into every conversation and scheduled task inside them; filter conversations by project or move chats between projects. The **Tasks** panel adds reminders and scheduled AEDi prompts (once / daily / weekly) with project assignment, "Run now", due/overdue labels and links to the resulting chat. While Fusion is unlocked, the app scheduler claims due tasks atomically, runs prompts on the OpenCode engine (read-only Answer agent), saves the result as a new chat in the project and logs it to `.ionity.ai`.
 - **In-app Browser with persistent cookies:** a Fusion-owned browser (WebView2 on Windows, WebKitGTK on Linux) launched from the title bar, Chat header or navigation drawer. Quick-launch tiles for **Canva, Figma, Gmail, Google Drive, Google Calendar, Google Docs, GitHub, Slack, Notion, Linear, Stripe and Supabase** plus any URL open in their own window using Fusion's persistent cookie/session profile, separate from your daily browser. MCP connectors remain the way AEDi/Agent get tools for those platforms.
+- **Chrome / Edge Capture extension + offline OCR + native bridge:** `chrome-extension/` is a Manifest V3 side-panel extension (Chrome, Edge, Brave) that captures the page title/URL/text/selection and visible-tab screenshot, offers **on-demand local OCR** via bundled Tesseract.js (`eng` + `afr`, no remote code, no network calls), and sends captures through Chrome Native Messaging to `IonityFusion.exe --native-bridge`. The bridge writes Markdown + screenshot into `<active workspace>/inbox/`, appends a `capture` entry to the root `.ionity.ai`, and returns immediately (no open port). The Windows installer registers the native host for Chrome/Edge/Chromium/Brave; `scripts/install-native-host.ps1` / `.sh` handle portable and Linux setups. Release asset: `IonityFusion-chrome-extension.zip`.
+- **Chat attachments (`--file`):** paperclip button in Chat attaches up to 8 local files (validated against workspace, grants and downloads); paths are passed to the OpenCode engine with its native `--file` flag and stored with the user message as clickable Canvas chips.
 - **Official integration logos:** bundled brand marks (Simple Icons, local SVGs in `public/integrations/`) now appear on the connector catalog, installed connector cards and the In-app Browser tiles; see `docs/INTEGRATION_LOGOS.md`.
 - **Faster Chat runs:** read-only Answer turns no longer start MCP connector processes, and only connectors that are enabled **and online** are attached to AEDi/Agent engine runs (previously every enabled connector was spawned on every turn). The composer shows elapsed time while a turn runs; AEDi run cards are now compact with a **View report** link that opens the full report in a modal instead of dumping long details inline.
 - **Chat Canvas:** a docked panel with **Files**, **Images**, **Relations** and **CLI** tabs. File/note citations and tool chips open local previews (text, code, HTML `.ionity.ai`, images, PDF/binary hand-off) with full local paths, copy/reveal/open actions; the relations graph connects the workspace, folders, folder notes, files, memories and files used in the current chat; the CLI tab runs local workspace commands and can open a system terminal. Every CLI run is logged to `.ionity.ai`.
@@ -44,6 +46,25 @@ memory vault; MCP connectors and skills extend what the agent can do.
 - **Google Sign-In + Firebase free-tier cloud backup:** OAuth 2.0 Authorization Code + PKCE in the system browser, Firebase Identity Toolkit sign-in (Spark plan, no VM), and Firestore backup of the locally encrypted `.ionityvault` (zero-knowledge ciphertext only). Restore downloads the encrypted backup to your download folder.
 - **ML / online learning pipeline:** Helpful / Not helpful feedback in Chat updates RAG weights and boosts in real time, writes stripped secret-free examples to `<app data>/ml/{dataset.jsonl,model.json,preferences.json}`, and maintains a separate “AEDi learning profile” memory. AEDi → Learning shows all artifacts.
 - **Agent permissions, grants & cache access:** Strict / Balanced (default, asks before critical tool-using runs) / Speedy modes; grant any drive or folder Read or Read+write permission; optional read-only access to downloads/cache for agents, all logged in `.ionity.ai`.
+
+### How Fusion uses OpenCode (and what is intentionally not copied)
+
+The full OpenCode engine is bundled and started by Fusion; the repo also keeps the branded fork
+(`AntwerpDesignsIonity/opencode`) and reproducible engine build scripts. Fusion exposes these
+OpenCode functions through its own UI:
+
+- Connected accounts and model catalogue (`auth list`, `models`) → Connections → Quick Scan.
+- `run --standalone --format json` with models, agents (`--agent fusion-answer`), auto-approval
+  (`--auto`), file attachments (`--file`), skills, MCP servers, workspace working directory and JSONL
+  tool events → Chat (Answer / AEDi / Agent), tool chips and Canvas.
+- MCP servers, skills, permissions and local CLI via the engine config and process environment.
+
+Not copied into the branded UI (available upstream in OpenCode, deliberately not surfaced as separate
+screens): OpenCode's own interactive TUI/`mini`, ACP server, remote machine/pairing, share service,
+plugin manager UI, and its update/uninstall commands. Fusion ships its own UI, encrypted vault,
+memory and release channel around the engine; if you want any of those upstream commands exposed as
+buttons in Fusion, they can be added without changing the bundle (the full `opencode.exe` CLI is in
+`resources/opencode/`).
 
 ---
 

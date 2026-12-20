@@ -796,6 +796,7 @@ pub fn run_chat(
     prompt: &str,
     workspace: Option<&Path>,
     auto_approve: bool,
+    attachments: &[PathBuf],
 ) -> Result<ChatRunOutput> {
     let (exe, _source) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found. Reinstall Ionity Fusion or set the engine path in Settings → Agent."))?;
     let settings = state.load_settings();
@@ -833,6 +834,11 @@ pub fn run_chat(
     }
     if auto_approve {
         args.push("--auto".into());
+    }
+    // OpenCode's --file attaches local documents/images to the message (part of the native engine API).
+    for file in attachments.iter().take(8) {
+        args.push("--file".into());
+        args.push(display_path(file));
     }
     args.push("--".into());
     args.push(prompt.to_string());

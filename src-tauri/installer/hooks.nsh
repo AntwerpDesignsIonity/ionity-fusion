@@ -1,6 +1,9 @@
 ; Ionity Fusion — branded NSIS installer hooks
 ; Included by Tauri's NSIS template before MUI pages are inserted.
 
+!include "StrFunc.nsh"
+${StrRep}
+
 ; --- Branded wizard copy -----------------------------------------------------
 !define MUI_WELCOMEPAGE_TITLE "Welcome to Ionity Fusion"
 !define MUI_WELCOMEPAGE_TEXT "Ionity Fusion is the native-AI workspace of 2027: append-only .ionity.ai folder memory, hybrid semantic recall, an encrypted vault, MCP connectors, skills and the bundled OpenCode agent engine.$\r$\n$\r$\nThis wizard installs Ionity Fusion 1.0.0 for your Windows account (no administrator rights required).$\r$\n$\r$\nPolicy 986 AED · Licence AED 900 · Published by Ionity Global (Pty) Ltd, Centurion, South Africa."
@@ -37,6 +40,19 @@
   ; App Paths so "IonityFusion" works from Win+R and automation.
   WriteRegStr SHCTX "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAINBINARYNAME}.exe" "" "$INSTDIR\${MAINBINARYNAME}.exe"
   WriteRegStr SHCTX "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAINBINARYNAME}.exe" "Path" "$INSTDIR"
+
+  ; Chrome / Edge / Chromium / Brave native messaging host for the Ionity Fusion Capture extension.
+  ; Writes the host manifest under %APPDATA%\IonityFusion and registers it for the pinned extension ID.
+  CreateDirectory "$APPDATA\IonityFusion"
+  StrCpy $R0 "$INSTDIR"
+  ${StrRep} $R0 "$R0" "\" "/"
+  FileOpen $R1 "$APPDATA\IonityFusion\com.ionity.fusion.bridge.json" w
+  FileWrite $R1 '{"name":"com.ionity.fusion.bridge","description":"Ionity Fusion capture bridge","path":"$R0/${MAINBINARYNAME}.exe","type":"stdio","allowed_origins":["chrome-extension://opojoiifndlojbpiknledokhlcfinahn/"]}'
+  FileClose $R1
+  WriteRegStr HKCU "Software\Google\Chrome\NativeMessagingHosts\com.ionity.fusion.bridge" "" "$APPDATA\IonityFusion\com.ionity.fusion.bridge.json"
+  WriteRegStr HKCU "Software\Microsoft\Edge\NativeMessagingHosts\com.ionity.fusion.bridge" "" "$APPDATA\IonityFusion\com.ionity.fusion.bridge.json"
+  WriteRegStr HKCU "Software\Chromium\NativeMessagingHosts\com.ionity.fusion.bridge" "" "$APPDATA\IonityFusion\com.ionity.fusion.bridge.json"
+  WriteRegStr HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.ionity.fusion.bridge" "" "$APPDATA\IonityFusion\com.ionity.fusion.bridge.json"
 !macroend
 
 !macro NSIS_HOOK_POSTUNINSTALL
@@ -48,4 +64,10 @@
   DeleteRegKey SHCTX "Software\Classes\Directory\shell\IonityFusion"
   DeleteRegKey SHCTX "Software\Classes\Directory\Background\shell\IonityFusion"
   DeleteRegKey SHCTX "Software\Microsoft\Windows\CurrentVersion\App Paths\${MAINBINARYNAME}.exe"
+  DeleteRegKey HKCU "Software\Google\Chrome\NativeMessagingHosts\com.ionity.fusion.bridge"
+  DeleteRegKey HKCU "Software\Microsoft\Edge\NativeMessagingHosts\com.ionity.fusion.bridge"
+  DeleteRegKey HKCU "Software\Chromium\NativeMessagingHosts\com.ionity.fusion.bridge"
+  DeleteRegKey HKCU "Software\BraveSoftware\Brave-Browser\NativeMessagingHosts\com.ionity.fusion.bridge"
+  Delete "$APPDATA\IonityFusion\com.ionity.fusion.bridge.json"
+  RMDir "$APPDATA\IonityFusion"
 !macroend

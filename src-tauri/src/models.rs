@@ -298,6 +298,8 @@ pub struct ChatMessage {
     pub citations: Vec<Citation>,
     pub mode: String,
     pub tools: Vec<ToolActivity>,
+    /// Local files attached to a user message (absolute display paths, validated against allowed roots).
+    pub attachments: Vec<String>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]

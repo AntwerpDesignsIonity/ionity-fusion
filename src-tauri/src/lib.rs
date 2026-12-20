@@ -1,5 +1,6 @@
 mod aedi;
 mod ai;
+mod bridge;
 mod cloud;
 mod crypto;
 mod indexer;
@@ -1334,7 +1335,7 @@ fn execute_task(state: &AppState, task_id: &str) -> Result<TaskRunResult, String
         prompt_text,
         if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() }
     ));
-    let run = opencode::run_chat(state, Some(&resolved), "answer", &prompt, active_ws.as_deref(), false);
+    let run = opencode::run_chat(state, Some(&resolved), "answer", &prompt, active_ws.as_deref(), false, &[]);
     let now = now_iso();
     match run {
         Ok(output) => {
@@ -1359,8 +1360,8 @@ fn execute_task(state: &AppState, task_id: &str) -> Result<TaskRunResult, String
                     created_at: now.clone(),
                     updated_at: now.clone(),
                     messages: vec![
-                        ChatMessage { id: new_id(), role: "user".into(), content: prompt_text.clone(), created_at: now.clone(), citations: Vec::new(), mode: "answer".into(), tools: Vec::new() },
-                        ChatMessage { id: new_id(), role: "assistant".into(), content: output.text.clone(), created_at: now.clone(), citations: citations.clone(), mode: "answer".into(), tools: output.tools.clone() },
+                        ChatMessage { id: new_id(), role: "user".into(), content: prompt_text.clone(), created_at: now.clone(), citations: Vec::new(), mode: "answer".into(), tools: Vec::new(), attachments: Vec::new() },
+                        ChatMessage { id: new_id(), role: "assistant".into(), content: output.text.clone(), created_at: now.clone(), citations: citations.clone(), mode: "answer".into(), tools: output.tools.clone(), attachments: Vec::new() },
                     ],
                 };
                 vault.chats.push(session);
@@ -1453,7 +1454,7 @@ fn delete_chat(state: State<'_, AppState>, session_id: String) -> Result<Vec<Cha
 }
 
 #[tauri::command]
-async fn send_chat(state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>) -> Result<SendChatResult, String> {
+async fn send_chat(state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>, attachments: Option<Vec<String>>) -> Result<SendChatResult, String> {
     let message = message.trim().to_string();
     if message.is_empty() {
         return Err("Write a message first.".into());
@@ -1468,6 +1469,25 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     let active_ws = state.active_workspace();
     let ws_disp = settings.active_workspace.clone();
     let ws_filter = if mode == "agent" { None } else { ws_disp.clone() };
+
+    // Validate attached local files against the workspace, explicit path grants and downloads folder.
+    let allowed_roots = local_access_roots(&state);
+    let mut attachment_paths: Vec<PathBuf> = Vec::new();
+    let mut attachment_display: Vec<String> = Vec::new();
+    for raw in attachments.unwrap_or_default().into_iter().take(8) {
+        let raw = raw.trim().to_string();
+        if raw.is_empty() { continue; }
+        let canon = fs::canonicalize(&raw).map_err(|e| format!("Attachment not found: {raw} ({e})"))?;
+        if !canon.is_file() {
+            return Err(format!("Attachment is not a file: {raw}"));
+        }
+        if !allowed_roots.iter().any(|root| canon.starts_with(root)) {
+            return Err(format!("Attachment is outside your workspace, granted folders and download folder: {raw}"));
+        }
+        if attachment_paths.contains(&canon) { continue; }
+        attachment_display.push(display_path(&canon));
+        attachment_paths.push(canon);
+    }
 
     // Persist the user's message immediately and prepare grounded context while the vault is open.
     let (history, system, context, mut citations) = state.vault_write(|vault, _| {
@@ -1489,7 +1509,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
             .unwrap_or_default();
         let (history, _title) = {
             let sess = vault.chats.iter_mut().find(|c| c.id == session_id).ok_or_else(|| anyhow::anyhow!("Conversation not found."))?;
-            sess.messages.push(ChatMessage { id: new_id(), role: "user".into(), content: message.clone(), created_at: now.clone(), citations: Vec::new(), mode: mode.clone(), tools: Vec::new() });
+            sess.messages.push(ChatMessage { id: new_id(), role: "user".into(), content: message.clone(), created_at: now.clone(), citations: Vec::new(), mode: mode.clone(), tools: Vec::new(), attachments: attachment_display.clone() });
             if sess.title.is_empty() || sess.title == "New conversation" {
                 sess.title = truncate_chars(&message.split_whitespace().collect::<Vec<_>>().join(" "), 56);
             }
@@ -1570,6 +1590,14 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         prompt.push_str("---\n");
     }
     prompt.push_str(&format!("CURRENT REQUEST:\n{message}\n\n"));
+    if !attachment_paths.is_empty() {
+        prompt.push_str("ATTACHED LOCAL FILES (passed with --file for this turn; open/read them as needed and cite their exact paths):\n");
+        for (idx, path) in attachment_paths.iter().enumerate() {
+            let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+            prompt.push_str(&format!("{}. {} — {}\n", idx + 1, name, display_path(path)));
+        }
+        prompt.push('\n');
+    }
     prompt.push_str("FUSION SYSTEM GUIDANCE:\n");
     prompt.push_str(&truncate_chars(&system, 6000));
     prompt.push_str("\n\n");
@@ -1586,7 +1614,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     ));
     prompt.push_str("\nFinish with your reply to the user.");
 
-    let output = opencode::run_chat(&state, Some(&resolved), &mode, &prompt, active_ws.as_deref(), auto_approve).map_err(|e| format!("{e:#}"))?;
+    let output = opencode::run_chat(&state, Some(&resolved), &mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths).map_err(|e| format!("{e:#}"))?;
     let answer = output.text.clone();
     let tools = output.tools.clone();
     let engine_label = format!("OpenCode engine · {}", resolved.display());
@@ -1619,6 +1647,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
                 citations: citations.clone(),
                 mode: mode.clone(),
                 tools: tools.clone(),
+                attachments: Vec::new(),
             });
             sess.updated_at = now.clone();
             sess.clone()
@@ -2401,6 +2430,11 @@ fn pending_open_from_args() -> Option<PendingOpen> {
 #[tauri::command]
 fn take_pending_open(state: State<'_, AppState>) -> Option<PendingOpen> {
     state.pending_open.lock().ok().and_then(|mut slot| slot.take())
+}
+
+/// Chrome/Edge native messaging host entry point (`ionity-fusion --native-bridge`).
+pub fn run_native_bridge() -> i32 {
+    bridge::run()
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
