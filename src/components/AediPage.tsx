@@ -2,8 +2,11 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react
 import { open } from "@tauri-apps/plugin-dialog";
 import { openPath } from "@tauri-apps/plugin-opener";
 import {
+  ArrowRightLeft,
   Bot,
   BrainCircuit,
+  CalendarClock,
+  Check,
   ChevronRight,
   CircleAlert,
   Clock,
@@ -23,7 +26,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { AiHubView, AediRun, AediState, Bootstrap, Dashboard, MlStatus, PathGrant, SubAgent, SubAgentInput } from "../lib/types";
+import type { AiHubView, AediRun, AediState, Bootstrap, ChatTask, Dashboard, MlFolderReport, MlStatus, PathGrant, SubAgent, SubAgentInput } from "../lib/types";
 import { cls, formatDuration, relativeTime, truncate } from "../lib/format";
 import { EmptyState, Markdown, Modal, Spinner, Toggle, useToast } from "./ui";
 import { Skills } from "./Skills";
@@ -37,6 +40,36 @@ const TRIGGERS = [
   { id: "security", label: "Security review", runKind: "review" },
   { id: "enrich", label: "Folder enrichment", runKind: "enrich" },
 ];
+
+const AUTOMATION_RECIPES = [
+  { id: "brief", title: "Morning workspace briefing", cadence: "Daily · 08:00", hour: 8, minute: 0, weekday: null as number | null, recurrence: "daily", detail: "Summarise what changed in the workspace in the last day, flag risks and list the next three actions with file citations.", prompt: "Give me a concise morning briefing for this workspace: summarise what changed recently from the files and folder memory, flag open risks or failing checks, and list the next three prioritised actions with exact file paths." },
+  { id: "eod", title: "End-of-day work log", cadence: "Daily · 17:00", hour: 17, minute: 0, weekday: null, recurrence: "daily", detail: "Write a short work log of today's changes and activity into a new chat and folder memory.", prompt: "Write a concise end-of-day work log from today's workspace changes, tool results and folder memory. Note what was completed, what is still in progress, and any follow-ups with exact file paths." },
+  { id: "health", title: "Weekly workspace health check", cadence: "Weekly · Mon 08:00", hour: 8, minute: 0, weekday: 1, recurrence: "weekly", detail: "Review stale files, TODOs, failing test hints and structural risks in the workspace.", prompt: "Run a weekly workspace health check: scan the project for stale or orphaned files, TODO/FIXME items, obvious error-handling gaps and failing-test clues. Return a prioritised report with exact file paths and suggested next steps." },
+  { id: "security", title: "Secrets & dependency sweep", cadence: "Weekly · Fri 14:00", hour: 14, minute: 0, weekday: 5, recurrence: "weekly", detail: "Look for accidentally committed secrets, risky configs and outdated dependency hints.", prompt: "Perform a read-only security and dependency sweep of this workspace: flag any committed secrets or tokens (do not print their values), risky configuration, and clearly outdated dependency versions. Report findings with file paths and remediation steps." },
+  { id: "backup", title: "Encrypted backup reminder", cadence: "Weekly · Fri 15:30", hour: 15, minute: 30, weekday: 5, recurrence: "weekly", detail: "Remind you to export an encrypted vault backup and verify the latest copy.", prompt: "Remind me to export an encrypted .ionityvault backup from Settings → Vault & privacy and verify that the latest backup file exists in my download folder. Summarise what the backup protects in two lines." },
+  { id: "learning", title: "AI memory & learning review", cadence: "Weekly · Sun 18:00", hour: 18, minute: 0, weekday: 0, recurrence: "weekly", detail: "Review the ml/ learning folder and memories; summarise what was learned and suggest refinements.", prompt: "Review the ml/ AI memory folder (README.md, INDEX.json, model.json, preferences.json and frames/) together with saved memories. Summarise what the AI learned this week and suggest concrete preference or memory refinements." },
+];
+
+function nextDueIso(hour: number, minute: number, weekday: number | null): string {
+  const d = new Date();
+  d.setSeconds(0, 0);
+  d.setHours(hour, minute, 0, 0);
+  if (weekday !== null) {
+    const diff = (weekday - d.getDay() + 7) % 7;
+    if (diff === 0 && d.getTime() <= Date.now()) d.setDate(d.getDate() + 7);
+    else d.setDate(d.getDate() + diff);
+  } else if (d.getTime() <= Date.now()) {
+    d.setDate(d.getDate() + 1);
+  }
+  return d.toISOString();
+}
+
+function formatTaskWhen(iso: string | null): string {
+  if (!iso) return "unscheduled";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+}
 
 function makeInput(agent: SubAgent): SubAgentInput {
   return {
@@ -72,6 +105,10 @@ export function AediPage({
   const [grantMode, setGrantMode] = useState<"read" | "write">("read");
   const [grantBusy, setGrantBusy] = useState(false);
   const [mlBusy, setMlBusy] = useState(false);
+  const [mlFolder, setMlFolder] = useState<MlFolderReport | null>(null);
+  const [mlFolderBusy, setMlFolderBusy] = useState(false);
+  const [tasks, setTasks] = useState<ChatTask[]>([]);
+  const [recipeBusy, setRecipeBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [running, setRunning] = useState<string | null>(null);
@@ -108,6 +145,10 @@ export function AediPage({
   }, []);
 
   useEffect(() => { void load(); }, [load]);
+  const loadTasks = useCallback(async () => {
+    try { setTasks(await api.listTasks()); } catch { /* task list is best-effort */ }
+  }, []);
+  useEffect(() => { void loadTasks(); }, [loadTasks]);
   useEffect(() => { setBudget(String(bootstrap.settings.aedi_runs_per_hour || 6)); }, [bootstrap.settings.aedi_runs_per_hour]);
 
   const workspace = dashboard.workspace;
@@ -236,6 +277,27 @@ export function AediPage({
     }
   };
 
+  const scheduleRecipe = async (recipe: typeof AUTOMATION_RECIPES[number]) => {
+    if (recipeBusy) return;
+    setRecipeBusy(recipe.id);
+    try {
+      await api.saveTask({
+        title: recipe.title,
+        detail: recipe.detail,
+        project_id: null,
+        due_at: nextDueIso(recipe.hour, recipe.minute, recipe.weekday),
+        recurrence: recipe.recurrence,
+        prompt: recipe.prompt,
+      });
+      await loadTasks();
+      toast("success", `${recipe.title} scheduled — runs on the OpenCode engine while Fusion is unlocked.`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setRecipeBusy(null);
+    }
+  };
+
   const rebuildMl = async () => {
     setMlBusy(true);
     try {
@@ -247,6 +309,35 @@ export function AediPage({
       setMlBusy(false);
     }
   };
+
+  const publishMl = async (quiet = false) => {
+    if (mlFolderBusy) return;
+    setMlFolderBusy(true);
+    try {
+      const report = await api.publishMlFolder();
+      setMlFolder(report);
+      if (!quiet) toast("success", report.skipped ? report.message : `ML folder published: ${report.vectors} vectors · ${report.memories} memories · ${report.frames} memory frame(s) in ${report.folder}`);
+    } catch (err) {
+      if (!quiet) toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setMlFolderBusy(false);
+    }
+  };
+
+  // The app publishes the AI-owned ML folder every 30s; reflect those updates and refresh when Learning opens.
+  useEffect(() => {
+    const onPublished = (event: Event) => {
+      const detail = (event as CustomEvent<MlFolderReport>).detail;
+      if (detail) setMlFolder(detail);
+    };
+    window.addEventListener("fusion-ml-published", onPublished);
+    return () => window.removeEventListener("fusion-ml-published", onPublished);
+  }, []);
+
+  useEffect(() => {
+    if (tab === "learning" && !mlFolder) void publishMl(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [tab]);
 
   const updatePref = async (key: string, patch: Record<string, unknown>, message?: string) => {
     setPrefBusy(key);
@@ -447,8 +538,61 @@ export function AediPage({
               </section>
 
               <section className="card section-card">
+                <div className="section-title"><ArrowRightLeft size={17} /> Orchestration &amp; handoff sync</div>
+                <div className="section-desc">With orchestration ON, Main AI automatically hands hands-on workloads (create, build, fix, run, test, connect…) to the <b>Agent</b> using the AEDi/secondary model. Both share this conversation, the workspace, memory, ML folder and tools, so work carries across handoffs in both directions. Use the <b>Hand off to Agent / Main AI</b> button under any reply to move the thread deliberately.</div>
+                <div className="toggle-row">
+                  <div>
+                    <div className="tr-title">Orchestration — Main AI ↔ Agent handoff <span className={cls("badge", bootstrap.settings.auto_delegate ? "badge-green" : "")} style={{ marginLeft: 6 }}>{bootstrap.settings.auto_delegate ? "Active" : "Off"}</span></div>
+                    <div className="tr-desc">Default ON. Main AI answers questions read-only and delegates workloads to the Agent; results return in the same thread with a “Main AI → Agent” badge. Click the Orchestration pill in Chat to toggle quickly.</div>
+                  </div>
+                  <Toggle checked={bootstrap.settings.auto_delegate} onChange={(v) => void updatePref("auto_delegate", { auto_delegate: v }, v ? "Orchestration ON — Main AI will hand workloads to the Agent." : "Orchestration OFF.")} disabled={prefBusy === "auto_delegate"} label="Orchestration Main AI to Agent handoff" />
+                </div>
+              </section>
+
+              <section className="card section-card">
+                <div className="row-between mb-8" style={{ alignItems: "center" }}>
+                  <div className="section-title"><CalendarClock size={17} /> Automation recipes</div>
+                  <span className="badge badge-blue">{tasks.filter((t) => t.status === "open").length} scheduled</span>
+                </div>
+                <div className="section-desc">One-click automations that run on the OpenCode engine while Fusion is unlocked. Each recipe becomes a scheduled task (Chat → Tasks) and logs its result as a new chat — edit, pause or delete them there.</div>
+                <div className="recipe-grid">
+                  {AUTOMATION_RECIPES.map((recipe) => {
+                    const existing = tasks.find((t) => t.status === "open" && t.title === recipe.title);
+                    return (
+                      <div className="recipe-card" key={recipe.id}>
+                        <div className="row-between" style={{ gap: 8, alignItems: "flex-start" }}>
+                          <div className="grow">
+                            <div className="recipe-title">{recipe.title}</div>
+                            <div className="small muted" style={{ marginTop: 3, lineHeight: 1.5 }}>{recipe.detail}</div>
+                          </div>
+                          <span className="badge">{recipe.cadence}</span>
+                        </div>
+                        <div className="row wrap gap-8 mt-8" style={{ alignItems: "center" }}>
+                          <button
+                            type="button"
+                            className={cls("btn btn-sm", existing ? "btn-soft" : "btn-secondary")}
+                            disabled={!!existing || recipeBusy === recipe.id}
+                            title={existing ? "Already scheduled — manage it in Chat → Tasks" : `Schedule: ${recipe.cadence}`}
+                            onClick={() => void scheduleRecipe(recipe)}
+                          >
+                            {recipeBusy === recipe.id ? <span className="spinner" /> : existing ? <Check size={13} /> : <Plus size={13} />} {existing ? "Scheduled" : "Schedule"}
+                          </button>
+                          {existing ? <span className="small muted">next {formatTaskWhen(existing.due_at)}</span> : null}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+                <div className="row wrap gap-8 mt-10" style={{ alignItems: "center" }}>
+                  <span className="small muted">Need a different time or prompt? Add a custom task in Chat → Tasks. Automations share the vault, workspace and ML folder with Main AI and the Agent.</span>
+                  <span className="grow" />
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate("chat")}>Open Chat → Tasks</button>
+                </div>
+              </section>
+
+              <section className="card section-card">
                 <div className="section-title"><Network size={17} /> How Main AI and AEDi work together</div>
-                <div className="section-desc" style={{ marginBottom: 0 }}>Main AI is the orchestrator you talk to. In Chat, switch the mode to <b>AEDi</b> to send a request straight to AEDi's runtime, or run structured passes here. AEDi writes a summary into the run history, the workspace folder memory and your activity log. Pipeline runs are advisory — AEDi proposes fixes and next steps; only Chat → Agent can execute edits, under the permission mode above.</div>
+                <div className="section-desc" style={{ marginBottom: 0 }}>Main AI is the orchestrator you talk to. When orchestration is active it hands hands-on work to the Agent (AEDi/secondary model) with the shared thread, workspace, memory and tools; both can hand work back and forth using the badge under any reply. Switch to <b>AEDi</b> mode to send a request straight to AEDi's runtime, or run structured passes here. AEDi writes a summary into the run history, the folder memory and your activity log. Pipeline runs are advisory — only Agent mode can execute edits, under the permission mode above.</div>
               </section>
             </div>
           ) : null}
@@ -458,17 +602,26 @@ export function AediPage({
               <div className="grid-3">
                 <div className="card stat-card"><div className="stat-top"><span>Feedback learned</span><span className="stat-icon green"><GraduationCap size={15} /></span></div><div className="stat-value">{ml?.examples ?? 0}</div><div className="stat-sub">{ml?.feedback_up ?? 0} helpful · {ml?.feedback_down ?? 0} not helpful</div></div>
                 <div className="card stat-card"><div className="stat-top"><span>RAG blend after learning</span><span className="stat-icon"><BrainCircuit size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>{Math.round((ml?.vector_weight ?? 0.62) * 100)}% vectors · {Math.round((ml?.keyword_weight ?? 0.38) * 100)}% keywords</div><div className="stat-sub">Memory boost {(ml?.memory_boost ?? 0.06).toFixed(2)} · updated live per feedback</div></div>
-                <div className="card stat-card"><div className="stat-top"><span>ML artifacts</span><span className="stat-icon violet"><HardDrive size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>ml/ folder</div><div className="stat-sub">dataset.jsonl · model.json · preferences.json</div></div>
+                <div className="card stat-card"><div className="stat-top"><span>AI ML folder</span><span className="stat-icon violet"><HardDrive size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>{mlFolder ? `${mlFolder.vectors} vectors` : "ml/ folder"}</div><div className="stat-sub">{mlFolder ? `${mlFolder.memories} memories · ${mlFolder.frames} frames · ${mlFolder.indexed ? "indexed" : "not indexed"}` : "dataset.jsonl · model.json · preferences.json"}</div></div>
               </div>
               <section className="card section-card">
                 <div className="row-between mb-8">
                   <div className="section-title"><GraduationCap size={17} /> On-device ML pipeline &amp; learning memory</div>
-                  <div className="row gap-8">
+                  <div className="row wrap gap-8">
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => void publishMl(false)} disabled={mlFolderBusy} title="Write vectors.jsonl, memories.json, vectors.json, memory frames, dataset/model/preferences, README and INDEX.json into the ml/ folder and index them"><HardDrive size={14} /> {mlFolderBusy ? "Publishing…" : "Publish ML folder now"}</button>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rebuildMl()} disabled={mlBusy}>{mlBusy ? <span className="spinner" /> : <Workflow size={14} />} Rebuild artifacts</button>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { if (ml?.ml_dir) openPath(ml.ml_dir).catch((e) => toast("error", String(e))); }}><FolderOpen size={14} /> Open ml/ folder</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { const dir = mlFolder?.folder || ml?.ml_dir; if (dir) openPath(dir).catch((e) => toast("error", String(e))); }}><FolderOpen size={14} /> Open ml/ folder</button>
                   </div>
                 </div>
                 <div className="section-desc">Every “Helpful / Not helpful” rating in Chat updates retrieval weights in real time (vector vs keyword balance, memory boost, per-file and per-tag boosts), writes a stripped example, and refreshes a separate <b>AEDi learning profile</b> memory that RAG recalls. Artifacts live in <span className="mono">{ml?.ml_dir || "ml"}</span> for copy/export/inspection. API keys, tokens and emails are stripped before anything is stored. This is lightweight online preference learning — not neural network weight training.</div>
+                <div className="banner info mb-12">
+                  <HardDrive size={15} />
+                  <div>
+                    <b>AI-owned ML folder — refreshed automatically every 30 seconds{mlFolder?.generated_at ? ` · last publish ${relativeTime(mlFolder.generated_at)}` : ""}.</b>
+                    <div className="small" style={{ marginTop: 3 }}>Main AI and the Agent are reminded on every turn that they can read and write <span className="mono">{mlFolder?.folder || ml?.ml_dir || "ml"}</span> — <span className="mono">vectors.jsonl</span>, <span className="mono">vectors.json</span>, <span className="mono">memories.json</span>, segmented memory <span className="mono">frames/*.json + .md</span>, <span className="mono">dataset.jsonl</span>, <span className="mono">model.json</span>, <span className="mono">preferences.json</span>, <span className="mono">README.md</span> and <span className="mono">INDEX.json</span>. Unchanged content is skipped automatically.</div>
+                    {mlFolder?.message ? <div className="small muted" style={{ marginTop: 3 }}>{mlFolder.message}</div> : null}
+                  </div>
+                </div>
                 <div className="kv-grid mb-12">
                   <div className="kv" style={{ gridColumn: "1 / -1" }}><span className="k">Dataset (stripped JSONL)</span><span className="v mono" style={{ fontSize: 11.5 }}>{ml?.dataset_path || "—"}</span></div>
                   <div className="kv" style={{ gridColumn: "1 / -1" }}><span className="k">Model &amp; preferences</span><span className="v mono" style={{ fontSize: 11.5 }}>{ml?.model_path || "—"} · {ml?.preferences_path || "—"}</span></div>

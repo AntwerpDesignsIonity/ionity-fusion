@@ -72,8 +72,11 @@ const waitToast = async (text, timeout = 20000) => {
 await step("onboarding and vault creation", async () => {
   await page.getByText("Create your encrypted vault").waitFor({ timeout: 15000 });
   await shot("01-onboarding.png");
-  await page.fill("#vault-password", PASSPHRASE);
-  await page.fill("#vault-confirm", PASSPHRASE);
+  const passToggle = page.locator("#require-passphrase");
+  if (await passToggle.count()) {
+    if (await passToggle.isChecked()) throw new Error("passphrase login should be OFF by default");
+    if (await page.locator("#vault-password").count()) throw new Error("passphrase fields should be hidden by default");
+  }
   await page.check("#accept-legal");
   await page.getByRole("button", { name: /Create vault & enter Fusion/i }).click();
   await page.getByText(/Good (morning|afternoon|evening)/).waitFor({ timeout: 30000 });
@@ -81,7 +84,9 @@ await step("onboarding and vault creation", async () => {
   await shot("02-home-new.png");
   const navLabels = await page.locator(".sidebar .nav-item").allInnerTexts();
   if (navLabels.length !== 6) throw new Error(`expected 6 sidebar items, got ${navLabels.length}: ${navLabels.join(", ")}`);
-  return `sidebar: ${navLabels.map((t) => t.replace(/\s+/g, " ").trim()).join(" · ")}`;
+  const edgeGlow = await page.locator(".side-edge-tab").first().evaluate((el) => { const cs = getComputedStyle(el); return `${cs.animationName}|${cs.backgroundImage}`; }).catch(() => "");
+  if (!edgeGlow.includes("edgeTabGlow")) throw new Error("edge MENU tab glare animation missing");
+  return `passphrase OFF by default; device-key vault created; sidebar: ${navLabels.map((t) => t.replace(/\s+/g, " ").trim()).join(" · ")}`;
 });
 
 // 2. Workspace + indexing
@@ -169,17 +174,21 @@ await step("Connections: spring-loaded Quick Scan auto-connects best source as M
   await page.getByText("Quick Scan results").waitFor({ timeout: 120000 });
   await page.locator(".section-card", { hasText: "Main AI · Orchestrator" }).first().getByText(/Active:/).waitFor({ timeout: 120000 });
   await wait(900);
-  const rows = await page.locator(".scan-row").allInnerTexts();
+  const rows = await page.locator(".card", { hasText: "Quick Scan results" }).locator(".scan-row").allInnerTexts();
   await shot("09-connections-scan.png");
   const labels = rows.map((r) => r.split("\n")[0]);
   const orchCard = await page.locator(".section-card", { hasText: "Main AI · Orchestrator" }).first().innerText();
   if (!labels.some((l) => l.includes("OpenCode"))) throw new Error(`no OpenCode account found in scan: ${labels.join(" | ")}`);
   if (!/Active:.*deepseek/i.test(orchCard)) throw new Error(`Main AI was not auto-assigned: ${orchCard.replace(/\s+/g, " ").slice(0, 200)}`);
-  return `${rows.length} sources; auto-assigned: ${orchCard.split("\n").find((l) => l.includes("Active:")) ?? ""}`;
+  await page.locator("#local-ai").waitFor({ timeout: 10000 });
+  const localText = await page.locator("#local-ai").innerText();
+  if (!/Local AI & smaller models/i.test(localText)) throw new Error("local AI & smaller models panel missing");
+  if (!/Small Ollama models/i.test(localText)) throw new Error("small-model pull controls missing");
+  return `${rows.length} sources; auto-assigned: ${orchCard.split("\n").find((l) => l.includes("Active:")) ?? ""}; local AI + small-model panel present`;
 });
 
 await step("Connections: assign AEDi from connected account and test Main AI role", async () => {
-  const row = page.locator(".scan-row", { hasText: "DeepSeek" }).first();
+  const row = page.locator(".card", { hasText: "Quick Scan results" }).locator(".scan-row", { hasText: "DeepSeek" }).first();
   await row.waitFor({ timeout: 10000 });
   await row.getByRole("button", { name: /Use for AEDi/i }).click();
   await page.locator(".toast.success", { hasText: "AEDi" }).last().waitFor({ timeout: 90000 });
@@ -216,8 +225,61 @@ await step("MCP: install, connect, deep test (tools/call)", async () => {
   return line.slice(0, 190);
 });
 
+
+// 5b. Environment tab: CLIs, env keys, local AI and encrypted DB profiles
+await step("Environment tab: CLIs, keys, local AI and database manager", async () => {
+  await nav("Connections");
+  await hubTab("Environment");
+  await page.locator(".card-title", { hasText: /CLI tools on PATH/ }).waitFor({ timeout: 30000 });
+  await page.locator(".card-title", { hasText: /Local AI on this PC/ }).waitFor({ timeout: 20000 });
+  await page.locator(".card-title", { hasText: /Databases/ }).waitFor({ timeout: 20000 });
+  const mainText = await page.locator("main").innerText();
+  if (!/API keys in your environment/i.test(mainText)) throw new Error("environment API key section missing");
+  const sqlitePath = path.join(QA_TMP, "qa-env.sqlite");
+  fs.writeFileSync(sqlitePath, "SQLite format 3\u0000");
+  await page.getByRole("button", { name: /Add database/i }).click();
+  await page.fill("#db-name", "QA SQLite");
+  await page.selectOption("#db-kind", "sqlite");
+  await page.fill("#db-dsn", sqlitePath);
+  await page.getByRole("button", { name: /Save database profile/i }).click();
+  await page.locator(".toast.success", { hasText: "QA SQLite saved" }).last().waitFor({ timeout: 20000 });
+  const envRow = page.locator(".env-row", { hasText: "QA SQLite" }).first();
+  await envRow.waitFor({ timeout: 30000 });
+  const rowText = await envRow.innerText();
+  if (rowText.includes(sqlitePath)) throw new Error("raw DSN leaked into the database profile UI");
+  const profiles = await invoke("list_db_profiles");
+  if (!profiles.some((p) => p.name === "QA SQLite")) throw new Error("DB profile not saved in vault");
+  await envRow.getByRole("button", { name: /Test/i }).click();
+  await envRow.locator(".banner").waitFor({ timeout: 20000 });
+  await shot("13b-environment.png");
+  await envRow.locator("button[title='Remove profile']").click();
+  await envRow.waitFor({ state: "detached", timeout: 15000 }).catch(() => {});
+  await wait(600);
+  const after = await invoke("list_db_profiles");
+  if (after.some((p) => p.name === "QA SQLite")) throw new Error("DB profile was not removed");
+  return "environment scanned; masked DSN stored in vault and removed without leaking raw DSN";
+});
+
+// 5c. Browser tiles: Connect for AI buttons present for every platform
+await step("In-app Browser: Connect for AI on platform tiles", async () => {
+  await page.locator(".titlebar").getByRole("button", { name: "In-app Browser" }).click();
+  await page.locator(".browser-app-card").first().waitFor({ timeout: 10000 });
+  await wait(900);
+  const cards = page.locator(".browser-app-card");
+  const count = await cards.count();
+  if (count < 12) throw new Error(`expected 12 platform tiles, got ${count}`);
+  const connectButtons = page.locator(".browser-app-card").getByRole("button", { name: /Connect for AI|Reconnect for AI/i });
+  const btnCount = await connectButtons.count();
+  if (btnCount !== count) throw new Error(`expected Connect for AI on every tile (${count}), got ${btnCount}`);
+  const tileText = await cards.first().innerText();
+  if (!/Canva/i.test(tileText)) throw new Error("first browser tile is not Canva");
+  await shot("13c-browser-connect-ai.png");
+  return `${count} tiles, each with a Connect-for-AI automation button (MCP + OAuth/sign-in)`;
+});
+
 // 6. Ionity Index sync + live query
 await step("Ionity Index sync and live RAG query", async () => {
+  await nav("Connections");
   await hubTab("Ionity Index");
   await page.getByRole("button", { name: /Sync Ionity Index now/i }).click();
   await page.locator(".toast.success", { hasText: "Ionity Index synced" }).last().waitFor({ timeout: 90000 });
@@ -261,6 +323,15 @@ await step("AEDi automation, skills tab and custom skill", async () => {
   await page.locator("main").getByText("Hourly run budget").waitFor({ timeout: 15000 });
   await page.locator("main").getByText("Agent access & permission mode").waitFor({ timeout: 15000 });
   await page.locator("main").getByText("Extra drives & folders for the agent").waitFor({ timeout: 15000 });
+  await page.locator("main").getByText("Orchestration & handoff sync").waitFor({ timeout: 10000 });
+  await page.locator("main").getByText("Automation recipes").waitFor({ timeout: 10000 });
+  const recipe = page.locator(".recipe-card", { hasText: "Encrypted backup reminder" });
+  await recipe.getByRole("button", { name: /Schedule/i }).click();
+  await page.locator(".toast.success", { hasText: "Encrypted backup reminder scheduled" }).last().waitFor({ timeout: 15000 });
+  const scheduled = await invoke("list_tasks");
+  const recipeTask = scheduled.find((t) => t.title === "Encrypted backup reminder" && t.status === "open");
+  if (!recipeTask) throw new Error("scheduled automation recipe did not create a task");
+  await invoke("delete_task", { id: recipeTask.id });
   await wait(500);
   await shot("18-aedi-automation.png");
   await page.locator(".hub-tabs").getByRole("button", { name: /^Skills/ }).click();
@@ -282,6 +353,7 @@ await step("AEDi automation, skills tab and custom skill", async () => {
 await step("Chat: AEDi mode with grounded citations", async () => {
   await nav("Chat");
   await page.locator(".composer-box textarea").waitFor({ timeout: 8000 });
+  await page.locator(".chat-top-btn", { hasText: /Orchestration ON/i }).waitFor({ timeout: 8000 });
   await wait(500);
   await shot("21-chat-empty.png");
   await page.locator(".composer-tools .segmented").getByRole("button", { name: /^AEDi$/ }).click();
@@ -305,6 +377,7 @@ await step("Chat: Main AI uses Ionity Index context", async () => {
   await shot("23-chat-ionity-index-answer.png");
   const last = page.locator(".cm-row.assistant").last();
   const text = await last.innerText();
+  await last.locator(".handoff-btn").waitFor({ timeout: 8000 });
   const cites = await last.locator(".citation").allInnerTexts();
   if (!cites.some((c) => c.includes("Ionity Index"))) throw new Error(`missing [I] Ionity Index citation; got ${cites.join(" | ")}`);
   return `[I] cited; answer mentions index.ionity.co.za: ${/index\.ionity\.co\.za/i.test(text)}`;
@@ -328,7 +401,7 @@ await step("Chat Canvas: files, images, relations and local CLI", async () => {
   await page.locator(".canvas-image-card").first().waitFor({ timeout: 10000 });
   await page.locator(".canvas-image-card img").first().waitFor({ timeout: 12000 });
   await page.locator(".canvas-tab", { hasText: "Files" }).click();
-  await page.locator(".canvas-file-row", { hasText: "README.md" }).first().click();
+  await page.locator('.canvas-tree .ft-row[data-path="README.md"]').first().click();
   await page.locator(".canvas-file-path").waitFor({ timeout: 8000 });
   const localPath = (await page.locator(".canvas-file-path").textContent()) ?? "";
   const norm = (p) => p.replace(/\\/g, "/").toLowerCase();
@@ -356,17 +429,24 @@ await step("ML online learning from chat feedback", async () => {
   await nav("AEDi");
   await page.locator(".hub-tabs").getByRole("button", { name: /Learning/i }).click();
   await page.getByText("On-device ML pipeline").waitFor({ timeout: 10000 });
+  await page.getByText("AI-owned ML folder").waitFor({ timeout: 10000 });
   await wait(700);
   await shot("24-aedi-learning.png");
   const mlText = await page.locator("main").innerText();
   if (!mlText.includes("dataset.jsonl")) throw new Error("ML dataset path not shown");
   if (!/Helpful/i.test(mlText)) throw new Error("learning example missing");
+  await page.getByRole("button", { name: /Publish ML folder now/i }).click();
+  await page.locator(".toast.success", { hasText: /ML folder published|up to date|unchanged/i }).last().waitFor({ timeout: 20000 });
+  const mlReport = await invoke("publish_ml_folder");
+  if (!mlReport.folder || !fs.existsSync(path.join(mlReport.folder, "INDEX.json"))) throw new Error(`ML folder INDEX.json missing at ${mlReport.folder}`);
+  if (!fs.existsSync(path.join(mlReport.folder, "vectors.jsonl"))) throw new Error("vectors.jsonl missing from ML folder");
+  if (!fs.existsSync(path.join(mlReport.folder, "memories.json"))) throw new Error("memories.json missing from ML folder");
   const status = await invoke("get_ml_status");
   if (status.examples < 1) throw new Error("ML example was not recorded");
   if (!status.dataset_path) throw new Error("dataset path missing");
   const fsx = await import("node:fs");
   if (!fsx.existsSync(status.dataset_path)) throw new Error(`ML dataset artifact missing on disk: ${status.dataset_path}`);
-  return `${toast.replace(/\n/g, " ").slice(0, 150)} · examples=${status.examples}, vector=${Math.round(status.vector_weight * 100)}%`;
+  return `${toast.replace(/\n/g, " ").slice(0, 150)} · examples=${status.examples}, vector=${Math.round(status.vector_weight * 100)}% · ml folder ${mlReport.vectors} vectors/${mlReport.memories} memories/${mlReport.frames} frames at ${mlReport.folder}`;
 });
 
 // 9. Settings: storage folder, vault tab, legal pack, Ionity Index legal doc
@@ -424,17 +504,17 @@ await step("encrypted export/import and wrong passphrase rejection", async () =>
 });
 
 // 10. Lock/unlock + dark theme
-await step("lock, wrong passphrase, unlock and dark theme", async () => {
+await step("lock, wrong passphrase rejection, device-key unlock and dark theme", async () => {
   await page.locator(".side-edge-tab").click();
   await page.locator(".sidebar.open").getByRole("button", { name: /Lock vault/i }).click();
   await page.getByText("Unlock Ionity Fusion").waitFor({ timeout: 10000 });
   await wait(400);
   await shot("28-lock-screen.png");
+  await page.getByRole("button", { name: /Use a passphrase instead/i }).click();
   await page.fill("#unlock-password", "definitely-wrong");
   await page.getByRole("button", { name: /Unlock vault/i }).click();
   await page.locator(".banner.error").waitFor({ timeout: 10000 });
-  await page.fill("#unlock-password", PASSPHRASE);
-  await page.getByRole("button", { name: /Unlock vault/i }).click();
+  await page.locator("#unlock-device-btn").click();
   await page.getByText(/Good (morning|afternoon|evening)/).waitFor({ timeout: 25000 });
   await wait(1400);
   await shot("29-home-after-unlock.png");

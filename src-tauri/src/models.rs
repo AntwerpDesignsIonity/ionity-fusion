@@ -126,6 +126,9 @@ pub struct RecentWorkspace {
 #[serde(default)]
 pub struct Settings {
     pub initialized: bool,
+    /// When true a vault passphrase is required on every launch. Default false = OS device-key
+    /// encryption with automatic unlock on this trusted PC.
+    pub require_passphrase: bool,
     pub legal_version: String,
     pub legal_accepted_at: Option<String>,
     pub theme: String,
@@ -134,6 +137,8 @@ pub struct Settings {
     pub auto_index: bool,
     pub auto_connect_mcp: bool,
     pub auto_approve_agent: bool,
+    /// Let Main AI hand hands-on workloads to the Agent (secondary AI / AEDi role model) automatically.
+    pub auto_delegate: bool,
     pub provider: ProviderSettings,
     pub embedding: EmbeddingSettings,
     pub agent_model: String,
@@ -157,6 +162,7 @@ impl Default for Settings {
     fn default() -> Self {
         Self {
             initialized: false,
+            require_passphrase: false,
             legal_version: LEGAL_VERSION.into(),
             legal_accepted_at: None,
             theme: "light".into(),
@@ -165,6 +171,7 @@ impl Default for Settings {
             auto_index: true,
             auto_connect_mcp: true,
             auto_approve_agent: false,
+            auto_delegate: true,
             provider: ProviderSettings::default(),
             embedding: EmbeddingSettings::default(),
             agent_model: String::new(),
@@ -282,6 +289,8 @@ pub struct ToolActivity {
     pub path: Option<String>,
     /// Absolute local path (only populated for paths inside the workspace, a grant or downloads).
     pub abs_path: Option<String>,
+    /// Raw path requested by the tool (used to offer a permission prompt when access was denied).
+    pub requested_path: Option<String>,
     pub command: Option<String>,
     pub output_preview: String,
     /// read | edit | command | search | web | mcp | other
@@ -378,6 +387,100 @@ pub struct TaskRunResult {
     pub chat_id: Option<String>,
     pub ok: bool,
     pub message: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct ImportMemoriesResult {
+    pub imported: usize,
+    pub files: usize,
+    pub skipped: usize,
+    pub errors: Vec<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct DbProfile {
+    pub id: String,
+    pub name: String,
+    /// postgres | supabase | mysql | sqlite | mongodb | redis | mssql | other
+    pub kind: String,
+    /// Connection string / DSN. Stored only inside the encrypted vault; never returned to the UI raw.
+    pub dsn: String,
+    pub read_only: bool,
+    pub enabled: bool,
+    pub created_at: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct DbProfileView {
+    pub id: String,
+    pub name: String,
+    pub kind: String,
+    pub dsn_hint: String,
+    pub read_only: bool,
+    pub enabled: bool,
+    pub created_at: String,
+}
+
+#[derive(Deserialize)]
+pub struct DbProfileInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub kind: String,
+    pub dsn: Option<String>,
+    pub read_only: Option<bool>,
+    pub enabled: Option<bool>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct EnvCliInfo {
+    pub name: String,
+    pub label: String,
+    pub found: bool,
+    pub path: String,
+    pub authenticated: bool,
+    pub detail: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct EnvVarInfo {
+    pub name: String,
+    pub masked: String,
+    pub source: String,
+    pub kind: String,
+    pub provider_id: Option<String>,
+    pub base_url: Option<String>,
+    pub source_ref: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct LocalAiInfo {
+    pub id: String,
+    pub name: String,
+    pub base_url: String,
+    pub provider_id: String,
+    pub online: bool,
+    pub models: Vec<String>,
+    pub detail: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct EnvScanResult {
+    pub scanned_at: String,
+    pub cli: Vec<EnvCliInfo>,
+    pub env_keys: Vec<EnvVarInfo>,
+    pub databases: Vec<EnvVarInfo>,
+    pub env_files: Vec<String>,
+    pub db_profiles: Vec<DbProfileView>,
+    pub local_ai: Vec<LocalAiInfo>,
+    pub notes: Vec<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct DbTestResult {
+    pub ok: bool,
+    pub message: String,
+    pub latency_ms: u64,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -636,6 +739,21 @@ pub struct MlState {
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+pub struct MlFolderReport {
+    pub folder: String,
+    pub workspace: String,
+    pub vectors: usize,
+    pub memories: usize,
+    pub chunks: usize,
+    pub frames: usize,
+    pub indexed: bool,
+    pub skipped: bool,
+    pub files: Vec<String>,
+    pub message: String,
+    pub generated_at: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
 pub struct MlStatus {
     pub version: u32,
     pub updated_at: String,
@@ -677,6 +795,8 @@ pub struct VaultData {
     /// Chat projects (instructions + conversation grouping) and scheduled tasks.
     pub projects: Vec<ChatProject>,
     pub tasks: Vec<ChatTask>,
+    /// Database connection profiles available to agent runs (DSNs stored encrypted in the vault).
+    pub db_profiles: Vec<DbProfile>,
     pub providers: Vec<ProviderConnection>,
     pub roles: RoleAssignments,
     pub subagents: Vec<SubAgent>,
@@ -907,6 +1027,8 @@ pub struct SendChatResult {
     pub citations: Vec<Citation>,
     pub engine: String,
     pub tools: Vec<ToolActivity>,
+    /// True when Main AI handed this turn to the Agent (secondary AI).
+    pub delegated: bool,
 }
 
 /// File or folder entry shown in the Chat Canvas.

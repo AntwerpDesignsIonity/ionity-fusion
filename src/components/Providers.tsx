@@ -6,6 +6,9 @@ import {
   Check,
   CircleAlert,
   Cloud,
+  Cpu,
+  Database,
+  Download,
   ExternalLink,
   Eye,
   EyeOff,
@@ -18,16 +21,17 @@ import {
   Search,
   ShieldCheck,
   Sparkles,
+  Terminal,
   Trash2,
   Zap,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { AiHubView, Bootstrap, Dashboard, DiscoveredSource, IndexDoc, IonityIndexStatus, ProviderConnectionView, ScanResult } from "../lib/types";
+import type { AiHubView, Bootstrap, Dashboard, DiscoveredSource, EnvScanResult, IndexDoc, IonityIndexStatus, LocalAiInfo, ProviderConnectionView, ScanResult } from "../lib/types";
 import { cls, formatDate, relativeTime, truncate } from "../lib/format";
 import { Connectors } from "./Connectors";
-import { CopyButton, EmptyState, Modal, Spinner, useToast } from "./ui";
+import { CopyButton, EmptyState, Modal, Spinner, Toggle, useToast } from "./ui";
 
-type HubTab = "providers" | "mcp" | "index";
+type HubTab = "providers" | "mcp" | "environment" | "index";
 
 export function ConnectionsHub({
   bootstrap,
@@ -45,13 +49,15 @@ export function ConnectionsHub({
     <div className="fade-in">
       <div className="hub-topbar">
         <div className="hub-tabs">
-          <button type="button" className={tab === "providers" ? "active" : ""} onClick={() => setTab("providers")}><Cloud size={14} /> AI Providers &amp; Accounts</button>
+          <button type="button" className={tab === "providers" ? "active" : ""} onClick={() => setTab("providers")}><Cloud size={14} /> AI Providers</button>
           <button type="button" className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Network size={14} /> MCP Tools{dashboard.mcp_total ? <span className="badge">{dashboard.mcp_online}/{dashboard.mcp_total}</span> : null}</button>
+          <button type="button" className={tab === "environment" ? "active" : ""} onClick={() => setTab("environment")}><Database size={14} /> Environment</button>
           <button type="button" className={tab === "index" ? "active" : ""} onClick={() => setTab("index")}><Globe2 size={14} /> Ionity Index</button>
         </div>
       </div>
       {tab === "providers" ? <AiProvidersPanel bootstrap={bootstrap} dashboard={dashboard} onRefresh={onRefresh} /> : null}
       {tab === "mcp" ? <Connectors dashboard={dashboard} bootstrap={bootstrap} onRefresh={onRefresh} refreshTick={refreshTick} /> : null}
+      {tab === "environment" ? <EnvironmentPanel bootstrap={bootstrap} onRefresh={onRefresh} onGoProviders={() => setTab("providers")} /> : null}
       {tab === "index" ? <IonityIndexPanel /> : null}
     </div>
   );
@@ -68,9 +74,162 @@ const PRESETS = [
   { id: "xai", label: "xAI Grok", base: "https://api.x.ai/v1", auth: "api_key", hint: "xAI API key." },
   { id: "together", label: "Together AI", base: "https://api.together.xyz/v1", auth: "api_key", hint: "Together API key." },
   { id: "custom", label: "Custom OpenAI-compatible", base: "", auth: "api_key", hint: "LM Studio, vLLM, Azure gateway or any /chat/completions server." },
-  { id: "ollama", label: "Ollama (local)", base: "http://127.0.0.1:11434", auth: "local", hint: "Uses your running Ollama server. No key needed." },
-  { id: "lmstudio", label: "LM Studio (local)", base: "http://127.0.0.1:1234/v1", auth: "local", hint: "Uses LM Studio's local OpenAI-compatible server." },
+  { id: "ollama", label: "Ollama (local)", base: "http://127.0.0.1:11434", auth: "local", hint: "Uses your running Ollama server. No key needed — pull a small model such as llama3.2:1b or qwen2.5:1.5b below." },
+  { id: "lmstudio", label: "LM Studio (local)", base: "http://127.0.0.1:1234/v1", auth: "local", hint: "Uses LM Studio's local OpenAI-compatible server. Load any small GGUF model in LM Studio." },
+  { id: "llamacpp", label: "llama.cpp server (local)", base: "http://127.0.0.1:8080/v1", auth: "local", hint: "llama-server with a small GGUF model (for example Qwen2.5-1.5B-Instruct or Llama-3.2-1B). No key needed." },
+  { id: "vllm", label: "vLLM server (local)", base: "http://127.0.0.1:8000/v1", auth: "local", hint: "vLLM OpenAI-compatible server running locally." },
+  { id: "jan", label: "Jan (local)", base: "http://127.0.0.1:1337/v1", auth: "local", hint: "Jan's local OpenAI-compatible API server." },
+  { id: "local-openai", label: "Local OpenAI-compatible", base: "http://127.0.0.1:8080/v1", auth: "local", hint: "Any local /v1/chat/completions server — no cloud key needed." },
 ];
+
+const SMALL_MODELS = [
+  { tag: "llama3.2:1b", label: "Llama 3.2 1B", hint: "~1.3 GB · fastest all-round small model" },
+  { tag: "qwen2.5:1.5b", label: "Qwen 2.5 1.5B", hint: "~1 GB · great at concise answers and code snippets" },
+  { tag: "gemma3:1b", label: "Gemma 3 1B", hint: "~0.8 GB · tiny general assistant" },
+  { tag: "phi4-mini", label: "Phi-4 mini", hint: "~2.5 GB · stronger reasoning on small hardware" },
+  { tag: "smollm2:360m", label: "SmolLM2 360M", hint: "~0.3 GB · ultra-light helper for weak PCs" },
+];
+
+function LocalAiPanel({ onRefresh, refreshHub }: { onRefresh: () => Promise<void>; refreshHub: () => Promise<void> }) {
+  const toast = useToast();
+  const [runtimes, setRuntimes] = useState<LocalAiInfo[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [modelTag, setModelTag] = useState("");
+  const [pulling, setPulling] = useState<string | null>(null);
+
+  const load = useCallback(async (quiet = false) => {
+    if (!quiet) setLoading(true);
+    try {
+      const scan = await api.envScan();
+      setRuntimes(scan.local_ai ?? []);
+    } catch (err) {
+      if (!quiet) toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      if (!quiet) setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const useLocal = async (info: LocalAiInfo, role: Role) => {
+    setBusyKey(`${info.id}:${role}`);
+    try {
+      const conn = await api.connectAiSource(`local:${info.provider_id}`);
+      const model = info.models[0] || defaultModel(conn);
+      let assigned = "";
+      if (model) {
+        await api.setRole(role, conn.id, model);
+        assigned = ` → ${role === "aedi" ? "AEDi" : "Main AI"}`;
+      }
+      await refreshHub();
+      await onRefresh();
+      toast("success", `${conn.label} connected${assigned} (local · no key).`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const pull = async (tag: string) => {
+    const clean = tag.trim();
+    if (!clean || pulling) return;
+    setPulling(clean);
+    try {
+      const message = await api.pullOllamaModel(clean);
+      setModelTag("");
+      toast("success", message);
+      await load(true);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setPulling(null);
+    }
+  };
+
+  const online = runtimes.filter((r) => r.online);
+  const offline = runtimes.filter((r) => !r.online);
+  const ollama = runtimes.find((r) => r.id === "ollama");
+
+  return (
+    <section className="card card-pad mb-16 local-ai-card" id="local-ai">
+      <div className="card-head">
+        <div>
+          <div className="card-title"><Cpu size={16} /> Local AI &amp; smaller models <span className={cls("badge", online.length ? "badge-green" : "")} style={{ marginLeft: 6 }}>{online.length ? `${online.length} running` : "None running"}</span></div>
+          <div className="card-sub">Private, key-free AI on this PC. Assign a local runtime to Main AI or AEDi, or pull a small Ollama model for offline use.</div>
+        </div>
+        <button type="button" className="btn btn-secondary btn-sm" onClick={() => void load()} disabled={loading}>
+          {loading ? <span className="spinner" /> : <RefreshCw size={14} />} Scan local AI
+        </button>
+      </div>
+
+      {loading && runtimes.length === 0 ? (
+        <div className="row muted small" style={{ gap: 8, padding: "4px 0" }}><Spinner /> Checking local runtimes…</div>
+      ) : online.length === 0 ? (
+        <div className="local-ai-empty">None of Ollama, LM Studio, llama.cpp, vLLM or Jan are running. Start one and press <b>Scan local AI</b> — Fusion connects it with no API key.</div>
+      ) : (
+        <div className="col gap-6">
+          {online.map((info) => (
+            <div className="scan-row local-ai-row" key={info.id}>
+              <div className="scan-icon green"><Cpu size={16} /></div>
+              <div className="grow">
+                <div className="row wrap gap-6" style={{ alignItems: "center" }}>
+                  <span className="strong" style={{ fontSize: 13.5 }}>{info.name}</span>
+                  <span className="badge badge-green">Running</span>
+                  {info.models.length ? <span className="badge badge-blue">{info.models.length} model{info.models.length === 1 ? "" : "s"}</span> : null}
+                  <span className="mono small muted">{info.base_url}</span>
+                </div>
+                {info.models.length ? (
+                  <div className="row wrap gap-6 mt-5">
+                    {info.models.slice(0, 4).map((m) => <span key={m} className="badge mono">{m}</span>)}
+                    {info.models.length > 4 ? <span className="small muted">+{info.models.length - 4} more</span> : null}
+                  </div>
+                ) : <div className="small muted mt-4">{info.detail}</div>}
+              </div>
+              <div className="row wrap gap-6" style={{ flex: "none" }}>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={!!busyKey} onClick={() => void useLocal(info, "orchestrator")} title="Use this local runtime for Main AI">
+                  {busyKey === `${info.id}:orchestrator` ? <span className="spinner" /> : null} Main AI
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" disabled={!!busyKey} onClick={() => void useLocal(info, "aedi")} title="Use this local runtime for AEDi / the Agent">
+                  {busyKey === `${info.id}:aedi` ? <span className="spinner" /> : null} AEDi / Agent
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {offline.length > 0 ? (
+        <div className="local-ai-offline">
+          <span>Not detected:</span> {offline.map((r) => r.name).join(" · ")}
+        </div>
+      ) : null}
+
+      <div className="local-ai-pull compact">
+        <div className="row wrap gap-8" style={{ alignItems: "center" }}>
+          <div className="strong" style={{ fontSize: 12.5 }}><Download size={13} style={{ verticalAlign: -2 }} /> Small Ollama models {ollama?.online ? <span className="badge badge-green" style={{ marginLeft: 4 }}>Ollama ready</span> : null}</div>
+          <span className="grow" />
+          <form className="row gap-6" onSubmit={(e) => { e.preventDefault(); void pull(modelTag); }}>
+            <input className="input mono local-ai-tag" value={modelTag} onChange={(e) => setModelTag(e.target.value)} placeholder="Any Ollama tag, e.g. llama3.2:3b" aria-label="Ollama model tag" disabled={!!pulling} />
+            <button type="submit" className="btn btn-primary btn-sm" disabled={!modelTag.trim() || !!pulling}>
+              {pulling ? <span className="spinner" /> : <Download size={12} />} Pull
+            </button>
+          </form>
+        </div>
+        <div className="row wrap gap-6 mt-8">
+          {SMALL_MODELS.map((m) => (
+            <button key={m.tag} type="button" className="canvas-cmd-chip" title={m.hint} disabled={!!pulling} onClick={() => void pull(m.tag)}>
+              {pulling === m.tag ? <span className="spinner" style={{ width: 11, height: 11, borderWidth: 1.5 }} /> : <Download size={11} />} {m.label} <span className="muted">· {m.tag}</span>
+            </button>
+          ))}
+        </div>
+        {!ollama?.online ? <div className="small muted mt-6">Install Ollama from ollama.com to enable one-click pulls; Fusion runs <span className="mono">ollama pull</span> for you when it is detected.</div> : null}
+      </div>
+    </section>
+  );
+}
+
 
 type Role = "orchestrator" | "aedi";
 interface RoleSel { conn: string; model: string }
@@ -131,6 +290,8 @@ export function AiProvidersPanel({ bootstrap, dashboard, onRefresh }: { bootstra
   useEffect(() => { void load(); }, [load]);
 
   const conns = hub?.connections ?? [];
+  const visibleScanSources = (scan?.sources ?? []).filter((src) => src.kind !== "local_runtime");
+  const localScanCount = (scan?.sources ?? []).filter((src) => src.kind === "local_runtime").length;
   const connById = (id: string) => conns.find((c) => c.id === id);
 
   // Spring-loaded automation: on first visit with no providers, scan this PC and auto-connect the best source as Main AI.
@@ -326,8 +487,8 @@ export function AiProvidersPanel({ bootstrap, dashboard, onRefresh }: { bootstra
       <div className="page-head">
         <div>
           <div className="eyebrow"><Cloud size={13} /> Connections · AI</div>
-          <h1 className="page-title" style={{ marginTop: 6 }}>Connect the brains behind Main AI and AEDi</h1>
-          <p className="page-sub">Quick Scan picks up connected OpenCode accounts, API keys already on this PC and local models — then you choose which one talks to you and which one powers AEDi.</p>
+          <h1 className="page-title" style={{ marginTop: 6 }}>AI providers</h1>
+          <p className="page-sub">Pick the model behind Main AI and the Agent. Quick Scan finds connected accounts and keys on this PC; local and small models live below.</p>
         </div>
         <div className="row wrap gap-8" style={{ flex: "none", justifyContent: "flex-end" }}>
           <button type="button" className="btn btn-ghost" onClick={() => setGuideOpen(true)}><BookOpen size={15} /> Setup guide</button>
@@ -348,15 +509,15 @@ export function AiProvidersPanel({ bootstrap, dashboard, onRefresh }: { bootstra
           <div className="card-head">
             <div>
               <div className="card-title"><Zap size={16} /> Quick Scan results</div>
-              <div className="card-sub">Scanned {formatDate(scan.scanned_at)} · OpenCode accounts, environment keys, Ollama and LM Studio. When no provider exists yet, the best source is connected as Main AI automatically; everything else waits for your click.</div>
+              <div className="card-sub">Scanned {formatDate(scan.scanned_at)} · OpenCode accounts and environment keys. The best source is auto-assigned as Main AI when nothing is connected yet; local runtimes are listed under Local AI below.</div>
             </div>
-            <span className="badge badge-blue">{scan.sources.length} found</span>
+            <span className="badge badge-blue">{visibleScanSources.length} found</span>
           </div>
-          {scan.sources.length === 0 ? (
-            <div className="banner info"><CircleCheckIcon /><div><b>No connected accounts or keys were found automatically.</b> Paste an API key with “Add API key”, start Ollama/LM Studio, or connect an account in OpenCode. Keys are never scraped from browsers.</div></div>
+          {visibleScanSources.length === 0 ? (
+            <div className="banner info"><CircleCheckIcon /><div><b>No connected accounts or keys were found automatically.</b> Paste an API key with “Add API key”, connect an account in OpenCode{localScanCount ? ", or use the local runtime below" : " or start a local runtime"}. Keys are never scraped from browsers.</div></div>
           ) : (
-            <div className="col gap-10">
-              {scan.sources.map((source) => (
+            <div className="col gap-8">
+              {visibleScanSources.map((source) => (
                 <div className="scan-row" key={source.id}>
                   <div className={cls("scan-icon", source.kind === "opencode_account" ? "violet" : source.kind === "local_runtime" ? "green" : "")}>
                     {source.kind === "opencode_account" ? <ShieldCheck size={16} /> : source.kind === "local_runtime" ? <HardDrive size={16} /> : <KeyRound size={16} />}
@@ -382,11 +543,14 @@ export function AiProvidersPanel({ bootstrap, dashboard, onRefresh }: { bootstra
               ))}
             </div>
           )}
+          {localScanCount ? <div className="small muted mt-8">Also detected {localScanCount} local runtime{localScanCount === 1 ? "" : "s"} — manage below under Local AI &amp; smaller models.</div> : null}
           {scan.notes.length ? (
-            <div className="banner info mt-12"><CircleAlert size={15} /><div>{scan.notes.map((n) => <div key={n}>{n}</div>)}</div></div>
+            <div className="banner info mt-10"><CircleAlert size={15} /><div>{scan.notes.map((n) => <div key={n}>{n}</div>)}</div></div>
           ) : null}
         </section>
       ) : null}
+
+      <LocalAiPanel onRefresh={onRefresh} refreshHub={() => load(false)} />
 
       <div className="grid-2 mb-16">
         {roles.map((role) => {
@@ -497,9 +661,10 @@ export function AiProvidersPanel({ bootstrap, dashboard, onRefresh }: { bootstra
         >
           <div className="guide-steps">
             <div className="guide-step"><span className="gs-num">1</span><div><b>Spring-loaded scan</b><p>Opening this page scans connected OpenCode accounts, environment API keys, Ollama and LM Studio. With no provider yet, the best source is connected as <b>Main AI</b> automatically.</p></div></div>
-            <div className="guide-step"><span className="gs-num">2</span><div><b>Main AI orchestrates, AEDi does the work</b><p>Main AI answers you. AEDi inherits the same model unless you assign a separate provider/model to it in the role cards below. Use the scan buttons to connect more accounts.</p></div></div>
+            <div className="guide-step"><span className="gs-num">2</span><div><b>Main AI orchestrates, the Agent does the work</b><p>Main AI answers questions and hands hands-on workloads to the Agent (secondary AI) using the AEDi role model. Assign a separate provider/model to AEDi — a local or small model works great for agent workloads — or leave it empty to inherit Main AI.</p></div></div>
             <div className="guide-step"><span className="gs-num">3</span><div><b>Add tools and Ionity knowledge</b><p>Switch to <b>MCP Tools</b> to connect connectors (Filesystem, Memory graph, GitHub…) and <b>Ionity Index</b> to sync official brand, sites, assets and Policy 986 AED facts.</p></div></div>
-            <div className="guide-step"><span className="gs-num">4</span><div><b>Test, then use</b><p>Press <b>Test</b> on a role or provider to send a one-word prompt. Keys stay encrypted in your vault; OpenCode account tokens are never copied.</p></div></div>
+            <div className="guide-step"><span className="gs-num">4</span><div><b>Local AI &amp; smaller models</b><p>Scroll to <b>Local AI &amp; smaller models</b> to connect Ollama, LM Studio, llama.cpp, vLLM or Jan — or pull a small model like llama3.2:1b or qwen2.5:1.5b with one click. No API key, fully offline after download.</p></div></div>
+            <div className="guide-step"><span className="gs-num">5</span><div><b>Test, then use</b><p>Press <b>Test</b> on a role or provider to send a one-word prompt. Keys stay encrypted in your vault; OpenCode account tokens are never copied.</p></div></div>
           </div>
         </Modal>
       ) : null}
@@ -507,7 +672,7 @@ export function AiProvidersPanel({ bootstrap, dashboard, onRefresh }: { bootstra
       {addOpen ? (
         <Modal
           title="Add an AI provider"
-          subtitle="Paste an API key or connect a local OpenAI-compatible server. Keys are stored encrypted in your vault."
+          subtitle="Paste an API key, or pick a local runtime (Ollama, LM Studio, llama.cpp, vLLM, Jan) to run smaller models on this PC. Keys are stored encrypted in your vault."
           icon={<KeyRound size={18} />}
           size="md"
           onClose={() => setAddOpen(false)}
@@ -557,6 +722,364 @@ export function AiProvidersPanel({ bootstrap, dashboard, onRefresh }: { bootstra
           </form>
         </Modal>
       ) : null}
+    </div>
+  );
+}
+
+
+const DB_KINDS = [
+  { id: "postgres", label: "PostgreSQL", hint: "postgres://user:pass@host:5432/db" },
+  { id: "mysql", label: "MySQL / MariaDB", hint: "mysql://user:pass@host:3306/db" },
+  { id: "mssql", label: "SQL Server", hint: "sqlserver://user:pass@host:1433/db" },
+  { id: "mongodb", label: "MongoDB", hint: "mongodb://user:pass@host:27017/db" },
+  { id: "redis", label: "Redis", hint: "redis://:pass@host:6379/0" },
+  { id: "sqlite", label: "SQLite file", hint: "C:\\path\\to\\data.db" },
+];
+
+function guessDbKind(name: string): string {
+  const n = name.toUpperCase();
+  if (n.includes("POSTGRES") || n.includes("PG")) return "postgres";
+  if (n.includes("MYSQL") || n.includes("MARIA")) return "mysql";
+  if (n.includes("MONGO")) return "mongodb";
+  if (n.includes("REDIS")) return "redis";
+  if (n.includes("MSSQL") || n.includes("SQLSERVER")) return "mssql";
+  if (n.includes("SQLITE")) return "sqlite";
+  return "postgres";
+}
+
+function EnvironmentPanel({ bootstrap, onRefresh, onGoProviders }: { bootstrap: Bootstrap; onRefresh: () => Promise<void>; onGoProviders: () => void }) {
+  const toast = useToast();
+  const [scan, setScan] = useState<EnvScanResult | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [busyKey, setBusyKey] = useState<string | null>(null);
+  const [dbTests, setDbTests] = useState<Record<string, { ok: boolean; message: string }>>({});
+  const [editId, setEditId] = useState<string | null>(null);
+  const [showDbForm, setShowDbForm] = useState(false);
+  const [dbName, setDbName] = useState("");
+  const [dbKind, setDbKind] = useState("postgres");
+  const [dbDsn, setDbDsn] = useState("");
+  const [dbReadOnly, setDbReadOnly] = useState(true);
+
+  const load = useCallback(async () => {
+    setLoading(true);
+    try {
+      setScan(await api.envScan());
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setLoading(false);
+    }
+  }, [toast]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const kindHint = DB_KINDS.find((k) => k.id === dbKind)?.hint ?? "postgres://user:pass@host:5432/db";
+
+  const importEnvKey = async (name: string, providerId: string) => {
+    setBusyKey(`env:${name}`);
+    try {
+      const conn = await api.connectAiSource(`env:${name}:${providerId}`);
+      toast("success", `${conn.label} imported into your encrypted vault with ${conn.models.length} models.`);
+      await load();
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const importEnvDb = async (envVar: string) => {
+    setBusyKey(`dbimport:${envVar}`);
+    try {
+      const short = envVar.replace(/_(DATABASE_URL|DB_URL|DSN|CONNECTION_STRING|URL|URI)$/i, "").toLowerCase() || "database";
+      const saved = await api.importEnvDb(envVar, short, guessDbKind(envVar));
+      toast("success", `${saved.name} imported — credentials encrypted; Agent runs receive it only as an environment variable.`);
+      await load();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const saveDb = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!dbName.trim()) { toast("error", "Give this database connection a short name."); return; }
+    if (!editId && !dbDsn.trim()) { toast("error", "Enter the database DSN or connection string."); return; }
+    setBusyKey("dbsave");
+    try {
+      const saved = await api.saveDbProfile({ id: editId, name: dbName.trim(), kind: dbKind, dsn: dbDsn.trim() || null, read_only: dbReadOnly, enabled: true });
+      toast("success", `${saved.name} saved to your encrypted vault (${saved.dsn_hint}).`);
+      setEditId(null);
+      setShowDbForm(false);
+      setDbName("");
+      setDbDsn("");
+      setDbReadOnly(true);
+      await load();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const testDb = async (id: string) => {
+    setBusyKey(`dbtest:${id}`);
+    try {
+      const res = await api.testDbProfile(id);
+      setDbTests((prev) => ({ ...prev, [id]: { ok: res.ok, message: `${res.message} (${res.latency_ms} ms)` } }));
+    } catch (err) {
+      setDbTests((prev) => ({ ...prev, [id]: { ok: false, message: err instanceof Error ? err.message : String(err) } }));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const removeDb = async (id: string, name: string) => {
+    if (!window.confirm(`Remove database profile “${name}” from your encrypted vault?`)) return;
+    setBusyKey(`dbdel:${id}`);
+    try {
+      await api.deleteDbProfile(id);
+      toast("success", `${name} removed.`);
+      await load();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const toggleDb = async (id: string, enabled: boolean) => {
+    setBusyKey(`dbtoggle:${id}`);
+    try {
+      await api.toggleDbProfile(id, enabled);
+      await load();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusyKey(null);
+    }
+  };
+
+  const startEdit = (profile: { id: string; name: string; kind: string; read_only: boolean }) => {
+    setEditId(profile.id);
+    setShowDbForm(true);
+    setDbName(profile.name);
+    setDbKind(profile.kind);
+    setDbDsn("");
+    setDbReadOnly(profile.read_only);
+    window.setTimeout(() => document.getElementById("db-dsn")?.focus(), 60);
+  };
+
+  const clis = scan?.cli ?? [];
+  const foundClis = clis.filter((c) => c.found);
+  const missingClis = clis.filter((c) => !c.found);
+  const envKeys = scan?.env_keys ?? [];
+  const envDbs = scan?.databases ?? [];
+  const profiles = scan?.db_profiles ?? [];
+  const localAi = scan?.local_ai ?? [];
+
+  return (
+    <div className="page fade-in env-page">
+      <div className="page-head">
+        <div>
+          <div className="eyebrow"><Database size={13} /> Connections · Environment</div>
+          <h1 className="page-title" style={{ marginTop: 6 }}>Environment</h1>
+          <p className="page-sub">CLIs, API keys and databases already on this PC. Secrets are stored encrypted in your vault and passed to Agent runs only as environment variables — never shown raw or logged.</p>
+        </div>
+        <div className="row wrap gap-8" style={{ flex: "none", justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-secondary" onClick={() => void load()} disabled={loading}>
+            {loading ? <span className="spinner" /> : <RefreshCw size={15} />} Re-scan environment
+          </button>
+        </div>
+      </div>
+
+      {loading && !scan ? (
+        <div className="card card-pad row muted" style={{ gap: 8 }}><Spinner /> Scanning CLIs, environment variables, local AI and databases…</div>
+      ) : (
+        <>
+          <section className="card card-pad mb-16">
+            <div className="card-head">
+              <div>
+                <div className="card-title"><Cpu size={16} /> Local AI on this PC</div>
+                <div className="card-sub">Local runtimes detected on this PC — pull and assign models in AI Providers.</div>
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={onGoProviders}><Cloud size={14} /> Open AI Providers</button>
+            </div>
+            {localAi.length === 0 ? (
+              <div className="small muted">No local runtimes were scanned yet.</div>
+            ) : (
+              <div className="row wrap gap-8">
+                {localAi.map((info) => (
+                  <span key={info.id} className={cls("badge", info.online ? "badge-green" : "")}>
+                    {info.name}: {info.online ? `${info.models.length ? `${info.models.length} model${info.models.length === 1 ? "" : "s"}` : "running"}` : "not detected"}
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="grid-2 mb-16">
+            <section className="card section-card">
+              <div className="card-title mb-8"><Terminal size={16} /> CLI tools on PATH <span className="badge" style={{ marginLeft: 6 }}>{foundClis.length} found</span></div>
+              {foundClis.length === 0 ? (
+                <div className="local-ai-empty">No developer CLIs from the tracked list were found on PATH. Agent runs can still use any other command already on PATH.</div>
+              ) : (
+                <div className="col gap-6">
+                  {foundClis.map((c) => (
+                    <div key={c.name} className="env-row compact">
+                      <div className="grow">
+                        <div className="row wrap gap-6">
+                          <span className="strong" style={{ fontSize: 13 }}>{c.label}</span>
+                          <span className={cls("badge", c.authenticated ? "badge-green" : "badge-amber")}>{c.authenticated ? "Ready" : "Sign-in needed"}</span>
+                        </div>
+                        {c.path ? <div className="small muted mono env-path" title={c.path}>{c.path}</div> : <div className="small muted mt-4">{c.detail}</div>}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {missingClis.length > 0 ? <div className="env-missing">Not found: {missingClis.map((c) => c.label).join(" · ")}</div> : null}
+              <div className="small muted mt-10">Agent runs inherit these CLIs on PATH; keys detected on the right can be imported into your encrypted vault.</div>
+            </section>
+
+            <section className="card section-card">
+              <div className="card-title mb-8"><KeyRound size={16} /> API keys in your environment <span className="badge" style={{ marginLeft: 6 }}>{envKeys.length} detected</span></div>
+              {envKeys.length === 0 ? (
+                <div className="local-ai-empty">No AI API key environment variables (ANTHROPIC_API_KEY, OPENAI_API_KEY, GEMINI_API_KEY, DEEPSEEK_API_KEY…) in this process. Launch Fusion from a shell that exports them, or paste keys in AI Providers.</div>
+              ) : (
+                <div className="col gap-8">
+                  {envKeys.map((k) => (
+                    <div key={k.name} className="env-row">
+                      <div className="grow">
+                        <div className="row wrap gap-6">
+                          <span className="strong mono" style={{ fontSize: 12.5 }}>{k.name}</span>
+                          <span className="badge">{k.masked}</span>
+                          {k.provider_id ? <span className="badge badge-blue">{k.provider_id}</span> : null}
+                        </div>
+                        <div className="small muted mt-4">Source: {k.source} · masked only; never shown raw</div>
+                      </div>
+                      {k.provider_id ? (
+                        <button type="button" className="btn btn-secondary btn-sm" disabled={!!busyKey} onClick={() => void importEnvKey(k.name, k.provider_id!)}>
+                          {busyKey === `env:${k.name}` ? <span className="spinner" /> : <KeyRound size={13} />} Import to vault
+                        </button>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {scan?.env_files?.length ? (
+                <div className="small muted mt-10">Env files found (not read automatically): <span className="mono">{scan.env_files.join(", ")}</span></div>
+              ) : null}
+            </section>
+          </div>
+
+          <section className="card section-card mb-16">
+            <div className="row-between mb-6" style={{ alignItems: "center" }}>
+              <div className="card-title"><Database size={16} /> Databases <span className="badge" style={{ marginLeft: 6 }}>{profiles.length} saved</span></div>
+              {!showDbForm ? (
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditId(null); setDbName(""); setDbDsn(""); setDbReadOnly(true); setShowDbForm(true); }}><Plus size={13} /> Add database</button>
+              ) : null}
+            </div>
+            <div className="section-desc">DSNs are encrypted in your vault and injected into Agent runs only as <span className="mono">IONITY_DB_&lt;NAME&gt;_URL</span> / <span className="mono">IONITY_DATABASE_URL</span> env vars. Read-only profiles ask the Agent before writes.</div>
+
+            {profiles.length === 0 ? (
+              <div className="local-ai-empty mt-10">No database profiles yet. Add a connection string or import a detected <span className="mono">*_DATABASE_URL</span> below.</div>
+            ) : (
+              <div className="col gap-8 mt-12">
+                {profiles.map((profile) => (
+                  <div key={profile.id} className="env-row">
+                    <div className="grow">
+                      <div className="row wrap gap-6">
+                        <span className="strong" style={{ fontSize: 13.5 }}>{profile.name}</span>
+                        <span className="badge badge-blue">{profile.kind}</span>
+                        {profile.read_only ? <span className="badge badge-green">Read-only</span> : <span className="badge badge-amber">Writable</span>}
+                        <span className="mono small muted">{profile.dsn_hint}</span>
+                      </div>
+                      {dbTests[profile.id] ? <div className={cls("banner mt-8", dbTests[profile.id].ok ? "success" : "error")} style={{ padding: "6px 10px", fontSize: 12 }}>{dbTests[profile.id].ok ? <Check size={13} /> : <CircleAlert size={13} />}<span>{dbTests[profile.id].message}</span></div> : null}
+                    </div>
+                    <div className="row gap-6" style={{ flex: "none", alignItems: "center" }}>
+                      <Toggle checked={profile.enabled} onChange={(v) => void toggleDb(profile.id, v)} disabled={busyKey === `dbtoggle:${profile.id}`} label={`Enable ${profile.name} for Agent runs`} />
+                      <button type="button" className="btn btn-secondary btn-sm" disabled={!!busyKey} onClick={() => void testDb(profile.id)}>
+                        {busyKey === `dbtest:${profile.id}` ? <span className="spinner" /> : <Zap size={13} />} Test
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" disabled={!!busyKey} onClick={() => startEdit(profile)}>Edit</button>
+                      <button type="button" className="icon-btn danger" title="Remove profile" disabled={!!busyKey} onClick={() => void removeDb(profile.id, profile.name)}><Trash2 size={14} /></button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {envDbs.length > 0 ? (
+              <div className="mt-12">
+                <div className="canvas-section-label">Detected database variables <span className="badge" style={{ marginLeft: 6 }}>{envDbs.length}</span></div>
+                <div className="col gap-8 mt-6">
+                  {envDbs.map((k) => (
+                    <div key={k.name} className="env-row">
+                      <div className="grow">
+                        <div className="row wrap gap-6">
+                          <span className="strong mono" style={{ fontSize: 12.5 }}>{k.name}</span>
+                          <span className="badge">{k.masked}</span>
+                          <span className="badge">{guessDbKind(k.name)}</span>
+                        </div>
+                        <div className="small muted mt-4">Source: {k.source} · import copies it encrypted into your vault; the variable itself is never displayed.</div>
+                      </div>
+                      <button type="button" className="btn btn-primary btn-sm" disabled={!!busyKey} onClick={() => void importEnvDb(k.name)}>
+                        {busyKey === `dbimport:${k.name}` ? <span className="spinner" /> : <Plus size={13} />} Import to vault
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            {(showDbForm || editId) ? (
+            <form className="db-form mt-10" onSubmit={saveDb}>
+              <div className="row-between" style={{ marginBottom: 8 }}>
+                <div className="card-title" style={{ fontSize: 13.5 }}>{editId ? "Edit database profile (leave DSN blank to keep the current one)" : "Add a database connection"}</div>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setEditId(null); setDbName(""); setDbDsn(""); setDbReadOnly(true); setShowDbForm(false); }}>Cancel</button>
+              </div>
+              <div className="form-grid" style={{ gridTemplateColumns: "1fr 1fr" }}>
+                <div className="field">
+                  <label className="field-label" htmlFor="db-name">Name</label>
+                  <input id="db-name" className="input" value={dbName} onChange={(e) => setDbName(e.target.value)} placeholder="e.g. production-pg (read-only)" disabled={busyKey === "dbsave"} autoComplete="off" />
+                </div>
+                <div className="field">
+                  <label className="field-label" htmlFor="db-kind">Engine</label>
+                  <select id="db-kind" className="select" value={dbKind} onChange={(e) => setDbKind(e.target.value)} disabled={busyKey === "dbsave"}>
+                    {DB_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div className="field mt-8">
+                <label className="field-label" htmlFor="db-dsn">DSN or connection string</label>
+                <input id="db-dsn" className="input mono" style={{ fontSize: 12.5 }} type="password" value={dbDsn} onChange={(e) => setDbDsn(e.target.value)} placeholder={editId ? "Leave blank to keep the stored DSN" : kindHint} disabled={busyKey === "dbsave"} autoComplete="off" />
+                <div className="field-hint">Encrypted in your vault; masked hints only are shown afterwards. For SQLite, paste the full path to the .db file. The Agent can reach it via the injected env variable during runs.</div>
+              </div>
+              <div className="row wrap gap-12 mt-8" style={{ alignItems: "center" }}>
+                <label className="row gap-6 small" style={{ cursor: "pointer" }}>
+                  <input type="checkbox" checked={dbReadOnly} onChange={(e) => setDbReadOnly(e.target.checked)} disabled={busyKey === "dbsave"} /> Read-only profile — Agent asks before any write
+                </label>
+                <span className="grow" />
+                <button type="submit" className="btn btn-primary btn-sm" disabled={busyKey === "dbsave"}>
+                  {busyKey === "dbsave" ? <span className="spinner" /> : <Plus size={13} />} {editId ? "Update profile" : "Save database profile"}
+                </button>
+              </div>
+            </form>
+            ) : null}
+          </section>
+
+          {scan?.notes?.length ? (
+            <div className="banner info"><CircleAlert size={15} /><div>{scan.notes.map((n) => <div key={n}>{n}</div>)}</div></div>
+          ) : null}
+          <div className="banner info mt-12">
+            <ShieldCheck size={16} />
+            <span><b>Secrets stay hidden.</b> Masked values only are shown here; raw API keys and DSNs live in your AES-256-GCM vault and reach Agent runs only as environment variables ({bootstrap.settings.agent_permission_mode || "balanced"} permissions).</span>
+          </div>
+        </>
+      )}
     </div>
   );
 }

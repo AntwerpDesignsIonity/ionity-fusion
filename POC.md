@@ -127,3 +127,19 @@ same features; Windows-only NSIS installer branding does not apply on Linux.
 - `docs/ARCHITECTURE.md`, `docs/SECURITY.md`, `docs/LEGAL.md`, `docs/BUILD.md`.
 - `docs/RELEASE_NOTES_v1.0.0.md` — release notes.
 - `NEXT_STEPS.md` — the prioritised roadmap to move from POC to production.
+
+
+## 6. Post-release update — what else is proven
+
+- **Delegation:** `looks_like_workload` unit tests (Rust) verify hands-on verbs delegate to the Agent while pure questions stay read-only with Main AI; the Chat UI shows a delegated badge and returns the secondary model label.
+- **Local & small AI:** Local AI panel scans 5 runtimes, shows models, assigns roles; Ollama pull runs through the local CLI; provider presets extended in backend and UI.
+- **Device-key vault:** 35 Rust tests pass including DPAPI wrap/unwrap roundtrip, DSN masking/slug/parsing, delegation. Smoke covers default-OFF onboarding, wrong-passphrase rejection, device-key unlock after manual Lock, and switching passphrase login in Settings → Vault & privacy.
+- **Environment:** a SQLite profile saved via the Environment tab is stored encrypted, never shown raw, tested, and removed; env keys stay masked until imported.
+- **ML folder:** `publish_ml_folder` writes and indexes `INDEX.json`, `vectors.jsonl`, `memories.json`, `frames/*` under `<workspace>/ml/` and runs on unlock + every 30s; verified from the AEDi Learning UI.
+- **Browser:** all 12 platform tiles expose Connect-for-AI automation; Google Workspace tiles prompt for OAuth client keys.
+- **References PDF:** generated from live Index APIs at build time; includes every public site/profile/public repo and counts-only private repos, visual gallery sample, logos, licences, markets, security systems and Microsoft public/pending split.
+- **Honest limits unchanged:** remote OAuth/MCP accounts and Google/Firebase live sign-in were not completed against real accounts; the Microsoft Partner Center public URL/store listings are login-gated/pending; Windows binaries remain unsigned; Linux GUI runtime was not launched (headless container build).
+
+- **GUI cleanup & clean side file tree:** collapsible folder tree in Canvas → Files and the navigation drawer (chevrons, icons, indentation, selected highlight, remembered expansion, search auto-expand); project-only view with one AI ML folder link; RAG index excludes generated `ml/` artifacts.
+- **Orchestration & handoff sync:** Main AI → Agent delegation is ON by default, shared thread/workspace/memory context with mode-labelled history and HANDOFF SYNC prompt block; Chat has an **Orchestration ON/OFF** pill, delegated badge/toast and per-reply **Hand off to Agent / Hand off to Main AI**.
+- **Automation recipes:** six one-click scheduled automations in AEDi → Automation creating real Chat tasks (daily briefing, work log, weekly health check, secrets/dependency sweep, backup reminder, AI memory review) — verified end-to-end in smoke.

@@ -1,23 +1,21 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import {
-  BrainCircuit,
-  FolderOpen,
-  FileText,
-  Globe,
-  House,
-  Lock,
-  MessageSquare,
-  Minus,
-  PanelLeftClose,
-  Plug,
-  Settings,
-  Square,
-  X,
-  type LucideIcon,
-} from "lucide-react";
-import type { Bootstrap, Dashboard, ViewId } from "../lib/types";
+import { FolderOpen, FileText, Minus, PanelLeftClose, Square, X } from "lucide-react";
+import { api } from "../lib/api";
+import type { Bootstrap, Dashboard, TreeEntry, ViewId } from "../lib/types";
 import { cls, truncate } from "../lib/format";
+import { FileTree, isCleanTreePath, type FileTreeInput } from "./FileTree";
+import {
+  IonAedi,
+  IonBrowser,
+  IonChat,
+  IonConnections,
+  IonHome,
+  IonLock,
+  IonSearch,
+  IonSettings,
+  IonWorkspace,
+} from "./icons";
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
@@ -58,12 +56,12 @@ export function TitleBar({ context, onSettings, onBrowser }: { context: string; 
       <div className="titlebar-controls">
         {onBrowser ? (
           <button type="button" className="win-btn" onClick={onBrowser} aria-label="In-app Browser" title="In-app Browser — Canva, Google, GitHub and more">
-            <Globe size={15} />
+            <IonBrowser size={16} />
           </button>
         ) : null}
         {onSettings ? (
           <button type="button" className="win-btn" onClick={onSettings} aria-label="Settings" title="Settings">
-            <Settings size={15} />
+            <IonSettings size={16} />
           </button>
         ) : null}
         <button type="button" className="win-btn" onClick={minimize} aria-label="Minimize" title="Minimize">
@@ -83,16 +81,16 @@ export function TitleBar({ context, onSettings, onBrowser }: { context: string; 
 interface NavDef {
   id: ViewId;
   label: string;
-  icon: LucideIcon;
+  icon: (props: { size?: number }) => ReactElement;
 }
 
 const PRIMARY_NAV: NavDef[] = [
-  { id: "home", label: "Home", icon: House },
-  { id: "chat", label: "Chat", icon: MessageSquare },
-  { id: "workspace", label: "Workspace", icon: FolderOpen },
-  { id: "aedi", label: "AEDi", icon: BrainCircuit },
-  { id: "connectors", label: "Connections", icon: Plug },
-  { id: "settings", label: "Settings", icon: Settings },
+  { id: "home", label: "Home", icon: (p) => <IonHome {...p} /> },
+  { id: "chat", label: "Chat", icon: (p) => <IonChat {...p} /> },
+  { id: "workspace", label: "Workspace", icon: (p) => <IonWorkspace {...p} /> },
+  { id: "aedi", label: "AEDi", icon: (p) => <IonAedi {...p} /> },
+  { id: "connectors", label: "Connections", icon: (p) => <IonConnections {...p} /> },
+  { id: "settings", label: "Settings", icon: (p) => <IonSettings {...p} /> },
 ];
 
 export function Sidebar({
@@ -121,6 +119,36 @@ export function Sidebar({
   onOpenBrowser?: () => void;
 }) {
   const workspace = dashboard?.workspace ?? null;
+  const [tree, setTree] = useState<TreeEntry[]>([]);
+  const [treeQuery, setTreeQuery] = useState("");
+  const [treeLoading, setTreeLoading] = useState(false);
+  const [treeError, setTreeError] = useState("");
+
+  // Side folder tree: lazily load the workspace tree whenever the drawer opens or the folder changes.
+  useEffect(() => {
+    if (!open || !workspace?.path) {
+      setTree([]);
+      setTreeQuery("");
+      setTreeError("");
+      return;
+    }
+    let cancelled = false;
+    setTreeLoading(true);
+    setTreeError("");
+    api.workspaceTree(workspace.path)
+      .then((entries) => { if (!cancelled) setTree(entries); })
+      .catch((err) => { if (!cancelled) setTreeError(err instanceof Error ? err.message : String(err)); })
+      .finally(() => { if (!cancelled) setTreeLoading(false); });
+    return () => { cancelled = true; };
+  }, [open, workspace?.path]);
+
+  const treeInputs = useMemo<FileTreeInput<unknown>[]>(
+    () => tree
+      .filter((entry) => isCleanTreePath(entry.relative_path, entry.name))
+      .map((entry) => ({ path: entry.relative_path, name: entry.name, isDir: entry.is_dir })),
+    [tree],
+  );
+
   const activeView: ViewId = view === "memory" ? "workspace" : view;
   const counts: Partial<Record<ViewId, string>> = {
     workspace: dashboard && dashboard.memories > 0 ? `${dashboard.memories} mem` : undefined,
@@ -141,35 +169,67 @@ export function Sidebar({
         </button>
       </div>
 
-      <div className="workspace-card">
-        <div className="wc-label">
+      <div className="workspace-card compact">
+        <div className="wc-row">
           <span className={cls("status-dot", workspace ? "green" : "")} />
-          {workspace ? "Active workspace" : "No workspace open"}
+          <div className="grow" style={{ minWidth: 0 }}>
+            <div className="wc-name small" title={workspace?.name ?? "No folder open"}>
+              <IonWorkspace size={14} /> {workspace ? workspace.name : "No folder open"}
+            </div>
+            <div className="wc-path" title={workspace?.path ?? "Folders are optional"}>
+              {workspace ? workspace.path : "Optional — Chat, Canvas, Browser and Agent work without a folder."}
+            </div>
+          </div>
+          {workspace ? (
+            <button type="button" className="icon-btn bordered" title="Open .ionity.ai folder memory" aria-label="Open folder memory" onClick={onOpenRootNote}>
+              <FileText size={14} />
+            </button>
+          ) : null}
+          <button
+            type="button"
+            className={cls("icon-btn", "bordered")}
+            title={workspace ? "Switch folder" : "Open a folder (optional)"}
+            aria-label={workspace ? "Switch folder" : "Open folder"}
+            onClick={onOpenFolder}
+            disabled={opening}
+          >
+            {opening ? <span className="spinner" /> : <FolderOpen size={14} />}
+          </button>
         </div>
+
         {workspace ? (
-          <>
-            <div className="wc-name"><FolderOpen size={15} /> {workspace.name}</div>
-            <div className="wc-path" title={workspace.path}>{workspace.path}</div>
-            <div className="wc-actions">
-              <button type="button" className="btn btn-soft btn-sm grow" onClick={onOpenFolder} disabled={opening}>
-                {opening ? <span className="spinner" /> : <FolderOpen size={14} />} Open folder
-              </button>
-              <button type="button" className="icon-btn bordered" title="Open .ionity.ai folder memory" onClick={onOpenRootNote}>
-                <FileText size={15} />
-              </button>
+          <div className="wc-tree">
+            <div className="wc-tree-search">
+              <IonSearch size={13} />
+              <input
+                value={treeQuery}
+                onChange={(e) => setTreeQuery(e.target.value)}
+                placeholder="Search this folder…"
+                aria-label="Search files in the workspace"
+                spellCheck={false}
+              />
+              {treeQuery ? <button type="button" onClick={() => setTreeQuery("")} aria-label="Clear folder search"><X size={12} /></button> : null}
             </div>
-          </>
-        ) : (
-          <>
-            <div className="wc-name">Give AEDi a folder</div>
-            <div className="wc-path">Every folder you open gets an append-only .ionity.ai memory.</div>
-            <div className="wc-actions">
-              <button type="button" className="btn btn-primary btn-sm btn-block" onClick={onOpenFolder} disabled={opening}>
-                {opening ? <span className="spinner" /> : <FolderOpen size={14} />} Open folder
-              </button>
+            <div className="wc-tree-list">
+              {treeLoading ? (
+                <div className="wc-tree-note row gap-6"><span className="spinner" style={{ width: 11, height: 11, borderWidth: 1.5 }} /> Loading files…</div>
+              ) : treeError ? (
+                <div className="wc-tree-note">{treeError}</div>
+              ) : (
+                <FileTree
+                  items={treeInputs}
+                  search={treeQuery}
+                  defaultExpandDepth={0}
+                  storageKey={`fusion.filetree.side.${workspace.path}`}
+                  className="wc-tree-tree"
+                  emptyLabel="No project files yet."
+                  renderFileIcon={() => <FileText size={12} />}
+                  onOpenFile={() => { onNavigate("workspace"); onClose(); }}
+                />
+              )}
             </div>
-          </>
-        )}
+          </div>
+        ) : null}
       </div>
 
       <nav className="nav" aria-label="Main">
@@ -177,7 +237,7 @@ export function Sidebar({
           const Icon = item.icon;
           return (
             <button key={item.id} type="button" className={cls("nav-item", activeView === item.id && "active")} onClick={() => { onNavigate(item.id); onClose(); }}>
-              <Icon size={17} />
+              <Icon size={18} />
               <span>{item.label}</span>
               {counts[item.id] ? <span className="nav-count">{counts[item.id]}</span> : null}
             </button>
@@ -186,19 +246,19 @@ export function Sidebar({
       </nav>
 
       <div className="sidebar-foot">
-        <div className="engine-pill" title={engine?.note ?? "Checking OpenCode engine"}>
+        <div className="engine-pill" title={engine?.note ?? "Checking the AI engine"}>
           <span className={cls("status-dot", engine ? (engine.available ? "green" : "amber") : "")} />
           <span className="grow ellipsis">
-            {engine ? (engine.available ? <><b>OpenCode</b> engine ready</> : <><b>Engine</b> needs attention</>) : "Checking engine…"}
+            {engine ? (engine.available ? <><b>AI</b> engine ready</> : <><b>Engine</b> needs attention</>) : "Checking engine…"}
           </span>
         </div>
         {onOpenBrowser ? (
           <button type="button" className="btn btn-soft btn-sm btn-block" onClick={() => { onClose(); onOpenBrowser(); }}>
-            <Globe size={14} /> In-app Browser
+            <IonBrowser size={15} /> In-app Browser
           </button>
         ) : null}
         <button type="button" className="btn btn-secondary btn-sm btn-block" onClick={() => { onClose(); onLock(); }}>
-          <Lock size={14} /> Lock vault
+          <IonLock size={15} /> Lock vault
         </button>
         <div className="foot-meta">
           <span>v{bootstrap.app_version}</span>

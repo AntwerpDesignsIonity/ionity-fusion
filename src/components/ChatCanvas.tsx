@@ -19,9 +19,10 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { CanvasNode, CanvasOverview, ChatSession, CliResult, LocalFileView } from "../lib/types";
+import type { CanvasFileEntry, CanvasNode, CanvasOverview, ChatSession, CliResult, LocalFileView } from "../lib/types";
 import { basename, cls, formatBytes, truncate } from "../lib/format";
 import { Spinner, useToast } from "./ui";
+import { FileTree, isCleanTreePath, type FileTreeInput } from "./FileTree";
 
 export interface CanvasFileTarget {
   path: string;
@@ -180,6 +181,12 @@ function layoutGraph(baseNodes: CanvasNode[], baseEdges: { from: string; to: str
   return { positioned, byId, edgeList: visibleEdges, labelFor, chatCount };
 }
 
+/** Canvas "Files" shows only real project files: raw .ionity.ai notes and generated ML artifacts
+ *  stay out of the tree (notes have their own link/citations; the ML folder has its own quick link). */
+function isMainCanvasFile(file: { name: string; relative_path: string }): boolean {
+  return isCleanTreePath(file.relative_path, file.name);
+}
+
 export function ChatCanvas({
   workspacePath,
   workspaceName,
@@ -212,17 +219,14 @@ export function ChatCanvas({
   const [cliEntries, setCliEntries] = useState<{ id: number; command: string; result?: CliResult; error?: string; running: boolean }[]>([]);
 
   const inPreview = previewLoading || !!preview || !!previewError;
+  const selectedRelativePath = preview?.relative_path ?? null;
   const isWindows = !!workspacePath && /^[A-Za-z]:/.test(workspacePath);
 
   const loadOverview = useCallback(async (showSpinner: boolean) => {
-    if (!workspacePath) {
-      setOverview(null);
-      return;
-    }
     if (showSpinner) setLoadingOverview(true);
     setOverviewError("");
     try {
-      setOverview(await api.getCanvasOverview(workspacePath));
+      setOverview(await api.getCanvasOverview(workspacePath ?? null));
     } catch (err) {
       setOverviewError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -239,11 +243,13 @@ export function ChatCanvas({
     void loadOverview(true);
   }, [workspacePath, loadOverview]);
 
-  // Refresh file/image lists when the chat produces new artifacts.
+  // Refresh file/image lists when the chat produces new artifacts (works with or without a folder).
   useEffect(() => {
-    if (!workspacePath) return;
     void loadOverview(false);
   }, [session?.messages.length, workspacePath, loadOverview]);
+
+  // Without a folder, Canvas works from Fusion's downloads / pasted / captures folder.
+  const canvasRoot = workspacePath || overview?.workspace_path || overview?.downloads_dir || null;
 
   const openPreview = useCallback(async (path: string) => {
     setPreviewLoading(true);
@@ -331,13 +337,13 @@ export function ChatCanvas({
 
   const runCommand = async (override?: string) => {
     const command = (override ?? cliCmd).trim();
-    if (!command || cliBusy || !workspacePath) return;
+    if (!command || cliBusy || !canvasRoot) return;
     const id = Date.now();
     setCliCmd("");
     setCliBusy(true);
     setCliEntries((prev) => [{ id, command, running: true }, ...prev].slice(0, 12));
     try {
-      const result = await api.runLocalCli(command, workspacePath);
+      const result = await api.runLocalCli(command, canvasRoot);
       setCliEntries((prev) => prev.map((entry) => entry.id === id ? { ...entry, running: false, result } : entry));
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
@@ -353,9 +359,9 @@ export function ChatCanvas({
   };
 
   const openSystemTerminal = async () => {
-    if (!workspacePath) return;
+    if (!canvasRoot) return;
     try {
-      await api.openTerminal(workspacePath);
+      await api.openTerminal(canvasRoot);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
     }
@@ -376,10 +382,15 @@ export function ChatCanvas({
   }, [session]);
 
   const filteredFiles = useMemo(() => {
-    const list = overview?.files ?? [];
+    const list = (overview?.files ?? []).filter(isMainCanvasFile);
     const query = search.trim().toLowerCase();
     return query ? list.filter((f) => f.relative_path.toLowerCase().includes(query)) : list;
   }, [overview, search]);
+  const mainFileCount = useMemo(() => (overview?.files ?? []).filter(isMainCanvasFile).length, [overview]);
+  const treeInputs = useMemo<FileTreeInput<CanvasFileEntry>[]>(
+    () => filteredFiles.map((file) => ({ path: file.relative_path, name: file.name, isDir: false, data: file })),
+    [filteredFiles],
+  );
 
   const graph = useMemo(() => layoutGraph(overview?.nodes ?? [], overview?.edges ?? [], session), [overview, session]);
   const kindColors: Record<string, string> = {
@@ -401,7 +412,7 @@ export function ChatCanvas({
       <div className="canvas-head">
         <div className="canvas-title">
           <span className="canvas-eyebrow">Canvas</span>
-          <b title={workspacePath ?? ""}>{workspaceName || "No workspace"}</b>
+          <b title={workspacePath ?? overview?.workspace_path ?? overview?.downloads_dir ?? ""}>{workspaceName || overview?.workspace_name || (overview ? "Downloads & chat artifacts" : "No folder open")}</b>
         </div>
         <div className="canvas-head-actions">
           <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => void loadOverview(true)} title="Refresh files and relations" aria-label="Refresh Canvas">
@@ -416,7 +427,7 @@ export function ChatCanvas({
       <div className="canvas-tabs" role="tablist">
         {TABS.map((t) => {
           const Icon = t.icon;
-          const count = t.id === "files" ? overview?.files.length : t.id === "images" ? overview?.images.length : undefined;
+          const count = t.id === "files" ? (overview ? mainFileCount : undefined) : t.id === "images" ? overview?.images.length : undefined;
           return (
             <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={cls("canvas-tab", tab === t.id && "active")} onClick={() => { setTab(t.id); if (t.id !== "files") closePreview(); }}>
               <Icon size={13} /> {t.label}
@@ -495,15 +506,15 @@ export function ChatCanvas({
               </>
             ) : null}
           </div>
-        ) : !workspacePath ? (
-          <div className="canvas-state">
-            <FolderOpen size={26} />
-            <b>Open a folder to fill the Canvas</b>
-            <p className="small muted">Files, images, folder relations and the local CLI appear here once a workspace is open.</p>
-            {onOpenFolder ? <button type="button" className="btn btn-primary btn-sm" onClick={onOpenFolder}><FolderOpen size={14} /> Open a folder</button> : null}
-          </div>
         ) : tab === "files" ? (
           <div className="canvas-tab-body">
+            {!workspacePath ? (
+              <div className="banner info mb-10 canvas-nofolder">
+                <FolderOpen size={14} />
+                <span className="grow"><b>No folder open.</b> Canvas is showing Fusion&apos;s downloads, pasted images, captures and chat artifacts — folders are optional. Open one to add project files and relations.</span>
+                {onOpenFolder ? <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenFolder}>Open folder</button> : null}
+              </div>
+            ) : null}
             {overviewError ? <div className="banner error mb-10"><CircleAlert size={14} /><span>{overviewError}</span></div> : null}
             <div className="canvas-search">
               <Search size={14} />
@@ -544,9 +555,9 @@ export function ChatCanvas({
                 </div>
               </div>
             ) : null}
-            <div className="canvas-section grow">
+            <div className="canvas-section grow canvas-tree-section">
               <div className="canvas-section-label row" style={{ justifyContent: "space-between" }}>
-                <span>All files {overview ? `· ${filteredFiles.length}` : ""}</span>
+                <span>Files {overview ? `· ${filteredFiles.length}` : ""}</span>
                 {loadingOverview ? <span className="row gap-6 small muted"><Spinner /> Scanning…</span> : null}
               </div>
               {!overview && loadingOverview ? (
@@ -555,22 +566,19 @@ export function ChatCanvas({
                 <div className="canvas-state">
                   <FileIcon size={22} />
                   <b>{search ? "No files match that search" : "No files yet"}</b>
-                  <p className="small muted">{search ? "Try a shorter name or clear the search." : "Files in this folder appear here after they are created or indexed."}</p>
+                  <p className="small muted">{search ? "Try a shorter name or clear the search." : workspacePath ? "Files in this folder appear here after they are created or indexed." : "Paste an image into Chat, capture a page with the extension or attach a file — artifacts appear here automatically, no folder needed."}</p>
                 </div>
               ) : (
-                <div className="canvas-file-list">
-                  {filteredFiles.slice(0, 240).map((file) => (
-                    <button key={file.abs_path} type="button" className={cls("canvas-file-row", file.is_note && "note")} title={file.abs_path} onClick={() => void openPreview(file.abs_path)}>
-                      <span className="canvas-file-icon">{fileIcon(file.kind)}</span>
-                      <span className="canvas-file-text">
-                        <b>{file.name}</b>
-                        <small>{file.relative_path}</small>
-                      </span>
-                      <span className="canvas-file-meta">{formatBytes(file.size)}</span>
-                    </button>
-                  ))}
-                  {filteredFiles.length > 240 ? <div className="small muted" style={{ padding: "8px 4px" }}>Showing the first 240 files. Search to narrow the list.</div> : null}
-                </div>
+                <FileTree<CanvasFileEntry>
+                  items={treeInputs}
+                  selectedPath={selectedRelativePath}
+                  defaultExpandDepth={1}
+                  storageKey={`fusion.filetree.canvas.${workspacePath ?? "downloads"}`}
+                  className="canvas-tree"
+                  emptyLabel="No files yet"
+                  renderFileIcon={(file) => fileIcon(file?.kind ?? "text")}
+                  onOpenFile={(file) => { if (file) void openPreview(file.abs_path); }}
+                />
               )}
             </div>
           </div>
@@ -579,8 +587,8 @@ export function ChatCanvas({
             {!overview || overview.images.length === 0 ? (
               <div className="canvas-state">
                 <ImageIcon size={26} />
-                <b>No images in this workspace yet</b>
-                <p className="small muted">Screenshots, diagrams, generated images and other pictures in the folder appear here automatically with their local paths.</p>
+                <b>No images yet</b>
+                <p className="small muted">Paste an image into Chat, capture with the browser extension, or open a folder — screenshots, diagrams and generated images appear here automatically with their local paths.</p>
               </div>
             ) : (
               <>
@@ -612,7 +620,7 @@ export function ChatCanvas({
               <div className="canvas-state">
                 <Network size={26} />
                 <b>No relations yet</b>
-                <p className="small muted">Open or index a folder and save a memory. Folders, folder notes, files, memories and files used in this chat are connected here.</p>
+                <p className="small muted">Open or index a folder and save a memory. Folders, folder notes, files, memories and files used in this chat are connected here — chat artifacts show up even without a folder.</p>
               </div>
             ) : (
               <>
@@ -671,12 +679,12 @@ export function ChatCanvas({
           <div className="canvas-tab-body">
             <div className="canvas-cli-intro">
               <div>
-                <b>Local CLI in {workspaceName || "workspace"}</b>
-                <div className="small muted mono canvas-cwd" title={workspacePath}>{workspacePath}</div>
+                <b>Local CLI in {workspaceName || (workspacePath ? "workspace" : "Downloads & chat folder")}</b>
+                <div className="small muted mono canvas-cwd" title={canvasRoot ?? ""}>{canvasRoot ?? "loading…"}</div>
               </div>
               <div className="row gap-6">
-                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openSystemTerminal()} title="Open a new system terminal window in this workspace"><Terminal size={13} /> System terminal</button>
-                <button type="button" className="btn btn-soft btn-sm" onClick={() => void copyText(overview?.cli_hint ?? workspacePath, "CLI hint")}><Copy size={13} /> Copy hint</button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void openSystemTerminal()} disabled={!canvasRoot} title="Open a new system terminal window here"><Terminal size={13} /> System terminal</button>
+                <button type="button" className="btn btn-soft btn-sm" onClick={() => void copyText(overview?.cli_hint ?? canvasRoot ?? "", "CLI hint")} disabled={!canvasRoot}><Copy size={13} /> Copy hint</button>
               </div>
             </div>
             <div className="canvas-quick-cmds">
@@ -687,11 +695,11 @@ export function ChatCanvas({
             <form className="canvas-cli-form" onSubmit={submitCli}>
               <span className="mono canvas-prompt">$</span>
               <input value={cliCmd} onChange={(e) => setCliCmd(e.target.value)} placeholder={isWindows ? "Type a command, e.g. git diff --stat" : "Type a command, e.g. ls -la"} aria-label="Local command" disabled={cliBusy} />
-              <button type="submit" className="btn btn-primary btn-sm" disabled={cliBusy || !cliCmd.trim()}>
+              <button type="submit" className="btn btn-primary btn-sm" disabled={cliBusy || !cliCmd.trim() || !canvasRoot}>
                 {cliBusy ? <span className="spinner" /> : <Play size={13} />} Run
               </button>
             </form>
-            <p className="small muted canvas-cli-note">Commands run locally in your workspace (60 s limit) and every run is logged to the folder's .ionity.ai memory. The same workspace tools and CLI are available to AEDi and Agent mode in Chat.</p>
+            <p className="small muted canvas-cli-note">Commands run locally in your {workspacePath ? "workspace" : "Fusion download/chat folder"} (60 s limit){workspacePath ? " and every run is logged to the folder's .ionity.ai memory" : ""}. The same tools and CLI are available to AEDi and Agent mode in Chat.</p>
             <div className="canvas-cli-output">
               {cliEntries.length === 0 ? (
                 <div className="canvas-state compact">

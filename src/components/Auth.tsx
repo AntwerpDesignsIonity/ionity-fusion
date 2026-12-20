@@ -111,6 +111,7 @@ export function Onboarding({
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [show, setShow] = useState(false);
+  const [requirePassphrase, setRequirePassphrase] = useState(false);
   const [acceptLegal, setAcceptLegal] = useState(false);
   const [geoConsent, setGeoConsent] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -121,11 +122,11 @@ export function Onboarding({
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    if (password.length < 8) {
-      setError("Use a vault passphrase of at least 8 characters. Longer is stronger — a short sentence works well.");
+    if (requirePassphrase && password.length < 8) {
+      setError("Use a vault passphrase of at least 8 characters. Longer is stronger - a short sentence works well.");
       return;
     }
-    if (password !== confirm) {
+    if (requirePassphrase && password !== confirm) {
       setError("The passphrases do not match.");
       return;
     }
@@ -135,7 +136,7 @@ export function Onboarding({
     }
     setBusy(true);
     try {
-      const next = await api.initializeVault(password, acceptLegal, geoConsent);
+      const next = await api.initializeVault(password, acceptLegal, geoConsent, requirePassphrase);
       onDone(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -151,50 +152,62 @@ export function Onboarding({
         <div className="auth-card wide">
           <div className="eyebrow" style={{ marginBottom: 8 }}><ShieldCheck size={13} /> First run · {bootstrap.legal_version}</div>
           <h1>Create your encrypted vault</h1>
-          <p className="auth-sub">One passphrase protects your memory, index, conversations and API keys on this PC. It is never stored or sent anywhere — and it cannot be recovered if lost.</p>
+          <p className="auth-sub">Your memory, index, conversations and API keys are encrypted on this PC with AES-256-GCM and unlocked automatically by a key protected by Windows (DPAPI) — no login needed. Optionally add a passphrase if you want to be asked for it every launch.</p>
 
           <form className="auth-form" onSubmit={submit} autoComplete="off">
-            <div className="field">
-              <label className="field-label" htmlFor="vault-password">Vault passphrase</label>
-              <div className="input-wrap">
-                <KeyRound size={16} />
-                <input
-                  id="vault-password"
-                  className="input"
-                  type={show ? "text" : "password"}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="At least 8 characters"
-                  autoFocus
-                  disabled={busy}
-                  style={{ paddingRight: 40 }}
-                />
-                <button type="button" className="icon-btn input-action" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide passphrase" : "Show passphrase"} tabIndex={-1}>
-                  {show ? <EyeOff size={16} /> : <Eye size={16} />}
-                </button>
-              </div>
-              <div className="pw-meter" aria-hidden="true">
-                {[1, 2, 3, 4].map((n) => <i key={n} className={score >= n ? `on${score}` : ""} />)}
-              </div>
-              <div className="field-hint">{score <= 1 ? "Weak — try a longer phrase." : score === 2 ? "Fair — add length or variety." : score === 3 ? "Good passphrase." : "Strong passphrase."}</div>
+            <div className="check-row">
+              <input id="require-passphrase" type="checkbox" checked={requirePassphrase} onChange={(e) => setRequirePassphrase(e.target.checked)} disabled={busy} />
+              <label htmlFor="require-passphrase" style={{ cursor: "pointer" }}>
+                <b>Require a passphrase on launch</b> <span className="muted">(optional — off by default)</span>
+                <div className="field-hint" style={{ marginTop: 3 }}>Leave this off to open Fusion instantly on this trusted PC. You can switch it on or off later in Settings → Vault &amp; privacy.</div>
+              </label>
             </div>
 
-            <div className="field">
-              <label className="field-label" htmlFor="vault-confirm">Confirm passphrase</label>
-              <div className="input-wrap">
-                <KeyRound size={16} />
-                <input
-                  id="vault-confirm"
-                  className="input"
-                  type={show ? "text" : "password"}
-                  value={confirm}
-                  onChange={(e) => setConfirm(e.target.value)}
-                  placeholder="Type it once more"
-                  disabled={busy}
-                />
-              </div>
-              {mismatch ? <div className="field-hint" style={{ color: "var(--red)" }}>Passphrases do not match yet.</div> : null}
-            </div>
+            {requirePassphrase ? (
+              <>
+                <div className="field">
+                  <label className="field-label" htmlFor="vault-password">Vault passphrase</label>
+                  <div className="input-wrap">
+                    <KeyRound size={16} />
+                    <input
+                      id="vault-password"
+                      className="input"
+                      type={show ? "text" : "password"}
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      placeholder="At least 8 characters"
+                      autoFocus
+                      disabled={busy}
+                      style={{ paddingRight: 40 }}
+                    />
+                    <button type="button" className="icon-btn input-action" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide passphrase" : "Show passphrase"} tabIndex={-1}>
+                      {show ? <EyeOff size={16} /> : <Eye size={16} />}
+                    </button>
+                  </div>
+                  <div className="pw-meter" aria-hidden="true">
+                    {[1, 2, 3, 4].map((n) => <i key={n} className={score >= n ? `on${score}` : ""} />)}
+                  </div>
+                  <div className="field-hint">{score <= 1 ? "Weak — try a longer phrase." : score === 2 ? "Fair — add length or variety." : score === 3 ? "Good passphrase." : "Strong passphrase."}</div>
+                </div>
+
+                <div className="field">
+                  <label className="field-label" htmlFor="vault-confirm">Confirm passphrase</label>
+                  <div className="input-wrap">
+                    <KeyRound size={16} />
+                    <input
+                      id="vault-confirm"
+                      className="input"
+                      type={show ? "text" : "password"}
+                      value={confirm}
+                      onChange={(e) => setConfirm(e.target.value)}
+                      placeholder="Type it once more"
+                      disabled={busy}
+                    />
+                  </div>
+                  {mismatch ? <div className="field-hint" style={{ color: "var(--red)" }}>Passphrases do not match yet.</div> : null}
+                </div>
+              </>
+            ) : null}
 
             <div className="check-row">
               <input id="accept-legal" type="checkbox" checked={acceptLegal} onChange={(e) => setAcceptLegal(e.target.checked)} disabled={busy} />
@@ -224,12 +237,12 @@ export function Onboarding({
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
               {busy ? <><span className="spinner" /> Creating encrypted vault…</> : <>Create vault & enter Fusion <ArrowRight size={16} /></>}
             </button>
-            {busy && geoConsent ? <div className="field-hint" style={{ textAlign: "center" }}>Encrypting with Argon2id and looking up approximate location…</div> : null}
+            {busy && geoConsent ? <div className="field-hint" style={{ textAlign: "center" }}>Encrypting the vault and looking up approximate location…</div> : null}
           </form>
 
           <div className="auth-foot">
             <ShieldCheck size={14} />
-            <span><b style={{ color: "var(--ink-2)" }}>AES-256-GCM · Argon2id</b> · local-only vault</span>
+            <span><b style={{ color: "var(--ink-2)" }}>AES-256-GCM</b> · {requirePassphrase ? "passphrase + OS device key" : "OS device-key auto-unlock"} · local-only vault</span>
             <span style={{ marginLeft: "auto" }}>v{bootstrap.app_version}</span>
           </div>
         </div>
@@ -249,10 +262,26 @@ export function LockScreen({
 }) {
   const [password, setPassword] = useState("");
   const [show, setShow] = useState(false);
+  const [usePassphrase, setUsePassphrase] = useState(bootstrap.settings.require_passphrase);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const device = bootstrap.settings.device;
+  const requirePassphrase = bootstrap.settings.require_passphrase;
   const workspaceName = bootstrap.settings.active_workspace ? basename(bootstrap.settings.active_workspace) : undefined;
+
+  const unlockDevice = async () => {
+    if (busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const next = await api.unlockWithDeviceKey();
+      onUnlocked(next);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
@@ -280,7 +309,7 @@ export function LockScreen({
         <div className="auth-card">
           <div className="eyebrow" style={{ marginBottom: 8 }}><ShieldCheck size={13} /> Vault locked</div>
           <h1>Unlock Ionity Fusion</h1>
-          <p className="auth-sub">Enter your vault passphrase to decrypt your memory, index, conversations and connector secrets on this PC.</p>
+          <p className="auth-sub">{requirePassphrase ? "Enter your vault passphrase to decrypt your memory, index, conversations and connector secrets on this PC." : "Passphrase login is off — unlock instantly on this trusted PC with the OS-protected device key (Windows DPAPI). The vault stays AES-256-GCM encrypted."}</p>
 
           <div className="device-chip">
             <span className="status-dot green" />
@@ -290,6 +319,19 @@ export function LockScreen({
             <span className="mono" title={device.client_id}>client {device.client_id.slice(0, 8)}</span>
           </div>
 
+          {!requirePassphrase ? (
+            <div className="auth-form">
+              <button type="button" id="unlock-device-btn" className="btn btn-primary btn-lg btn-block" onClick={() => void unlockDevice()} disabled={busy}>
+                {busy ? <><span className="spinner" /> Unlocking vault…</> : <><ShieldCheck size={16} /> Unlock with this PC&apos;s device key</>}
+              </button>
+              {error ? <div className="banner error" role="alert">{error}</div> : null}
+              {!usePassphrase ? (
+                <button type="button" className="btn btn-ghost btn-sm btn-block" onClick={() => setUsePassphrase(true)}>Use a passphrase instead</button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {requirePassphrase || usePassphrase ? (
           <form className="auth-form" onSubmit={submit}>
             <div className="field">
               <label className="field-label" htmlFor="unlock-password">Vault passphrase</label>
@@ -302,7 +344,7 @@ export function LockScreen({
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   placeholder="Your passphrase"
-                  autoFocus
+                  autoFocus={requirePassphrase || usePassphrase}
                   disabled={busy}
                   style={{ paddingRight: 40 }}
                 />
@@ -311,11 +353,12 @@ export function LockScreen({
                 </button>
               </div>
             </div>
-            {error ? <div className="banner error" role="alert">{error}</div> : null}
+            {error && requirePassphrase ? <div className="banner error" role="alert">{error}</div> : null}
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
               {busy ? <><span className="spinner" /> Unlocking vault…</> : <>Unlock vault <ArrowRight size={16} /></>}
             </button>
           </form>
+          ) : null}
 
           <div className="row-between mt-16" style={{ fontSize: 12, color: "var(--muted)" }}>
             <span className="row gap-6"><MapPin size={13} /> {device.geo && bootstrap.settings.geo_consent && device.geo.status === "ok" ? `${device.geo.city}, ${device.geo.country}` : device.timezone}</span>
@@ -324,7 +367,7 @@ export function LockScreen({
 
           <div className="auth-foot">
             <ShieldCheck size={14} />
-            <span>Forgot your passphrase? For your privacy, Ionity cannot reset it — the vault is encrypted with your key alone.</span>
+            <span>{requirePassphrase ? "Forgot your passphrase? For your privacy, Ionity cannot reset it — the vault is encrypted with your key alone." : "Device key unavailable (moved PC or vault)? Use a passphrase if you set one, or import an encrypted backup. Manual Lock always requires an unlock."}</span>
           </div>
         </div>
       </div>

@@ -7,10 +7,29 @@ use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
 use std::io::Read;
+use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, Stdio};
 use std::thread;
 use std::time::{Duration, Instant};
+
+/// A dedicated, password-protected OpenCode server kept warm for the lifetime of the app (killed on
+/// lock/exit). Starting OpenCode once removes ~5-7 s of engine boot from repeated Chat turns.
+pub struct EngineServer {
+    pub child: Child,
+    pub port: u16,
+    pub password: String,
+    pub config_hash: String,
+}
+
+pub fn stop_engine_server(state: &AppState) {
+    if let Ok(mut guard) = state.engine_server.lock() {
+        if let Some(mut server) = guard.take() {
+            let _ = server.child.kill();
+            let _ = server.child.wait();
+        }
+    }
+}
 
 #[derive(Serialize, Clone, Debug, Default)]
 pub struct EngineInfo {
@@ -664,7 +683,9 @@ fn tool_activity_from_part(part: &Value, workspace: Option<&Path>, allowed_roots
     let mut rel_path: Option<String> = None;
     let mut abs_path: Option<String> = None;
     let mut dir_display: Option<String> = None;
-    for raw in candidate_paths_from_input(&tool, &input) {
+    let raw_candidates = candidate_paths_from_input(&tool, &input);
+    let requested_path = raw_candidates.first().cloned();
+    for raw in raw_candidates {
         let (rel, abs, dir) = resolve_tool_path(&raw, workspace, allowed_roots, ws_root);
         if rel_path.is_none() { rel_path = rel; }
         if abs_path.is_none() { abs_path = abs; }
@@ -710,6 +731,7 @@ fn tool_activity_from_part(part: &Value, workspace: Option<&Path>, allowed_roots
         summary,
         path: rel_path,
         abs_path,
+        requested_path,
         command,
         output_preview,
         kind: kind.to_string(),
@@ -786,6 +808,101 @@ fn path_roots(state: &AppState, workspace: Option<&Path>, grants: &[PathGrant]) 
     roots
 }
 
+fn perm_root_string(path: &Path) -> String {
+    display_path(path).replace('\\', "/").trim_end_matches('/').to_string()
+}
+
+/// Add OpenCode permission rules for the active workspace, explicit path grants and Fusion's
+/// download/chat folder. Without these, non-interactive runs auto-deny `external_directory` reads even
+/// for folders the user explicitly granted. Arbitrary external paths still require a new grant.
+fn append_permission_rules(config: &mut Value, roots: &[(String, bool)]) {
+    let mut read_rules: Vec<Value> = Vec::new();
+    let mut all_rules: Vec<Value> = Vec::new();
+    for (root, writable) in roots {
+        if root.trim().is_empty() { continue; }
+        for pattern in [format!("{root}/*"), format!("{root}/**")] {
+            let mut group = vec![
+                json!({"action": "external_directory", "resource": pattern, "effect": "allow"}),
+                json!({"action": "read", "resource": pattern, "effect": "allow"}),
+                json!({"action": "glob", "resource": pattern, "effect": "allow"}),
+                json!({"action": "grep", "resource": pattern, "effect": "allow"}),
+                json!({"action": "list", "resource": pattern, "effect": "allow"}),
+            ];
+            all_rules.extend(group.iter().cloned());
+            read_rules.append(&mut group);
+            if *writable {
+                all_rules.push(json!({"action": "edit", "resource": pattern, "effect": "allow"}));
+            }
+        }
+    }
+    if all_rules.is_empty() { return; }
+    if let Some(arr) = config.get_mut("permissions").and_then(|v| v.as_array_mut()) {
+        arr.extend(all_rules);
+    } else if let Value::Object(map) = config {
+        map.insert("permissions".into(), Value::Array(all_rules));
+    }
+    if let Some(arr) = config.pointer_mut("/agents/fusion-answer/permissions").and_then(|v| v.as_array_mut()) {
+        arr.extend(read_rules);
+    }
+}
+
+fn ensure_engine_server(state: &AppState, exe: &Path, config: &Value, hash: &str) -> Option<(u16, String)> {
+    let mut guard = state.engine_server.lock().ok()?;
+    if let Some(server) = guard.as_mut() {
+        if server.config_hash == hash && matches!(server.child.try_wait(), Ok(None)) {
+            return Some((server.port, server.password.clone()));
+        }
+    }
+    if let Some(mut old) = guard.take() {
+        let _ = old.child.kill();
+        let _ = old.child.wait();
+    }
+    let port = TcpListener::bind(("127.0.0.1", 0)).ok()?.local_addr().ok()?.port();
+    let password = crate::state::generate_device_secret();
+    let sandbox = state.dir.join("runtime").join("chat-sandbox");
+    let _ = std::fs::create_dir_all(&sandbox);
+    let mut command = Command::new(exe);
+    command.args(["serve", "--hostname", "127.0.0.1", "--port", &port.to_string()]);
+    command.current_dir(&sandbox);
+    command.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null());
+    command.env("OPENCODE_CONFIG_CONTENT", config.to_string());
+    command.env("OPENCODE_PASSWORD", &password);
+    command.env("OPENCODE_CLIENT", "ionity-fusion");
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        command.creation_flags(0x08000000);
+    }
+    let mut child = match command.spawn() {
+        Ok(child) => child,
+        Err(err) => {
+            eprintln!("[ionity-fusion] could not start OpenCode server: {err}");
+            return None;
+        }
+    };
+    let deadline = Instant::now() + Duration::from_secs(10);
+    let addr = SocketAddr::from(([127, 0, 0, 1], port));
+    let mut ready = false;
+    while Instant::now() < deadline {
+        if let Ok(Some(status)) = child.try_wait() {
+            eprintln!("[ionity-fusion] OpenCode server exited early: {status}");
+            break;
+        }
+        if TcpStream::connect_timeout(&addr, Duration::from_millis(120)).is_ok() {
+            ready = true;
+            break;
+        }
+        thread::sleep(Duration::from_millis(100));
+    }
+    if !ready {
+        let _ = child.kill();
+        let _ = child.wait();
+        return None;
+    }
+    *guard = Some(EngineServer { child, port, password: password.clone(), config_hash: hash.to_string() });
+    Some((port, password))
+}
+
 /// Run a complete Chat turn (Answer, AEDi or Agent mode) through the bundled OpenCode engine.
 /// Every mode uses `opencode run --format json`; tool events are returned so Chat and Canvas can
 /// display opened/edited files, commands and local locations.
@@ -805,10 +922,10 @@ pub fn run_chat(
             return Err(anyhow!("No model is selected for this role. Open Connections → AI Providers to choose one."));
         }
     }
-    let (mut config, model_ref, grants) = state
+    let (mut config, model_ref, grants, db_profiles) = state
         .vault_read(|vault| {
             let (config, model_ref) = build_turn_config(state, vault, resolved, mode);
-            Ok((config, model_ref, vault.path_grants.clone()))
+            Ok((config, model_ref, vault.path_grants.clone(), vault.db_profiles.clone()))
         })
         .map_err(|e| anyhow!(e))?;
     let read_only = mode == "answer" || (mode == "aedi" && workspace.is_none());
@@ -820,10 +937,35 @@ pub fn run_chat(
             map.remove("mcp");
         }
     }
+    // Permission rules for workspace, explicit grants and the download/chat folder.
+    let mut perm_roots: Vec<(String, bool)> = Vec::new();
+    if let Some(ws) = workspace.and_then(canonical_root) {
+        perm_roots.push((perm_root_string(&ws), !read_only));
+    }
+    for grant in &grants {
+        if let Some(root) = canonical_root(Path::new(&grant.path)) {
+            perm_roots.push((perm_root_string(&root), !read_only && grant.mode.eq_ignore_ascii_case("write")));
+        }
+    }
+    if let Some(dl) = canonical_root(&state.download_dir()) {
+        perm_roots.push((perm_root_string(&dl), !read_only));
+    }
+    append_permission_rules(&mut config, &perm_roots);
+    let config_hash = crate::util::sha256_hex_str(&config.to_string());
+    let server = ensure_engine_server(state, &exe, &config, &config_hash);
+
     let model = model_ref
         .or_else(|| Some(settings.agent_model.trim().to_string()).filter(|s| !s.is_empty()));
 
-    let mut args: Vec<String> = vec!["run".into(), "--standalone".into(), "--format".into(), "json".into()];
+    let mut args: Vec<String> = vec!["run".into()];
+    if let Some((port, _)) = &server {
+        args.push("--server".into());
+        args.push(format!("http://127.0.0.1:{port}"));
+    } else {
+        args.push("--standalone".into());
+    }
+    args.push("--format".into());
+    args.push("json".into());
     if let Some(model) = &model {
         args.push("--model".into());
         args.push(model.clone());
@@ -846,24 +988,47 @@ pub fn run_chat(
     let mut envs: BTreeMap<String, String> = BTreeMap::new();
     envs.insert("OPENCODE_CONFIG_CONTENT".into(), config.to_string());
     envs.insert("OPENCODE_CLIENT".into(), "ionity-fusion".into());
+    if let Some((_, password)) = &server {
+        envs.insert("OPENCODE_PASSWORD".into(), password.clone());
+    }
+    let downloads = state.download_dir();
     let cwd = match workspace.filter(|p| p.is_dir()) {
         Some(ws) => ws.to_path_buf(),
         None => {
-            let sandbox = state.dir.join("runtime").join("chat-sandbox");
-            let _ = std::fs::create_dir_all(&sandbox);
-            sandbox
+            if read_only {
+                let sandbox = state.dir.join("runtime").join("chat-sandbox");
+                let _ = std::fs::create_dir_all(&sandbox);
+                sandbox
+            } else {
+                // Folders are optional: agent/aedi runs without a workspace work in Fusion's
+                // download/chat folder (a validated access root) instead of refusing to run.
+                downloads.clone()
+            }
         }
     };
     if let Some(ws) = workspace.filter(|p| p.is_dir()) {
         envs.insert("IONITY_WORKSPACE".into(), display_path(ws));
+    } else if !read_only {
+        envs.insert("IONITY_WORKSPACE".into(), display_path(&downloads));
     }
-    if settings.agent_read_downloads {
-        envs.insert("IONITY_DOWNLOAD_DIR".into(), display_path(&state.download_dir()));
-        envs.insert("IONITY_CACHE_DIR".into(), display_path(&state.download_dir().join("npm-cache")));
+    if settings.agent_read_downloads || !read_only {
+        envs.insert("IONITY_DOWNLOAD_DIR".into(), display_path(&downloads));
+        envs.insert("IONITY_CACHE_DIR".into(), display_path(&downloads.join("npm-cache")));
     }
     if !grants.is_empty() {
         if let Ok(json) = serde_json::to_string(&grants) {
             envs.insert("IONITY_PATH_GRANTS".into(), json);
+        }
+    }
+    // Database profiles are decrypted only inside the vault; their DSNs are exposed to the engine
+    // process as private environment variables for this run and never written to logs or prompts.
+    for (idx, profile) in db_profiles.iter().filter(|p| p.enabled).enumerate() {
+        let slug = crate::envscan::env_slug(&profile.name);
+        if !slug.is_empty() {
+            envs.insert(format!("IONITY_DB_{slug}_URL"), profile.dsn.clone());
+        }
+        if idx == 0 {
+            envs.insert("IONITY_DATABASE_URL".into(), profile.dsn.clone());
         }
     }
     let (code, stdout, stderr) = run_capture(&exe, &args, &cwd, &envs, Duration::from_secs(600))?;

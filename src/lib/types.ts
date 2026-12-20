@@ -63,6 +63,7 @@ export interface RecentWorkspace {
 
 export interface Settings {
   initialized: boolean;
+  require_passphrase: boolean;
   legal_version: string;
   legal_accepted_at: string | null;
   theme: "light" | "dark" | "system" | string;
@@ -71,6 +72,7 @@ export interface Settings {
   auto_index: boolean;
   auto_connect_mcp: boolean;
   auto_approve_agent: boolean;
+  auto_delegate: boolean;
   provider: ProviderSettings;
   embedding: EmbeddingSettings;
   agent_model: string;
@@ -302,6 +304,7 @@ export interface ToolActivity {
   summary: string;
   path: string | null;
   abs_path: string | null;
+  requested_path: string | null;
   command: string | null;
   output_preview: string;
   kind: "read" | "edit" | "command" | "search" | "web" | "mcp" | "other" | string;
@@ -381,6 +384,93 @@ export interface SendChatResult {
   citations: Citation[];
   engine: string;
   tools: ToolActivity[];
+  delegated: boolean;
+}
+
+export interface MlFolderReport {
+  folder: string;
+  workspace: string;
+  vectors: number;
+  memories: number;
+  chunks: number;
+  frames: number;
+  indexed: boolean;
+  skipped: boolean;
+  files: string[];
+  message: string;
+  generated_at: string;
+}
+
+export interface ImportMemoriesResult {
+  imported: number;
+  files: number;
+  skipped: number;
+  errors: string[];
+}
+
+export interface DbProfileView {
+  id: string;
+  name: string;
+  kind: string;
+  dsn_hint: string;
+  read_only: boolean;
+  enabled: boolean;
+  created_at: string;
+}
+
+export interface DbProfileInput {
+  id?: string | null;
+  name: string;
+  kind: string;
+  dsn?: string | null;
+  read_only?: boolean | null;
+  enabled?: boolean | null;
+}
+
+export interface DbTestResult {
+  ok: boolean;
+  message: string;
+  latency_ms: number;
+}
+
+export interface EnvCliInfo {
+  name: string;
+  label: string;
+  found: boolean;
+  path: string;
+  authenticated: boolean;
+  detail: string;
+}
+
+export interface EnvVarInfo {
+  name: string;
+  masked: string;
+  source: string;
+  kind: string;
+  provider_id: string | null;
+  base_url: string | null;
+  source_ref: string | null;
+}
+
+export interface LocalAiInfo {
+  id: string;
+  name: string;
+  base_url: string;
+  provider_id: string;
+  online: boolean;
+  models: string[];
+  detail: string;
+}
+
+export interface EnvScanResult {
+  scanned_at: string;
+  cli: EnvCliInfo[];
+  env_keys: EnvVarInfo[];
+  databases: EnvVarInfo[];
+  env_files: string[];
+  db_profiles: DbProfileView[];
+  local_ai: LocalAiInfo[];
+  notes: string[];
 }
 
 export interface CanvasFileEntry {
@@ -565,6 +655,7 @@ export interface PreferencesInput {
   aedi_runs_per_hour?: number;
   agent_permission_mode?: string;
   agent_read_downloads?: boolean;
+  auto_delegate?: boolean;
 }
 
 export interface PathGrant {

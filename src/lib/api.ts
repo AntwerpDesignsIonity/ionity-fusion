@@ -15,8 +15,14 @@ import type {
   CloudStatus,
   CloudUploadResult,
   Dashboard,
+  DbProfileInput,
+  DbProfileView,
+  DbTestResult,
+  EnvScanResult,
   ExportResult,
   FilePreview,
+  ImportMemoriesResult,
+  MlFolderReport,
   GeoInfo,
   ImportResult,
   IndexDoc,
@@ -69,9 +75,12 @@ async function call<T>(command: string, args?: Record<string, unknown>): Promise
 export const api = {
   getBootstrap: () => call<Bootstrap>("get_bootstrap"),
   takePendingOpen: () => call<PendingOpen | null>("take_pending_open"),
-  initializeVault: (password: string, acceptLegal: boolean, geoConsent: boolean) =>
-    call<Bootstrap>("initialize_vault", { password, acceptLegal, geoConsent }),
+  initializeVault: (password: string, acceptLegal: boolean, geoConsent: boolean, requirePassphrase?: boolean) =>
+    call<Bootstrap>("initialize_vault", { password, acceptLegal, geoConsent, requirePassphrase: requirePassphrase ?? false }),
+  configureVaultLock: (requirePassphrase: boolean, password?: string | null) =>
+    call<Bootstrap>("configure_vault_lock", { requirePassphrase, password: password ?? null }),
   unlockVault: (password: string) => call<Bootstrap>("unlock_vault", { password }),
+  unlockWithDeviceKey: () => call<Bootstrap>("unlock_with_device_key"),
   lockVault: () => call<void>("lock_vault"),
   refreshGeolocation: () => call<GeoInfo>("refresh_geolocation"),
   updatePreferences: (prefs: PreferencesInput) => call<Bootstrap>("update_preferences", { prefs }),
@@ -171,6 +180,19 @@ export const api = {
 
   // In-app browser window with persistent Fusion cookies/sessions
   openAppBrowser: (url: string, title?: string | null) => call<string>("open_app_browser", { url, title: title ?? null }),
+  savePastedImage: (dataUrl: string) => call<string>("save_pasted_image", { dataUrl }),
+  importMemories: (paths: string[]) => call<ImportMemoriesResult>("import_memories", { paths }),
+  publishMlFolder: () => call<MlFolderReport>("publish_ml_folder"),
+
+  // Environment, CLI, local AI & database discovery
+  envScan: () => call<EnvScanResult>("env_scan"),
+  listDbProfiles: () => call<DbProfileView[]>("list_db_profiles"),
+  saveDbProfile: (input: DbProfileInput) => call<DbProfileView>("save_db_profile", { input }),
+  deleteDbProfile: (id: string) => call<DbProfileView[]>("delete_db_profile", { id }),
+  toggleDbProfile: (id: string, enabled: boolean) => call<DbProfileView>("toggle_db_profile", { id, enabled }),
+  importEnvDb: (envVar: string, name: string, kind: string) => call<DbProfileView>("import_env_db", { envVar, name, kind }),
+  testDbProfile: (id: string) => call<DbTestResult>("test_db_profile", { id }),
+  pullOllamaModel: (model: string) => call<string>("pull_ollama_model", { model }),
 
   // ML feedback & agent path permissions
   recordFeedback: (messageId: string, rating: "up" | "down", note?: string | null) =>

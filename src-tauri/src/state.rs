@@ -1,13 +1,23 @@
 use crate::crypto::{open_vault, VaultCipher};
+use crate::device_key;
 use crate::models::*;
 use crate::util::{display_path, new_id, now_iso, write_atomic};
 use anyhow::{anyhow, Context, Result};
+use rand::RngCore;
 use serde_json::Value;
 use std::collections::HashMap;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
 use std::time::Duration;
+
+/// Random 256-bit secret used to encrypt the vault when passphrase login is OFF (device mode).
+pub fn generate_device_secret() -> String {
+    let mut bytes = [0u8; 32];
+    rand::rngs::OsRng.fill_bytes(&mut bytes);
+    hex::encode(bytes)
+}
 
 pub struct Session {
     pub cipher: Option<VaultCipher>,
@@ -25,6 +35,10 @@ pub struct AppState {
     pub scan: Mutex<()>,
     /// Set at startup from command-line arguments (folder or .ai file opened from Explorer).
     pub pending_open: Mutex<Option<PendingOpen>>,
+    /// True after an explicit Lock vault, so the next bootstrap does not immediately auto-unlock.
+    pub device_unlock_blocked: AtomicBool,
+    /// Dedicated persistent OpenCode engine server (speeds up repeated Chat turns).
+    pub engine_server: Mutex<Option<crate::opencode::EngineServer>>,
 }
 
 impl AppState {
@@ -53,6 +67,8 @@ impl AppState {
             mcp: Mutex::new(HashMap::new()),
             scan: Mutex::new(()),
             pending_open: Mutex::new(None),
+            device_unlock_blocked: AtomicBool::new(false),
+            engine_server: Mutex::new(None),
         };
         state.save_settings(&settings)?;
         Ok(state)
@@ -167,29 +183,91 @@ impl AppState {
     }
 
     pub fn unlock_with_password(&self, password: &str) -> Result<()> {
+        self.unlock_with_secret(password, true)
+    }
+
+    /// Unlock the vault with `password`. When `explicit` is true and passphrase login is OFF, the
+    /// secret is wrapped with the OS device key so future launches auto-unlock. Device-mode startup
+    /// calls this with `explicit = false`.
+    fn unlock_with_secret(&self, password: &str, explicit: bool) -> Result<()> {
         let path = self.vault_path();
         let bytes = fs::read(&path).with_context(|| format!("Vault file not found: {}", path.display()))?;
         let (cipher, mut vault): (VaultCipher, VaultData) = open_vault(&bytes, password)?;
         // Built-in skills are always available, even after upgrades or a fresh resources bundle.
         let _ = crate::skills::sync_builtin_records(&self.resources_dir.join("skills"), &self.skills_dir(), &mut vault);
         crate::aedi::ensure_builtin_subagents(&mut vault);
-        let actor = crate::notes::actor_from_settings(&self.load_settings());
-        push_activity(&mut vault, "security", "Vault unlocked", &format!("Unlocked on {} by {}", actor.hostname, actor.username), None, Some(actor));
+        let settings = self.load_settings();
+        let actor = crate::notes::actor_from_settings(&settings);
+        let mode_label = if settings.require_passphrase { "passphrase" } else { "device key" };
+        push_activity(&mut vault, "security", "Vault unlocked", &format!("Unlocked on {} by {} ({mode_label})", actor.hostname, actor.username), None, Some(actor));
         let sealed = cipher.seal(&vault)?;
         write_atomic(&path, &sealed)?;
         let mut guard = self.session.lock().map_err(|_| anyhow!("Vault lock unavailable"))?;
         guard.cipher = Some(cipher);
         guard.vault = Some(vault);
         guard.unlocked_at = Some(now_iso());
+        drop(guard);
+        if explicit {
+            self.device_unlock_blocked.store(false, Ordering::SeqCst);
+            if settings.require_passphrase {
+                device_key::clear(&self.dir);
+            } else if let Err(err) = device_key::save(&self.dir, password) {
+                eprintln!("[ionity-fusion] could not store device key: {err:#}");
+            }
+        }
+        Ok(())
+    }
+
+    /// Auto-unlock using the stored OS-protected device key when passphrase login is OFF.
+    /// Returns true when the vault was unlocked.
+    pub fn try_device_unlock(&self) -> bool {
+        if self.device_unlock_blocked.load(Ordering::SeqCst) || !self.vault_path().exists() {
+            return false;
+        }
+        let settings = self.load_settings();
+        if settings.require_passphrase {
+            return false;
+        }
+        let Some(secret) = device_key::load(&self.dir) else { return false; };
+        self.unlock_with_secret(&secret, false).is_ok()
+    }
+
+    /// Explicit unlock from the lock screen using this PC's OS-protected device key (passphrase login off).
+    pub fn unlock_with_device_key(&self) -> Result<()> {
+        if !self.vault_path().exists() {
+            return Err(anyhow!("No vault found on this PC."));
+        }
+        let settings = self.load_settings();
+        if settings.require_passphrase {
+            return Err(anyhow!("Passphrase login is enabled for this vault. Enter your passphrase to unlock."));
+        }
+        let Some(secret) = device_key::load(&self.dir) else {
+            return Err(anyhow!("The OS device key for this vault is not available on this PC (it may have been moved from another device). Import an encrypted backup or enter the passphrase."));
+        };
+        self.unlock_with_secret(&secret, false)?;
+        self.device_unlock_blocked.store(false, Ordering::SeqCst);
         Ok(())
     }
 
     pub fn lock(&self) {
         crate::mcp::disconnect_all(self);
+        crate::opencode::stop_engine_server(self);
+        self.device_unlock_blocked.store(true, Ordering::SeqCst);
         if let Ok(mut guard) = self.session.lock() {
             guard.cipher = None;
             guard.vault = None;
             guard.unlocked_at = None;
+        }
+    }
+}
+
+impl Drop for AppState {
+    fn drop(&mut self) {
+        if let Ok(mut guard) = self.engine_server.lock() {
+            if let Some(mut server) = guard.take() {
+                let _ = server.child.kill();
+                let _ = server.child.wait();
+            }
         }
     }
 }

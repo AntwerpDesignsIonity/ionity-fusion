@@ -238,6 +238,13 @@ function GeneralSettings({
             </div>
             <Toggle checked={settings.agent_permission_mode === "speedy"} onChange={(v) => void updatePref("agent_perm", { agent_permission_mode: v ? "speedy" : "balanced" }, v ? "Speedy mode enabled — agent tools auto-approve." : "Balanced mode enabled — Fusion asks before tool-using agent runs.")} disabled={prefBusy === "agent_perm"} label="Speedy mode for agent tools" />
           </div>
+          <div className="toggle-row">
+            <div>
+              <div className="tr-title">Let Main AI delegate workloads to the Agent (secondary AI)</div>
+              <div className="tr-desc">When Answer mode receives a hands-on request (create, build, fix, run, edit, test…), Main AI hands it to the Agent using the AEDi/secondary role model and reports what was done. Information questions stay read-only with Main AI.</div>
+            </div>
+            <Toggle checked={settings.auto_delegate} onChange={(v) => void updatePref("auto_delegate", { auto_delegate: v })} disabled={prefBusy === "auto_delegate"} label="Main AI delegation to Agent" />
+          </div>
           {settings.agent_permission_mode === "speedy" ? <div className="banner warn mt-12"><CircleAlert size={15} /><span><b>Speedy mode is on.</b> Agent runs auto-approve tools and roads without asking. Switch to Balanced or Strict in AEDi → Automation for critical-action prompts.</span></div> : null}
         </section>
 

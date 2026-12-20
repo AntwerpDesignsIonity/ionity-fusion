@@ -133,3 +133,30 @@ an append-only `.ionity.ai` memory, AEDi acts as the agentic runtime, and Main A
 **Source:** https://github.com/AntwerpDesignsIonity/ionity-fusion (MIT for original code; Ionity marks
 and materials Policy 986 AED / Licence AED 900). Engine fork: https://github.com/AntwerpDesignsIonity/opencode.
 Brand/legal reference: https://index.ionity.co.za.
+
+
+---
+
+## Post-release update — delegation, local/small AI, optional login, environment & references
+
+This build extends the v1.0.0 assets on the same tag. Highlights:
+
+- **Main AI delegates workloads to the Agent (secondary AI).** Answer-mode requests containing hands-on work verbs (`create`, `build`, `fix`, `edit`, `run`, `test`, `connect`, `index`…) are routed by the backend to the Agent using the AEDi/secondary role model (falls back to Main AI). The reply carries a “Main AI → Agent · delegated” badge. Controlled by `Settings.auto_delegate` (default ON) in Settings → Agent.
+- **Local AI & smaller models.** Connections → AI Providers includes a Local AI panel scanning Ollama, LM Studio, llama.cpp (`llama-server`), vLLM and Jan; one-click assign to Main AI/AEDi/Agent. Ollama small-model pull (`llama3.2:1b`, `qwen2.5:1.5b`, `gemma3:1b`, `phi4-mini`, `smollm2:360m` + any tag) runs locally via the Ollama CLI. New presets: llama.cpp, vLLM, Jan, Local OpenAI-compatible.
+- **Passphrase login OFF by default.** New vaults use a random 256-bit key wrapped by Windows DPAPI (0600 key file fallback on Linux). Optional passphrase can be enabled/disabled in Settings → Vault & privacy. Manual Lock screen offers “Unlock with this PC’s device key” and a passphrase fallback. Vault encryption stays AES-256-GCM.
+- **Folders optional.** Agent/AEDi run in Fusion’s download/chat folder when no workspace is open; Canvas works from downloads, pasted images, captures and chat artifacts; the sidebar workspace card is compact and optional with a searchable folder tree.
+- **Chat paste + permission prompt.** Text paste inserts at the cursor; clipboard images are saved to `<download>/pasted/` and attached via `--file`. External-directory denials surface a Chat prompt to grant read access and retry.
+- **Environment tab.** CLIs on PATH, masked env API keys (import to vault), local AI runtimes, env files, and encrypted DB profiles (PostgreSQL, MySQL, MSSQL, MongoDB, Redis, SQLite) with Test/Toggle/Edit/Delete. DSNs are never displayed raw or logged and are injected into Agent runs only as env vars.
+- **AI-owned ML folder every 30s.** `<workspace>/ml/` (or app-data `ml/`) publishes and indexes `vectors.jsonl`, `vectors.json`, `memories.json`, `frames/*.json+.md`, `dataset.jsonl`, `model.json`, `preferences.json`, `README.md`, `INDEX.json`; prompts remind the AI it may use the folder. AEDi → Learning has a manual publish button and status.
+- **Memory → Import files** for Markdown/text/JSON/JSONL/CSV.
+- **In-app Browser → Connect for AI** on every platform tile: adds + starts the platform’s MCP connector (OAuth opens automatically), prompts for Google Workspace OAuth client ID/secret when required, and opens the platform to sign in.
+- **Custom Ionity icons** in the primary shell and **edge MENU tab glare** (animated gradient, glow and sweep).
+- **SOLID UNSEEN references PDF:** `dist/Ionity-Global-Johan-van-Antwerp-References.pdf`, built live from the Ionity Index API by `scripts/build-references.mjs` (39 sites, 40 profiles, 243 public repos + 174 private counts only, 11 gists, 310 gallery images, 13 logos, 12 licences, 13 markets, 18 security systems, Microsoft section with public links and login-gated pending items).
+
+
+### GUI & orchestration update
+
+- **Collapsible file tree** in Canvas → Files and the navigation drawer: folder chevrons, icons, indentation, selected highlight, remembered expansion, search auto-expand; clean project-only view (no raw `.ionity.ai` notes or generated `ml/` internals; single “AI ML folder (ml/)” link).
+- **Main AI ↔ Agent handoff sync**: shared thread/workspace/memory/ML context, mode-labelled history and HANDOFF SYNC prompt block, delegated toast + badge, per-reply **Hand off to Agent / Hand off to Main AI** action, and an **Orchestration ON/OFF** pill in Chat; orchestration is ON by default.
+- **Automation recipes**: six one-click scheduled automations in AEDi → Automation (daily briefing, end-of-day work log, weekly health check, secrets/dependency sweep, encrypted backup reminder, AI memory review) stored as Chat tasks with schedule status.
+- RAG index skips the generated `ml/` folder so learned weights/JSONL dumps never pollute citations; skipped ML publishes report `indexed=true`.

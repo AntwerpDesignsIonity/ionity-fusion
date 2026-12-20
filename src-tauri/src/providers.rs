@@ -34,6 +34,10 @@ pub const PRESETS: &[Preset] = &[
     Preset { provider_id: "together", label: "Together AI", base_url: "https://api.together.xyz/v1", style: "openai", auth_kind: "api_key" },
     Preset { provider_id: "ollama", label: "Ollama (local)", base_url: "http://127.0.0.1:11434", style: "ollama", auth_kind: "local" },
     Preset { provider_id: "lmstudio", label: "LM Studio (local)", base_url: "http://127.0.0.1:1234/v1", style: "openai", auth_kind: "local" },
+    Preset { provider_id: "llamacpp", label: "llama.cpp server (local)", base_url: "http://127.0.0.1:8080/v1", style: "openai", auth_kind: "local" },
+    Preset { provider_id: "vllm", label: "vLLM server (local)", base_url: "http://127.0.0.1:8000/v1", style: "openai", auth_kind: "local" },
+    Preset { provider_id: "jan", label: "Jan (local)", base_url: "http://127.0.0.1:1337/v1", style: "openai", auth_kind: "local" },
+    Preset { provider_id: "local-openai", label: "Local OpenAI-compatible", base_url: "http://127.0.0.1:8080/v1", style: "openai", auth_kind: "local" },
     Preset { provider_id: "custom", label: "Custom OpenAI-compatible", base_url: "", style: "openai", auth_kind: "api_key" },
 ];
 
@@ -479,21 +483,29 @@ pub fn scan_sources(state: &AppState) -> Result<ScanResult> {
             connected,
         });
     }
-    if let Some(models) = probe_lmstudio("http://127.0.0.1:1234/v1") {
-        let connected = vault.providers.iter().any(|p| p.provider_id == "lmstudio");
-        sources.push(DiscoveredSource {
-            id: "local:lmstudio".into(),
-            kind: "local_runtime".into(),
-            provider_id: "lmstudio".into(),
-            label: "LM Studio (local)".into(),
-            detail: if models.is_empty() { "LM Studio is running — load a model to see it here".into() } else { format!("{} local models available · no key needed", models.len()) },
-            base_url: "http://127.0.0.1:1234/v1".into(),
-            masked_secret: String::new(),
-            source_ref: "local:lmstudio".into(),
-            models,
-            recommended_role: "aedi".into(),
-            connected,
-        });
+    let local_openai: &[(&str, &str, &str, &str)] = &[
+        ("lmstudio", "LM Studio (local)", "http://127.0.0.1:1234/v1", "load a model in LM Studio to see it here"),
+        ("llamacpp", "llama.cpp server (local)", "http://127.0.0.1:8080/v1", "run llama-server with a small GGUF model"),
+        ("vllm", "vLLM server (local)", "http://127.0.0.1:8000/v1", "run vLLM with a small instruct model"),
+        ("jan", "Jan (local)", "http://127.0.0.1:1337/v1", "start Jan's local API server"),
+    ];
+    for (provider_id, label, base_url, hint) in local_openai {
+        if let Some(models) = probe_lmstudio(base_url) {
+            let connected = vault.providers.iter().any(|p| p.provider_id == *provider_id);
+            sources.push(DiscoveredSource {
+                id: format!("local:{provider_id}"),
+                kind: "local_runtime".into(),
+                provider_id: (*provider_id).into(),
+                label: (*label).into(),
+                detail: if models.is_empty() { format!("{label} is running — {hint}") } else { format!("{} local model(s) available · no key needed", models.len()) },
+                base_url: (*base_url).into(),
+                masked_secret: String::new(),
+                source_ref: format!("local:{provider_id}"),
+                models,
+                recommended_role: "aedi".into(),
+                connected,
+            });
+        }
     }
 
     // 4. Informational CLI session checks
@@ -709,6 +721,9 @@ pub async fn connect_ai_source_inner(state: &AppState, source_ref: &str) -> Resu
         let (provider_id, label, base_url) = match kind {
             "ollama" => ("ollama", "Ollama (local)", "http://127.0.0.1:11434"),
             "lmstudio" => ("lmstudio", "LM Studio (local)", "http://127.0.0.1:1234/v1"),
+            "llamacpp" => ("llamacpp", "llama.cpp server (local)", "http://127.0.0.1:8080/v1"),
+            "vllm" => ("vllm", "vLLM server (local)", "http://127.0.0.1:8000/v1"),
+            "jan" => ("jan", "Jan (local)", "http://127.0.0.1:1337/v1"),
             other => return Err(anyhow!("Unknown local runtime '{other}'.")),
         };
         return save_connection_async(

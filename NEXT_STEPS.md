@@ -181,3 +181,13 @@ proof of concept to a signed, fully automated, production-grade product.
 - [ ] CI + release workflow green and protected; release notes/SBOM automatically published.
 - [ ] Live security review and tabletop incident exercise completed; Policy 986 AED / Licence AED 900
       pack re-confirmed by the Rights-Holder.
+
+
+## Post-release update — shipped
+
+- Main AI → Agent workload delegation (backend heuristic + `auto_delegate` setting + Chat badge).
+- Local AI runtimes (Ollama, LM Studio, llama.cpp, vLLM, Jan, local OpenAI-compatible) and one-click small-model pull.
+- Passphrase login OFF by default with DPAPI device-key auto-unlock; Settings toggle to enable/disable; device-key unlock after manual Lock.
+- Optional folders: Agent/AEDi in download/chat folder; Canvas from downloads/pasted/captures; compact sidebar workspace + folder search; Environment tab with CLIs, masked env keys, local AI and encrypted DB profiles injected as env only.
+- Chat paste text/images, external-directory permission prompt + retry; Memory import files; ML folder auto-published every 30s; Browser Connect-for-AI; custom Ionity icons and edge MENU glare; SOLID UNSEEN references PDF.
+- Remaining: live Firebase/Google config, live remote OAuth MCP accounts, Microsoft Partner Center/store URLs, code-signing, interactive Linux QA.

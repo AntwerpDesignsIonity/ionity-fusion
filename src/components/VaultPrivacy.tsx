@@ -41,6 +41,41 @@ export function VaultPrivacy({
   const [integrity, setIntegrity] = useState<IntegrityReport | null>(null);
   const [integrityBusy, setIntegrityBusy] = useState(false);
   const [integrityError, setIntegrityError] = useState("");
+  const [lockBusy, setLockBusy] = useState(false);
+  const [newPass, setNewPass] = useState("");
+  const [newPass2, setNewPass2] = useState("");
+  const requirePassphrase = bootstrap.settings.require_passphrase;
+
+  const enablePassphraseLogin = async () => {
+    if (newPass.length < 8) { toast("error", "Use a passphrase of at least 8 characters."); return; }
+    if (newPass !== newPass2) { toast("error", "The passphrases do not match."); return; }
+    setLockBusy(true);
+    try {
+      await api.configureVaultLock(true, newPass);
+      setNewPass("");
+      setNewPass2("");
+      toast("success", "Passphrase login enabled. The vault was re-encrypted and the device key removed.");
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setLockBusy(false);
+    }
+  };
+
+  const disablePassphraseLogin = async () => {
+    if (!window.confirm("Disable the launch passphrase and switch back to automatic OS device-key unlock on this PC? The vault stays AES-256-GCM encrypted.")) return;
+    setLockBusy(true);
+    try {
+      await api.configureVaultLock(false, null);
+      toast("success", "Passphrase login disabled. Fusion now unlocks automatically with the Windows-protected device key.");
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setLockBusy(false);
+    }
+  };
 
   const loadIntegrity = useCallback(async () => {
     setIntegrityBusy(true);
@@ -165,20 +200,46 @@ export function VaultPrivacy({
 
         <section className="card section-card">
           <div className="section-title"><KeyRound size={17} /> Encrypted vault</div>
-          <div className="section-desc">Your memory, index, chats, connector tokens and API key live in one encrypted file. The key exists only in memory while unlocked and is zeroized on lock or exit.</div>
+          <div className="section-desc">Your memory, index, chats, connector tokens and API key live in one encrypted file. By default it is protected by a random key wrapped with Windows DPAPI (current user) and opens automatically — no login prompt. A launch passphrase is optional.</div>
           <div className="kv-grid mb-12">
             <div className="kv"><span className="k">Encryption</span><span className="v">AES-256-GCM · random 96-bit nonce per save</span></div>
-            <div className="kv"><span className="k">Key derivation</span><span className="v">Argon2id · 19 MiB · t=2 · p=1</span></div>
+            <div className="kv"><span className="k">Unlock mode</span><span className="v">{requirePassphrase ? "Passphrase login ON · Argon2id" : "OS device-key auto-unlock (DPAPI) · passphrase OFF"}</span></div>
             <div className="kv"><span className="k">Vault file</span><span className="v mono" style={{ fontSize: 11.5 }}>{bootstrap.vault_path}</span></div>
             <div className="kv"><span className="k">Contents now</span><span className="v">{dashboard.memories} memories · {dashboard.chunks} chunks · {dashboard.chats} chats · {dashboard.mcp_total} connectors</span></div>
           </div>
           <div className="row wrap gap-8">
             <button type="button" className="btn btn-secondary btn-sm" onClick={onLock}><Lock size={14} /> Lock vault</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => toast("info", "Passphrase rotation is planned for a future release. Your vault file and recovery responsibility stay with you.")}>Passphrase & recovery</button>
           </div>
+          <div className="toggle-row" style={{ marginTop: 12 }}>
+            <div>
+              <div className="tr-title">Require a passphrase on launch <span className="badge badge-blue" style={{ marginLeft: 6 }}>{requirePassphrase ? "On" : "Optional · default off"}</span></div>
+              <div className="tr-desc">Off by default: Fusion opens instantly on this trusted PC using the OS-protected device key. Turn it on to re-encrypt the vault with a passphrase (Argon2id) and require it every launch — recommended on shared PCs.</div>
+            </div>
+          </div>
+          {requirePassphrase ? (
+            <div className="row wrap gap-8 mt-8">
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => void disablePassphraseLogin()} disabled={lockBusy}>
+                {lockBusy ? <span className="spinner" /> : <KeyRound size={14} />} Disable passphrase login (use device key)
+              </button>
+            </div>
+          ) : (
+            <div className="row wrap gap-8 mt-8" style={{ alignItems: "flex-end" }}>
+              <div className="field" style={{ minWidth: 190, flex: 1 }}>
+                <label className="field-label" htmlFor="settings-pass">New launch passphrase</label>
+                <input id="settings-pass" className="input" type="password" value={newPass} onChange={(e) => setNewPass(e.target.value)} placeholder="At least 8 characters" disabled={lockBusy} autoComplete="new-password" />
+              </div>
+              <div className="field" style={{ minWidth: 190, flex: 1 }}>
+                <label className="field-label" htmlFor="settings-pass2">Confirm passphrase</label>
+                <input id="settings-pass2" className="input" type="password" value={newPass2} onChange={(e) => setNewPass2(e.target.value)} placeholder="Type it again" disabled={lockBusy} autoComplete="new-password" />
+              </div>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void enablePassphraseLogin()} disabled={lockBusy || !newPass || !newPass2}>
+                {lockBusy ? <span className="spinner" /> : <KeyRound size={14} />} Set passphrase &amp; enable login
+              </button>
+            </div>
+          )}
           <div className="banner warn mt-12">
             <CircleAlert size={15} />
-            <span><b>No recovery backdoor.</b> If you forget your passphrase, Ionity cannot decrypt the vault. Keep the passphrase safe, and export an encrypted backup regularly.</span>
+            <span>{requirePassphrase ? <><b>Passphrase login is on.</b> If you forget the passphrase, Ionity cannot decrypt the vault. Keep it safe and export an encrypted backup regularly.</> : <><b>Device-key mode:</b> anyone who can use your unlocked Windows account can open Fusion. Enable a launch passphrase on shared PCs. Exports and cloud backups still use their own passphrases.</>}</span>
           </div>
         </section>
 

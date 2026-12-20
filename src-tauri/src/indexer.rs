@@ -118,7 +118,20 @@ pub fn index_workspace(state: &AppState, path: &Path) -> Result<IndexReport> {
             }
             if entry.file_type().is_dir() {
                 let name = entry.file_name().to_string_lossy();
-                return !crate::util::is_ignored_dir(&name) && !name.starts_with(".ionity-tmp");
+                if crate::util::is_ignored_dir(&name) || name.starts_with(".ionity-tmp") {
+                    return false;
+                }
+                // The generated AI ML folder keeps its own vectors.jsonl/INDEX.json; skip it in the
+                // workspace RAG index so learned weights and JSONL dumps don't pollute file search.
+                if entry.depth() == 1 && name == "ml" {
+                    let marker = entry.path().join("INDEX.json");
+                    if let Ok(text) = fs::read_to_string(&marker) {
+                        if text.contains("ionity-ml-folder/1") {
+                            return false;
+                        }
+                    }
+                }
+                return true;
             }
             true
         });

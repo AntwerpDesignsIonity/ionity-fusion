@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
+  ArrowRightLeft,
   CalendarClock,
   Check,
   CheckCircle2,
@@ -24,6 +25,7 @@ import {
   Repeat,
   Search,
   Send,
+  ShieldAlert,
   Sparkles,
   SquareTerminal,
   Terminal,
@@ -101,7 +103,7 @@ function ToolStrip({ tools, onOpenFile }: { tools: ToolActivity[]; onOpenFile: (
     <div className="msg-tools">
       <div className="msg-tools-head">
         <Wrench size={12} />
-        <span>{tools.length} tool call{tools.length === 1 ? "" : "s"} in your workspace</span>
+        <span>{tools.length} tool call{tools.length === 1 ? "" : "s"} · click a file to preview</span>
         <button type="button" className="msg-tools-toggle" onClick={() => setExpanded((v) => !v)}>
           {expanded ? "Hide" : "Details"} <ChevronDown size={12} style={{ transform: expanded ? "rotate(180deg)" : undefined }} />
         </button>
@@ -175,6 +177,9 @@ export function Chat({
   const [convsOpen, setConvsOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState<boolean>(() => localStorage.getItem("fusion.canvas") !== "0");
   const [canvasFile, setCanvasFile] = useState<CanvasFileTarget | null>(null);
+  const [deniedPath, setDeniedPath] = useState<string | null>(null);
+  const [orchBusy, setOrchBusy] = useState(false);
+  const lastTurnRef = useRef<{ text: string; mode: "answer" | "aedi" | "agent" } | null>(null);
   const [elapsed, setElapsed] = useState(0);
   // Projects, tasks and scheduling
   const [projects, setProjects] = useState<ChatProject[]>([]);
@@ -200,7 +205,8 @@ export function Chat({
   const activeProject = useMemo(() => projects.find((p) => p.id === active?.project_id) ?? null, [projects, active]);
   const workspace = dashboard.workspace;
   const engineReady = dashboard.engine.available;
-  const agentAvailable = engineReady && !!workspace;
+  const agentAvailable = engineReady;
+  const orchestrationOn = !!bootstrap.settings.auto_delegate;
 
   const sortChats = (list: ChatSession[]) => [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const projectIdFor = (filter: string) => (filter !== "all" && filter !== "none" ? filter : null);
@@ -297,6 +303,90 @@ export function Chat({
         setAttachments((prev) => [...new Set([...prev, ...list])].slice(0, 8));
         window.setTimeout(() => inputRef.current?.focus(), 50);
       }
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const insertTextAtCursor = (text: string) => {
+    const el = inputRef.current;
+    if (!el) {
+      setMessage((m) => m + text);
+      return;
+    }
+    const start = el.selectionStart ?? el.value.length;
+    const end = el.selectionEnd ?? start;
+    const next = el.value.slice(0, start) + text + el.value.slice(end);
+    setMessage(next);
+    window.setTimeout(() => {
+      el.focus();
+      const pos = start + text.length;
+      el.setSelectionRange(pos, pos);
+      resizeInput();
+    }, 0);
+  };
+
+  const readImageDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(reader.error ?? new Error("Could not read the pasted image."));
+    reader.readAsDataURL(file);
+  });
+
+  const attachPastedImages = async (files: File[]) => {
+    if (!files.length) return;
+    try {
+      const saved: string[] = [];
+      for (const file of files.slice(0, 8)) {
+        const dataUrl = await readImageDataUrl(file);
+        saved.push(await api.savePastedImage(dataUrl));
+      }
+      if (saved.length) {
+        setAttachments((prev) => [...new Set([...prev, ...saved])].slice(0, 8));
+        toast("success", `${saved.length} pasted image${saved.length === 1 ? "" : "s"} attached (saved in Fusion\'s pasted folder for the AI).`);
+        window.setTimeout(() => inputRef.current?.focus(), 50);
+      }
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const onPaste = async (event: ClipboardEvent<HTMLTextAreaElement>) => {
+    if (sending || loading) return;
+    const cd = event.clipboardData;
+    const imageFiles = Array.from(cd.items || [])
+      .filter((item) => item.kind === "file" && item.type.startsWith("image/"))
+      .map((item) => item.getAsFile())
+      .filter((file): file is File => !!file);
+    if (imageFiles.length) {
+      event.preventDefault();
+      await attachPastedImages(imageFiles);
+      return;
+    }
+    let text = cd.getData("text/plain");
+    if (!text && navigator.clipboard?.readText) {
+      event.preventDefault();
+      try {
+        text = await navigator.clipboard.readText();
+      } catch {
+        return;
+      }
+    }
+    if (text) {
+      event.preventDefault();
+      insertTextAtCursor(text);
+    }
+  };
+
+  const allowDeniedPath = async () => {
+    if (!deniedPath) return;
+    const path = deniedPath;
+    try {
+      await api.addPathGrant(path, "read");
+      setDeniedPath(null);
+      toast("success", `Read access granted for ${path}. Retrying the turn…`);
+      const turn = lastTurnRef.current;
+      if (turn) await send(turn.text, { mode: turn.mode, approved: true });
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
     }
@@ -529,24 +619,26 @@ export function Chat({
     }
   };
 
-  const send = async (override?: string) => {
+  const send = async (override?: string, opts?: { mode?: "answer" | "aedi" | "agent"; approved?: boolean }) => {
     const text = (override ?? message).trim();
+    const modeNow = opts?.mode ?? mode;
     if (!text || sending || !activeId) return;
-    if (mode === "agent" && !agentAvailable) {
-      setError(workspace ? "The local engine is not available. Check Settings → Agent." : "Open a workspace before using Agent mode.");
+    if (modeNow === "agent" && !agentAvailable) {
+      setError("The local engine is not available. Check Settings → Agent.");
       return;
     }
-    // The OpenCode engine runs every mode. Answer is read-only; AEDi (with a workspace) and Agent
-    // use tools and follow the Strict / Balanced / Speedy permission mode.
-    const usesTools = mode === "agent" || (mode === "aedi" && !!workspace);
-    let approved = false;
-    if (usesTools) {
+    // The OpenCode engine runs every mode. Answer is Main AI (read-only); hands-on workloads in
+    // Answer mode are delegated to the Agent (secondary AI) when auto-delegate is on. AEDi (with a
+    // folder) and Agent use tools and follow the Strict / Balanced / Speedy permission mode.
+    const usesTools = modeNow === "agent" || (modeNow === "aedi" && !!workspace);
+    let approved = opts?.approved ?? false;
+    if (usesTools && opts?.approved === undefined) {
       const perm = bootstrap.settings.agent_permission_mode || "balanced";
       const scope = "file edits, shell commands and MCP/connector tools in this workspace and any granted drives/folders";
       if (perm === "speedy") {
         approved = true;
       } else if (perm === "balanced") {
-        if (!window.confirm(`Allow ${mode === "agent" ? "Agent" : "AEDi"} to use tools for this run?\n\nBalanced mode asks before critical actions: ${scope}. Choose Cancel to keep everything read-only.`)) return;
+        if (!window.confirm(`Allow ${modeNow === "agent" ? "Agent" : "AEDi"} to use tools for this run?\n\nBalanced mode asks before critical actions: ${scope}. Choose Cancel to keep everything read-only.`)) return;
         approved = true;
       } else {
         if (!window.confirm(`Strict mode: tools will not be auto-approved.\n\nContinue?\n\nTool calls that need permission may be refused.`)) return;
@@ -555,8 +647,10 @@ export function Chat({
     }
     setSending(true);
     setError("");
-    setPendingMode(mode);
+    setDeniedPath(null);
+    setPendingMode(modeNow);
     setMessage("");
+    lastTurnRef.current = { text, mode: modeNow };
     const outgoingAttachments = [...attachments];
     setAttachments([]);
     if (inputRef.current) inputRef.current.style.height = "auto";
@@ -565,11 +659,19 @@ export function Chat({
       ...c,
       title: c.title === "New conversation" || !c.title ? truncate(text.split(/\s+/).join(" "), 56) : c.title,
       updated_at: new Date().toISOString(),
-      messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode, tools: [], attachments: outgoingAttachments }],
+      messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode: modeNow, tools: [], attachments: outgoingAttachments }],
     } : c));
     try {
-      const result = await api.sendChat(activeId, text, mode, useRag, approved, outgoingAttachments);
+      const result = await api.sendChat(activeId, text, modeNow, useRag, approved, outgoingAttachments);
       setChats((prev) => sortChats([result.session, ...prev.filter((c) => c.id !== result.session.id)]));
+      if (result.delegated) {
+        toast("info", "Main AI handed this workload to the Agent (secondary AI) with the shared thread context.");
+      }
+      const denied = (result.tools ?? []).find((tool) => tool.requested_path && !tool.abs_path && /(permission|denied|not allowed|outside|blocked|rejected|external)/i.test(`${tool.status} ${tool.output_preview ?? ""} ${tool.summary ?? ""}`));
+      if (denied?.requested_path) {
+        setDeniedPath(denied.requested_path);
+        toast("info", `Agent asked for an external folder: ${denied.requested_path}. Grant read access below to retry.`);
+      }
       await onRefresh();
     } catch (err) {
       setAttachments(outgoingAttachments);
@@ -583,6 +685,32 @@ export function Chat({
     } finally {
       setSending(false);
     }
+  };
+
+  const toggleOrchestration = async () => {
+    if (orchBusy) return;
+    setOrchBusy(true);
+    try {
+      await api.updatePreferences({ auto_delegate: !orchestrationOn });
+      await onRefresh();
+      toast("success", !orchestrationOn ? "Orchestration ON — Main AI now hands hands-on work to the Agent and both share this thread." : "Orchestration OFF — Main AI answers read-only; switch to Agent mode manually for edits.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setOrchBusy(false);
+    }
+  };
+
+  const handoffTo = (target: "answer" | "agent") => {
+    setMode(target);
+    const starter = target === "agent"
+      ? "Main AI handed this over to the Agent. Continue from the thread above and carry the work through with tools."
+      : "Agent handed this back to Main AI. Verify and summarise what was done above, then continue with the next step.";
+    setMessage((prev) => (prev.trim() ? prev : starter));
+    window.setTimeout(() => { inputRef.current?.focus(); resizeInput(); }, 60);
+    toast("info", target === "agent"
+      ? "Handoff ready — the Agent has the full Main AI thread, workspace and memory. Press Send to continue."
+      : "Handoff ready — Main AI has the Agent's results and the full thread. Press Send to verify or continue.");
   };
 
   const giveFeedback = async (msgId: string, rating: "up" | "down") => {
@@ -617,7 +745,7 @@ export function Chat({
       "Run git status and summarise what changed.",
       "Create a short onboarding note for this folder.",
     ]
-    : ["How does .ionity.ai memory work?", "How is my vault secured?", "What can MCP connectors do?", "Draft a secure release checklist."];
+    : ["How does .ionity.ai memory work?", "How is my vault secured?", "Which local or small AI models can I run?", "Draft a secure release checklist."];
 
   const citationLocalPath = (citation: Citation): string | null => {
     if (!citation.path || !workspace) return null;
@@ -678,6 +806,13 @@ export function Chat({
         <div className="cm-main">
           <div className="cm-meta">
             <span className="cm-mode">{MODE_LABEL[msg.mode] ?? "Main AI"}</span>
+            {(() => {
+              const list = active?.messages ?? [];
+              const idx = list.findIndex((m) => m.id === msg.id);
+              const prev = idx > 0 ? list[idx - 1] : null;
+              const delegated = msg.mode === "agent" && prev?.role === "user" && prev.mode === "answer";
+              return delegated ? <span className="badge badge-violet" title="Main AI assessed this as a hands-on workload and handed it to the Agent (secondary AI)">Main AI → Agent · delegated</span> : null;
+            })()}
             <span className="cm-time">{formatTime(msg.created_at)}</span>
           </div>
           <div className="cm-bubble">
@@ -686,6 +821,14 @@ export function Chat({
           <ToolStrip tools={msg.tools ?? []} onOpenFile={openCanvasFile} />
           {renderCitations(msg.citations ?? [])}
           <div className="feedback-row">
+            <button
+              type="button"
+              className="feedback-btn handoff-btn"
+              title={msg.mode === "answer" ? "Hand this thread to the Agent (secondary AI) with the full Main AI context" : "Hand this thread back to Main AI with the Agent's results and full context"}
+              onClick={() => handoffTo(msg.mode === "answer" ? "agent" : "answer")}
+            >
+              <ArrowRightLeft size={12} /> {msg.mode === "answer" ? "Hand off to Agent" : "Hand off to Main AI"}
+            </button>
             <span className="small muted">Help AEDi learn:</span>
             <button type="button" className={cls("feedback-btn", feedback[msg.id] === "up" && "active")} title="Helpful — tune retrieval toward these sources" onClick={() => void giveFeedback(msg.id, "up")} disabled={feedback[msg.id] === "busy"}>
               {feedback[msg.id] === "busy" ? <span className="spinner" style={{ width: 11, height: 11, borderWidth: 1.5 }} /> : <ThumbsUp size={12} />} Helpful
@@ -720,6 +863,15 @@ export function Chat({
             ) : null}
           </div>
           <div className="chat-top-actions">
+            <button
+              type="button"
+              className={cls("chat-top-btn", orchestrationOn && "orch-on")}
+              onClick={() => void toggleOrchestration()}
+              disabled={orchBusy}
+              title="Orchestration — Main AI decides when to hand hands-on work to the Agent (using the AEDi/secondary model). Both share this thread, workspace, memory and tools. Click to toggle."
+            >
+              <ArrowRightLeft size={15} /> <span>Orchestration {orchestrationOn ? "ON" : "OFF"}</span>
+            </button>
             <button type="button" className="chat-top-btn" onClick={onOpenBrowser} title="In-app Browser — Canva, Google Drive, Gmail, GitHub and more">
               <Globe size={15} /> <span>Browser</span>
             </button>
@@ -933,6 +1085,23 @@ export function Chat({
           </div>
         </div>
 
+        {deniedPath ? (
+          <div className="chat-error-wrap">
+            <div className="banner warn chat-permission">
+              <ShieldAlert size={16} />
+              <div className="grow">
+                <b>Agent needs permission to read a folder outside the workspace.</b>
+                <div className="small mono" style={{ marginTop: 4, overflowWrap: "anywhere" }}>{deniedPath}</div>
+                <div className="small muted" style={{ marginTop: 3 }}>Granting read access adds a path grant to your encrypted vault and retries this turn with permission.</div>
+                <div className="row wrap gap-8 mt-8">
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void allowDeniedPath()}><Check size={13} /> Allow read &amp; retry</button>
+                  <button type="button" className="btn btn-ghost btn-sm" onClick={() => setDeniedPath(null)}>Deny</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         {error ? (
           <div className="chat-error-wrap">
             <div className="banner error">
@@ -967,9 +1136,10 @@ export function Chat({
                 value={message}
                 onChange={(e) => { setMessage(e.target.value); resizeInput(); }}
                 onKeyDown={onKeyDown}
+                onPaste={(e) => void onPaste(e)}
                 placeholder={
                   mode === "agent"
-                    ? `Ask Agent to work in ${workspace ? workspace.name : "your workspace"}…`
+                    ? `Ask Agent to work in ${workspace ? workspace.name : "Fusion\'s download/chat folder"}…`
                     : mode === "aedi"
                       ? "Ask AEDi to inspect, debug or enrich this folder…"
                       : "Ask about this folder, your documents or your code…"
@@ -979,14 +1149,14 @@ export function Chat({
                 aria-label="Message AEDi"
               />
               <div className="composer-tools">
-                <div className="segmented" title="Answer = Main AI (read-only tools); AEDi = agent runtime; Agent = full workspace agent.">
-                  <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — answers with workspace files, Fusion context and folder memory (read-only)">
+                <div className="segmented" title="Answer = Main AI (read-only; delegates hands-on work to the Agent when enabled); AEDi = agent runtime; Agent = full workspace agent.">
+                  <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — answers with workspace files, Fusion context and folder memory; hands-on workloads are delegated to the Agent (secondary AI)">
                     <Sparkles size={13} /> Answer
                   </button>
                   <button type="button" className={mode === "aedi" ? "active" : ""} onClick={() => setMode("aedi")} disabled={sending} title="AEDi — agent runtime with workspace tools under your permission mode">
                     <Sparkles size={13} /> AEDi
                   </button>
-                  <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? (workspace ? "Local engine offline" : "Open a workspace first") : "Agent — full workspace tools, MCP connectors and CLI"}>
+                  <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? "Local engine offline" : workspace ? "Agent — full workspace tools, MCP connectors and CLI" : "Agent — works in Fusion's download/chat folder with MCP connectors, CLI, databases and env keys"}>
                     <SquareTerminal size={13} /> Agent
                   </button>
                 </div>
@@ -1004,7 +1174,7 @@ export function Chat({
               </div>
             </div>
             <div className="composer-hint">
-              <span>Enter to send · Shift+Enter for a new line · Attach up to 8 local files for the OpenCode engine{canvasOpen ? " · click file chips to open them in the Canvas" : ""}</span>
+              <span>Enter to send · Shift+Enter for a new line · Paste text or images straight in · Attach up to 8 local files{canvasOpen ? " · click file chips to open them in the Canvas" : ""}</span>
               <span>AI can be wrong — verify important details.</span>
             </div>
           </div>

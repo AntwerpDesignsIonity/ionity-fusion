@@ -40,6 +40,7 @@ export function Memory({
   const [loadError, setLoadError] = useState("");
   const [memoryModal, setMemoryModal] = useState<MemoryModal>(null);
   const [transferModal, setTransferModal] = useState<TransferModal>(null);
+  const [importingFiles, setImportingFiles] = useState(false);
 
   // Retrieval test panel
   const [query, setQuery] = useState("");
@@ -215,6 +216,29 @@ export function Memory({
     }
   };
 
+  const importMemoryFiles = async () => {
+    if (importingFiles) return;
+    try {
+      const picked = await open({
+        title: "Import memories from Markdown, text, JSON, JSONL or CSV",
+        multiple: true,
+        filters: [{ name: "Memory files", extensions: ["md", "markdown", "txt", "json", "jsonl", "csv"] }],
+      });
+      const list = Array.isArray(picked) ? picked : picked ? [picked] : [];
+      if (!list.length) return;
+      setImportingFiles(true);
+      const result = await api.importMemories(list);
+      await load();
+      await onRefresh();
+      if (result.imported > 0) toast("success", `Imported ${result.imported} memories from ${result.files} file${result.files === 1 ? "" : "s"}.${result.errors.length ? ` ${result.errors.length} item(s) skipped.` : ""}`);
+      else toast("error", result.errors[0] ?? "No readable memories were found in those files.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setImportingFiles(false);
+    }
+  };
+
   const activeWs = dashboard.workspace?.path ?? null;
 
   return (
@@ -226,8 +250,9 @@ export function Memory({
           <p className="page-sub">Save durable facts, preferences and decisions. Memories are encrypted at rest, linked to files and other memories, and retrieved first in every grounded answer.</p>
         </div>
         <div className="row wrap gap-8" style={{ flex: "none", justifyContent: "flex-end" }}>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => openTransfer("import")}><Upload size={14} /> Import</button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => openTransfer("export")}><Download size={14} /> Export</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void importMemoryFiles()} disabled={importingFiles} title="Import memories from Markdown, text, JSON, JSONL or CSV files"><Upload size={14} /> {importingFiles ? "Importing…" : "Import files"}</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => openTransfer("import")} title="Import an encrypted .ionityvault export"><Download size={14} /> Import vault</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => openTransfer("export")}><Upload size={14} /> Export</button>
           <button type="button" className="btn btn-primary btn-sm" onClick={openNew}><Plus size={15} /> Add memory</button>
         </div>
       </div>
@@ -260,7 +285,12 @@ export function Memory({
             <EmptyState
               icon={<Brain size={22} />}
               title="Nothing worth remembering yet"
-              action={<button type="button" className="btn btn-primary" onClick={openNew}><Plus size={15} /> Add your first memory</button>}
+              action={
+                <div className="row wrap gap-8" style={{ justifyContent: "center" }}>
+                  <button type="button" className="btn btn-primary" onClick={openNew}><Plus size={15} /> Add your first memory</button>
+                  <button type="button" className="btn btn-secondary" onClick={() => void importMemoryFiles()} disabled={importingFiles}><Upload size={15} /> {importingFiles ? "Importing…" : "Import memories"}</button>
+                </div>
+              }
             >
               Try “The client prefers Afrikaans summaries”, “Production deploys need Johan's approval” or “This repo uses pnpm, not npm”. AEDi retrieves these before answering and cites them as [M1], [M2]…
             </EmptyState>

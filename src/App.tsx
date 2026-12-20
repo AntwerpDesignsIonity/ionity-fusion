@@ -6,6 +6,7 @@ import type { Bootstrap, Dashboard, IndexReport, ViewId } from "./lib/types";
 import { basename, truncate } from "./lib/format";
 import { LockScreen, Onboarding } from "./components/Auth";
 import { Sidebar, TitleBar } from "./components/Chrome";
+import { IonMenu } from "./components/icons";
 import { Dashboard as DashboardPage } from "./components/Dashboard";
 import { Workspace } from "./components/Workspace";
 import { Chat } from "./components/Chat";
@@ -141,6 +142,31 @@ export default function App() {
       }
     })();
   }, [bootstrap, dashboard]);
+
+  // AI-owned ML folder: publish/index vectors, memories and segmented frames every 30 seconds and on unlock.
+  useEffect(() => {
+    if (!bootstrap || bootstrap.locked || bootstrap.first_run || !dashboard) return;
+    let cancelled = false;
+    const publish = async () => {
+      if (cancelled) return;
+      try {
+        const report = await api.publishMlFolder();
+        if (!cancelled && report && !report.skipped) {
+          window.dispatchEvent(new CustomEvent("fusion-ml-published", { detail: report }));
+        }
+      } catch (err) {
+        console.warn("ML folder publish failed", err);
+      }
+    };
+    const first = window.setTimeout(() => void publish(), 2000);
+    const timer = window.setInterval(() => void publish(), 30000);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(first);
+      window.clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrap?.locked, bootstrap?.first_run, dashboard?.workspace?.path]);
 
   // Scheduled Chat tasks: while the vault is unlocked, poll for due tasks. The backend claims each
   // task atomically, runs its prompt on the OpenCode engine, saves a new chat and updates the task.
@@ -388,7 +414,7 @@ export default function App() {
       <div className="shell">
         {!sidebarOpen ? (
           <button type="button" className="side-edge-tab" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" title="Open navigation">
-            <PanelLeftOpen size={15} />
+            <IonMenu size={16} />
             <span>MENU</span>
           </button>
         ) : null}

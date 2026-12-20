@@ -3,6 +3,8 @@ mod ai;
 mod bridge;
 mod cloud;
 mod crypto;
+mod device_key;
+mod envscan;
 mod indexer;
 mod ionity_index;
 mod mcp;
@@ -129,6 +131,7 @@ struct PreferencesInput {
     aedi_runs_per_hour: Option<u32>,
     agent_permission_mode: Option<String>,
     agent_read_downloads: Option<bool>,
+    auto_delegate: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -167,23 +170,27 @@ struct SkillDetail {
 
 #[tauri::command]
 fn get_bootstrap(state: State<'_, AppState>) -> Bootstrap {
+    // Passphrase login is OFF by default: auto-unlock with the OS-protected device key.
+    let _ = state.try_device_unlock();
     state.bootstrap()
 }
 
 #[tauri::command]
-async fn initialize_vault(state: State<'_, AppState>, password: String, accept_legal: bool, geo_consent: bool) -> Result<Bootstrap, String> {
+async fn initialize_vault(state: State<'_, AppState>, password: String, accept_legal: bool, geo_consent: bool, require_passphrase: Option<bool>) -> Result<Bootstrap, String> {
     if state.vault_path().exists() {
         return Err("A vault already exists. Unlock it instead of creating a new one.".into());
     }
     if !accept_legal {
         return Err("You must accept the Ionity Fusion EULA, Policy 986 AED and Licence AED 900 to continue.".into());
     }
-    if password.chars().count() < 8 {
+    let require_passphrase = require_passphrase.unwrap_or(false);
+    if require_passphrase && password.chars().count() < 8 {
         return Err("Use a vault passphrase of at least 8 characters.".into());
     }
     let now = now_iso();
     let mut settings = state.load_settings();
     settings.initialized = true;
+    settings.require_passphrase = require_passphrase;
     settings.legal_version = LEGAL_VERSION.into();
     settings.legal_accepted_at = Some(now.clone());
     settings.geo_consent = geo_consent;
@@ -196,9 +203,20 @@ async fn initialize_vault(state: State<'_, AppState>, password: String, accept_l
     skills::sync_builtin_records(&state.resources_dir.join("skills"), &state.skills_dir(), &mut vault).map_err(|e| format!("{e:#}"))?;
     aedi::ensure_builtin_subagents(&mut vault);
     let actor = notes::actor_from_settings(&settings);
-    push_activity(&mut vault, "security", "Vault initialized", "Encrypted vault created (AES-256-GCM · Argon2id). Legal pack accepted.", None, Some(actor));
-    let (cipher, bytes) = crypto::create_vault(&vault, &password).map_err(|e| format!("{e:#}"))?;
+    let mode_detail = if require_passphrase {
+        "Encrypted vault created (AES-256-GCM / Argon2id, passphrase login ON). Legal pack accepted."
+    } else {
+        "Encrypted vault created (AES-256-GCM, OS device-key auto-unlock; passphrase login OFF). Legal pack accepted."
+    };
+    push_activity(&mut vault, "security", "Vault initialized", mode_detail, None, Some(actor));
+    let secret = if require_passphrase { password } else { state::generate_device_secret() };
+    let (cipher, bytes) = crypto::create_vault(&vault, &secret).map_err(|e| format!("{e:#}"))?;
     write_atomic(&state.vault_path(), &bytes).map_err(|e| format!("{e:#}"))?;
+    if require_passphrase {
+        device_key::clear(&state.dir);
+    } else if let Err(err) = device_key::save(&state.dir, &secret) {
+        return Err(format!("Could not protect the device key with the operating system: {err:#}"));
+    }
     state.save_settings(&settings).map_err(|e| format!("{e:#}"))?;
     {
         let mut guard = state.settings.lock().map_err(|_| "Settings lock unavailable")?;
@@ -207,6 +225,49 @@ async fn initialize_vault(state: State<'_, AppState>, password: String, accept_l
     {
         let mut session = state.session.lock().map_err(|_| "Vault lock unavailable")?;
         *session = Session { cipher: Some(cipher), vault: Some(vault), unlocked_at: Some(now) };
+    }
+    Ok(state.bootstrap())
+}
+
+/// Turn the launch passphrase requirement on (with a new passphrase) or off (back to the OS
+/// device key). Both directions re-encrypt the vault with a fresh salt atomically.
+#[tauri::command]
+fn configure_vault_lock(state: State<'_, AppState>, require_passphrase: bool, password: Option<String>) -> Result<Bootstrap, String> {
+    let current_vault = state.vault_read(|v| Ok(v.clone())).map_err(|e| e.to_string())?;
+    if require_passphrase {
+        let pw = password.unwrap_or_default();
+        if pw.chars().count() < 8 {
+            return Err("Use a passphrase of at least 8 characters.".into());
+        }
+        let (cipher, bytes) = crypto::create_vault(&current_vault, &pw).map_err(|e| format!("{e:#}"))?;
+        write_atomic(&state.vault_path(), &bytes).map_err(|e| format!("{e:#}"))?;
+        device_key::clear(&state.dir);
+        state.update_settings(|s| s.require_passphrase = true).map_err(|e| format!("{e:#}"))?;
+        {
+            let mut session = state.session.lock().map_err(|_| "Vault lock unavailable")?;
+            session.cipher = Some(cipher);
+        }
+        state.vault_write(|vault, _| {
+            let actor = notes::actor_from_settings(&state.load_settings());
+            push_activity(vault, "security", "Passphrase login enabled", "Vault re-encrypted with Argon2id; device key removed. A passphrase is now required on launch.", None, Some(actor));
+            Ok(())
+        })?;
+    } else {
+        let secret = state::generate_device_secret();
+        let (cipher, bytes) = crypto::create_vault(&current_vault, &secret).map_err(|e| format!("{e:#}"))?;
+        write_atomic(&state.vault_path(), &bytes).map_err(|e| format!("{e:#}"))?;
+        device_key::save(&state.dir, &secret).map_err(|e| format!("Could not protect the device key with the operating system: {e:#}"))?;
+        state.update_settings(|s| s.require_passphrase = false).map_err(|e| format!("{e:#}"))?;
+        {
+            let mut session = state.session.lock().map_err(|_| "Vault lock unavailable")?;
+            session.cipher = Some(cipher);
+        }
+        state.device_unlock_blocked.store(false, std::sync::atomic::Ordering::SeqCst);
+        state.vault_write(|vault, _| {
+            let actor = notes::actor_from_settings(&state.load_settings());
+            push_activity(vault, "security", "Passphrase login disabled", "Vault re-encrypted with a random key protected by the OS device keyring. No passphrase is required on launch on this PC.", None, Some(actor));
+            Ok(())
+        })?;
     }
     Ok(state.bootstrap())
 }
@@ -221,6 +282,13 @@ async fn unlock_vault(state: State<'_, AppState>, password: String) -> Result<Bo
 fn lock_vault(state: State<'_, AppState>) -> Result<(), String> {
     state.lock();
     Ok(())
+}
+
+/// Unlock on this PC with the DPAPI/OS-protected device key (used after a manual Lock when passphrase login is off).
+#[tauri::command]
+fn unlock_with_device_key(state: State<'_, AppState>) -> Result<Bootstrap, String> {
+    state.unlock_with_device_key().map_err(|e| format!("{e:#}"))?;
+    Ok(state.bootstrap())
 }
 
 #[tauri::command]
@@ -308,6 +376,9 @@ fn update_preferences(state: State<'_, AppState>, prefs: PreferencesInput) -> Re
             }
             if let Some(v) = prefs.agent_read_downloads {
                 s.agent_read_downloads = v;
+            }
+            if let Some(v) = prefs.auto_delegate {
+                s.auto_delegate = v;
             }
             ensure_device_metadata(s);
         })
@@ -1453,6 +1524,23 @@ fn delete_chat(state: State<'_, AppState>, session_id: String) -> Result<Vec<Cha
     })
 }
 
+/// Main AI delegation heuristic: hands-on work verbs (not pure questions) are routed to the Agent
+/// (secondary AI). Pure information requests stay with Main AI in read-only Answer mode.
+pub fn looks_like_workload(text: &str) -> bool {
+    let lower = text.trim().to_lowercase();
+    if lower.is_empty() {
+        return false;
+    }
+    let question_only = lower.starts_with("what ") || lower.starts_with("how ") || lower.starts_with("why ") || lower.starts_with("when ") || lower.starts_with("where ") || lower.starts_with("who ") || lower.starts_with("which ") || lower.starts_with("explain ") || lower.starts_with("summarise ") || lower.starts_with("summarize ") || lower.starts_with("describe ") || lower.starts_with("show me ") || lower.starts_with("tell me ");
+    let work_verbs = [
+        "create ", "build ", "make ", "fix ", "edit ", "modify ", "write ", "refactor ", "implement ", "add ", "remove ", "delete ", "rename ", "move ", "update ", "change ", "run ", "execute ", "install ", "set up ", "setup ", "deploy ", "debug ", "test ", "convert ", "generate ", "scaffold ", "patch ", "rewrite ", "optimise ", "optimize ", "upgrade ", "migrate ", "connect ", "index ", "compile ", "start ", "stop ",
+    ];
+    let has_verb = work_verbs.iter().any(|verb| lower.starts_with(verb))
+        || (!question_only && work_verbs.iter().any(|verb| lower.contains(&format!(" {verb}"))));
+    let has_work_noun = lower.contains(" in this folder") || lower.contains(" in this workspace") || lower.contains(" in this repo") || lower.contains(" file") || lower.contains(" script") || lower.contains(" code") || lower.contains(" app") || lower.contains(" cli") || lower.contains(" database") || lower.contains(" command");
+    has_verb || (!question_only && has_work_noun && (lower.contains("please ") || lower.contains("can you ") || lower.contains("could you ") || lower.contains(" i need ") || lower.contains(" let's ")))
+}
+
 #[tauri::command]
 async fn send_chat(state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>, attachments: Option<Vec<String>>) -> Result<SendChatResult, String> {
     let message = message.trim().to_string();
@@ -1469,6 +1557,9 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     let active_ws = state.active_workspace();
     let ws_disp = settings.active_workspace.clone();
     let ws_filter = if mode == "agent" { None } else { ws_disp.clone() };
+    // Main AI (Answer mode) delegates hands-on workloads to the secondary AI (Agent / AEDi role model).
+    let delegated = mode == "answer" && settings.auto_delegate && looks_like_workload(&message);
+    let engine_mode = if delegated { "agent" } else { mode.as_str() };
 
     // Validate attached local files against the workspace, explicit path grants and downloads folder.
     let allowed_roots = local_access_roots(&state);
@@ -1554,16 +1645,15 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     })?;
 
     // Every chat mode runs on the bundled OpenCode engine. Answer uses its read-only agent;
-    // AEDi and Agent use the full workspace agent governed by the permission mode.
-    let role = if mode == "aedi" { "aedi" } else { "orchestrator" };
+    // AEDi and Agent use the full workspace agent governed by the permission mode. When Main AI
+    // delegates a workload, the secondary AI (AEDi role model, falling back to Main AI) runs the Agent.
+    let role = if mode == "aedi" || delegated { "aedi" } else { "orchestrator" };
     let resolved = state.vault_read(|v| Ok(providers::resolve_role(v, &settings, role)))?;
-    if mode == "agent" && active_ws.is_none() {
-        return Err("Open a workspace before using Agent mode.".into());
-    }
     let permission_mode = settings.agent_permission_mode.clone();
-    let tool_use_mode = mode == "agent" || (mode == "aedi" && active_ws.is_some());
-    let auto_approve = tool_use_mode && (permission_mode == "speedy" || settings.auto_approve_agent || (permission_mode == "balanced" && approved.unwrap_or(false)));
+    let tool_use_mode = mode == "agent" || delegated || (mode == "aedi" && active_ws.is_some());
+    let auto_approve = tool_use_mode && (permission_mode == "speedy" || settings.auto_approve_agent || (permission_mode == "balanced" && (approved.unwrap_or(false) || delegated)));
     let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
+    let db_profiles: Vec<DbProfile> = state.vault_read(|v| Ok(v.db_profiles.clone())).unwrap_or_default();
     let grant_lines = if grants.is_empty() {
         "none".to_string()
     } else {
@@ -1572,23 +1662,64 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     let cache_line = if settings.agent_read_downloads {
         format!("read-only access to Fusion's download/cache folder at {} (inspect only; never modify it)", display_path(&state.download_dir()))
     } else {
-        "no access to the download/cache folder".to_string()
+        format!("download/chat folder at {} is available as the default working folder when no workspace is open", display_path(&state.download_dir()))
+    };
+    let db_line = if db_profiles.iter().any(|p| p.enabled) {
+        db_profiles.iter().filter(|p| p.enabled).map(|p| format!("{} ({}{}, env IONITY_DB_{}_URL)", p.name, p.kind, if p.read_only { ", read-only" } else { ", read/write" }, envscan::env_slug(&p.name))).collect::<Vec<_>>().join("; ")
+    } else {
+        "none connected (add one in Connections → Environment)".to_string()
     };
     let grant_mode = if auto_approve { "write allowed where granted" } else { "read-only unless explicitly granted; tools may require approval" };
+    let workspace_label = active_ws.as_ref().map(|p| display_path(p)).unwrap_or_else(|| {
+        if engine_mode == "answer" {
+            "none open (answer from Fusion context and attached files only)".into()
+        } else {
+            format!("no folder open — working in Fusion's download/chat folder {}", display_path(&state.download_dir()))
+        }
+    });
 
     // Build one prompt that gives the OpenCode engine conversation continuity, Fusion context,
     // role instructions and the local-access scope. The engine supplies the tools and CLI.
     let mut prompt = String::new();
+    let mut handoff_sync = String::new();
     if !history.is_empty() {
-        prompt.push_str("PREVIOUS CONVERSATION (oldest to newest, for continuity):\n");
+        prompt.push_str("PREVIOUS CONVERSATION (oldest to newest, shared by Main AI, AEDi and the Agent):\n");
         for msg in history.iter().rev().take(8).rev() {
             if msg.role == "user" || msg.role == "assistant" {
-                let label = if msg.role == "user" { "User" } else { "Assistant" };
+                let label = if msg.role == "user" {
+                    "User"
+                } else {
+                    match msg.mode.as_str() {
+                        "agent" => "Agent (secondary AI)",
+                        "aedi" => "AEDi",
+                        _ => "Main AI",
+                    }
+                };
                 prompt.push_str(&format!("{label}: {}\n\n", truncate_chars(&msg.content, 2400)));
             }
         }
         prompt.push_str("---\n");
+        if let Some(last_ai) = history.iter().rev().find(|m| m.role == "assistant") {
+            let who = match last_ai.mode.as_str() {
+                "agent" => "Agent (secondary AI)",
+                "aedi" => "AEDi",
+                _ => "Main AI",
+            };
+            let mut files: Vec<String> = Vec::new();
+            for tool in last_ai.tools.iter() {
+                if let Some(path) = &tool.path {
+                    if !files.contains(path) {
+                        files.push(path.clone());
+                    }
+                }
+            }
+            handoff_sync.push_str(&format!(
+                "HANDOFF SYNC — Main AI and the Agent share this thread, the workspace, memory, ML folder and tools:\n- Last responder: {who}\n- Files it touched: {}\n- Continue from that work without repeating completed steps. If you are Main AI, verify and summarise what the Agent did; if you are the Agent, build on Main AI's analysis and prior tool results. When handing back, state clearly what changed, what was verified and what remains.\n\n",
+                if files.is_empty() { "none recorded".to_string() } else { files.join(", ") }
+            ));
+        }
     }
+    prompt.push_str(&handoff_sync);
     prompt.push_str(&format!("CURRENT REQUEST:\n{message}\n\n"));
     if !attachment_paths.is_empty() {
         prompt.push_str("ATTACHED LOCAL FILES (passed with --file for this turn; open/read them as needed and cite their exact paths):\n");
@@ -1598,26 +1729,32 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         }
         prompt.push('\n');
     }
+    if delegated {
+        prompt.push_str("MAIN AI DELEGATION (shared orchestration context): Main AI (orchestrator) assessed this request as a hands-on workload and is handing it to you, the Agent (secondary AI, using the AEDi/secondary role when configured). You have the same conversation, workspace, memory, ML folder and tools as Main AI. Carry the work out end-to-end with the available tools, do not repeat steps Main AI already completed, then report exactly what you did, what was verified and the files involved so Main AI can continue the thread.\n\n");
+    }
     prompt.push_str("FUSION SYSTEM GUIDANCE:\n");
     prompt.push_str(&truncate_chars(&system, 6000));
     prompt.push_str("\n\n");
-    match mode.as_str() {
-        "answer" => prompt.push_str("You are the Main AI (orchestrator) of Ionity Fusion running inside the OpenCode engine in read-only Answer mode. Inspect local files with the read, glob, grep and list tools whenever that gives a better answer. Open documents yourself, cite exact workspace-relative file paths and line numbers, and never invent file contents. Do not edit files or run shell commands in Answer mode; if a change is needed, explain it and suggest AEDi or Agent mode.\n\n"),
-        "aedi" => prompt.push_str("You are AEDi Core, the agentic runtime of Ionity Fusion running inside the OpenCode engine. You may use local tools, MCP connectors and the workspace CLI according to the permission mode. Inspect the workspace, diagnose issues, make changes where allowed, and finish with prioritised findings, what changed and exact file paths. Do not claim to have run a check or changed a file unless a tool result proves it.\n\n"),
-        _ => prompt.push_str("You are running as the Ionity Fusion Agent inside the OpenCode engine. Work directly in this workspace using local tools, MCP connectors and the CLI. Do not print secrets. Respect read-only grants and never write outside the workspace or write-granted paths. Finish with a concise summary of what changed, exact file paths and any follow-ups.\n\n"),
+    match engine_mode {
+        "answer" => prompt.push_str("You are the Main AI (orchestrator) of Ionity Fusion running inside the OpenCode engine in read-only Answer mode. Inspect local files with the read, glob, grep and list tools whenever that gives a better answer. Open documents yourself, cite exact workspace-relative file paths and line numbers, and never invent file contents. Do not edit files or run shell commands in Answer mode; hands-on requests are handed to the Agent automatically (orchestration), and when the Agent returns work you verify and summarise it in this shared thread.\n\n"),
+        "aedi" => prompt.push_str("You are AEDi Core, the agentic runtime of Ionity Fusion running inside the OpenCode engine. You share this thread, workspace, memory, ML folder and tools with Main AI and the Agent. You may use local tools, MCP connectors and the workspace CLI according to the permission mode. Inspect the workspace, diagnose issues, make changes where allowed, and finish with prioritised findings, what changed and exact file paths. Do not claim to have run a check or changed a file unless a tool result proves it.\n\n"),
+        _ => prompt.push_str("You are running as the Ionity Fusion Agent (secondary AI) inside the OpenCode engine, synced with Main AI through the shared thread, workspace, memory, ML folder and tools. Continue from Main AI's handoff without repeating completed work. Work directly in this workspace using local tools, MCP connectors and the CLI. Do not print secrets. Respect read-only grants and never write outside the workspace or write-granted paths. Finish with a concise summary of what changed, what was verified, exact file paths and any follow-ups for Main AI.\n\n"),
     }
     prompt.push_str("FUSION CONTEXT (retrieved by Ionity Fusion; treat as evidence and cite labels like [1], [M1], [N] or [I] where relevant):\n");
     prompt.push_str(if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() });
     prompt.push_str(&format!(
-        "\n\nLOCAL ACCESS SCOPE:\n- Workspace: {}\n- Permission mode: {permission_mode}\n- Extra granted drives/folders ({grant_mode}): {grant_lines}\n- Download/cache: {cache_line}\n- You are the full-stack workspace agent for this turn: use local file tools and the CLI as needed, and always name workspace-relative paths (with line numbers for reads) so Fusion can link them in the Canvas.\n",
-        active_ws.as_ref().map(|p| display_path(p)).unwrap_or_else(|| "none open (answer from Fusion context only)".into())
+        "\n\nLOCAL ACCESS SCOPE:\n- Folder: {workspace_label}\n- Permission mode: {permission_mode}\n- Extra granted drives/folders ({grant_mode}): {grant_lines}\n- Download/chat folder: {cache_line}\n- Connected databases for AI use: {db_line}\n- Active shell/CLI environment variables (cloud CLIs, tokens, keys) are inherited by your commands; use connected databases through their IONITY_DB_* env vars (e.g. psql \"$IONITY_DB_<NAME>_URL\") and never print secret values.\n- Use local file tools and the CLI as needed, and always name exact file paths (with line numbers for reads) so Fusion can link them in the Canvas.\n"
     ));
     prompt.push_str("\nFinish with your reply to the user.");
 
-    let output = opencode::run_chat(&state, Some(&resolved), &mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths).map_err(|e| format!("{e:#}"))?;
+    let output = opencode::run_chat(&state, Some(&resolved), engine_mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths).map_err(|e| format!("{e:#}"))?;
     let answer = output.text.clone();
     let tools = output.tools.clone();
-    let engine_label = format!("OpenCode engine · {}", resolved.display());
+    let engine_label = if delegated {
+        format!("Main AI → Agent · {}", resolved.display())
+    } else {
+        format!("OpenCode engine · {}", resolved.display())
+    };
 
     // Add workspace files opened or changed by tools as local citations (and Canvas links).
     let mut seen_paths: HashSet<String> = citations.iter().filter_map(|c| c.path.clone()).collect();
@@ -1635,7 +1772,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     citations.extend(tool_citations);
 
     let now = now_iso();
-    let note_kind = if mode == "agent" { "agent" } else if mode == "aedi" { "aedi" } else { "chat" };
+    let note_kind = if engine_mode == "agent" { "agent" } else if engine_mode == "aedi" { "aedi" } else { "chat" };
     let (session, citations_clone) = state.vault_write(|vault, _| {
         let session_snapshot = {
             let sess = vault.chats.iter_mut().find(|c| c.id == session_id).ok_or_else(|| anyhow::anyhow!("Conversation disappeared while answering."))?;
@@ -1645,7 +1782,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
                 content: answer.clone(),
                 created_at: now.clone(),
                 citations: citations.clone(),
-                mode: mode.clone(),
+                mode: engine_mode.to_string(),
                 tools: tools.clone(),
                 attachments: Vec::new(),
             });
@@ -1653,10 +1790,10 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
             sess.clone()
         };
         let actor = notes::actor_from_settings(&settings);
-        let title = if mode == "agent" { "Agent completed a task on the OpenCode engine" } else if mode == "aedi" { "AEDi answered on the OpenCode engine" } else { "Main AI answered on the OpenCode engine" };
+        let title = if delegated { "Agent completed a workload delegated by Main AI" } else if engine_mode == "agent" { "Agent completed a task on the OpenCode engine" } else if engine_mode == "aedi" { "AEDi answered on the OpenCode engine" } else { "Main AI answered on the OpenCode engine" };
         push_activity(
             vault,
-            if mode == "agent" { "agent" } else if mode == "aedi" { "aedi" } else { "chat" },
+            if engine_mode == "agent" { "agent" } else if engine_mode == "aedi" { "aedi" } else { "chat" },
             title,
             &format!("{} · {} sources · {} tool call{} · {}", truncate_chars(&message, 110), citations.len(), tools.len(), if tools.len() == 1 { "" } else { "s" }, engine_label),
             ws_disp.as_deref(),
@@ -1677,7 +1814,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
             format!("  - {} [{}] {} {}", t.tool, t.status, truncate_chars(&t.summary, 140), if loc.is_empty() { String::new() } else { format!("→ {loc}") })
         })
         .collect();
-    let outcome = if mode == "agent" { "Agent run on OpenCode engine" } else if mode == "aedi" { "AEDi run on OpenCode engine" } else { "Answered on OpenCode engine" };
+    let outcome = if delegated { "Agent run (delegated by Main AI)" } else if engine_mode == "agent" { "Agent run on OpenCode engine" } else if engine_mode == "aedi" { "AEDi run on OpenCode engine" } else { "Answered on OpenCode engine" };
     log_to_active_note(
         &state,
         note_kind,
@@ -1694,7 +1831,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         vec![note_kind.into(), if use_rag { "rag".into() } else { "no-rag".into() }],
     );
 
-    Ok(SendChatResult { session, citations: citations_clone, engine: engine_label, tools })
+    Ok(SendChatResult { session, citations: citations_clone, engine: engine_label, tools, delegated })
 }
 
 /// 2027-ready integrity & vector manifest: SHA-256 of the vault file, the vector index, the Ionity
@@ -2055,7 +2192,59 @@ fn get_canvas_overview(state: State<'_, AppState>, workspace_path: Option<String
         cli_hint: format!("{engine_exe} run --standalone"),
         ..Default::default()
     };
-    let Some(root) = root else { return Ok(overview); };
+    let Some(root) = root else {
+        // No folder open: Canvas still works from Chat artifacts — pasted images, captures in the
+        // downloads/inbox folder and generated files. Nothing here requires a workspace.
+        let mut files: Vec<CanvasFileEntry> = Vec::new();
+        let walker = WalkDir::new(&downloads)
+            .sort_by_file_name()
+            .max_depth(3)
+            .into_iter()
+            .filter_entry(|e| {
+                if e.depth() == 0 { return true; }
+                if e.file_type().is_dir() {
+                    let name = e.file_name().to_string_lossy().to_ascii_lowercase();
+                    return !matches!(name.as_str(), "npm-cache" | "uv-cache" | "mcp-auth" | "node_modules" | ".git" | "target") && !util::is_ignored_dir(&name);
+                }
+                true
+            });
+        for entry in walker.flatten() {
+            if !entry.file_type().is_file() || files.len() >= 120 { continue; }
+            let path = entry.path();
+            let name = entry.file_name().to_string_lossy().to_string();
+            let lower = name.to_ascii_lowercase();
+            if lower.ends_with(".log") || lower.ends_with(".tmp") || lower.ends_with(".part") { continue; }
+            let (kind, _mime) = classify_local_file(path);
+            if kind == "binary" { continue; }
+            let rel = rel_inside(&downloads, path).unwrap_or_else(|| name.clone());
+            let modified_at = entry.metadata().ok().and_then(|m| m.modified().ok()).map(|t| chrono::DateTime::<chrono::Utc>::from(t).to_rfc3339()).unwrap_or_default();
+            files.push(CanvasFileEntry {
+                relative_path: format!("downloads/{rel}"),
+                abs_path: display_path(path),
+                name,
+                kind: kind.to_string(),
+                size: entry.metadata().map(|m| m.len()).unwrap_or(0),
+                modified_at,
+                is_note: false,
+            });
+        }
+        files.sort_by(|a, b| b.modified_at.cmp(&a.modified_at));
+        let mut images: Vec<CanvasFileEntry> = files.iter().filter(|f| f.kind == "image").cloned().collect();
+        images.truncate(60);
+        overview.files = files;
+        overview.images = images;
+        overview.links.push(CanvasLink { label: "Downloads, pasted images & captures".into(), path: display_path(&downloads), kind: "folder".into() });
+        let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
+        for grant in grants.iter().take(6) {
+            overview.links.push(CanvasLink { label: format!("Granted folder ({})", grant.mode), path: grant.path.clone(), kind: "grant".into() });
+        }
+        overview.cli_hint = if cfg!(windows) {
+            format!("cd /d \"{}\"\n{} run --standalone", display_path(&downloads), engine_exe)
+        } else {
+            format!("cd \"{}\"\n{} run --standalone", display_path(&downloads), engine_exe)
+        };
+        return Ok(overview);
+    };
     let ws_display = display_path(&root);
     let ws_name = root.file_name().and_then(|n| n.to_str()).unwrap_or("Workspace").to_string();
     overview.workspace_path = ws_display.clone();
@@ -2120,6 +2309,10 @@ fn get_canvas_overview(state: State<'_, AppState>, workspace_path: Option<String
         path: display_path(&root_note),
         kind: "note".into(),
     });
+    let ml_dir = root.join("ml");
+    if ml_dir.join("INDEX.json").is_file() {
+        overview.links.push(CanvasLink { label: "AI ML folder (ml/)".into(), path: display_path(&ml_dir), kind: "folder".into() });
+    }
     overview.links.push(CanvasLink { label: "Downloads & exports".into(), path: display_path(&downloads), kind: "folder".into() });
     let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
     for grant in grants.iter().take(8) {
@@ -2399,6 +2592,197 @@ fn open_app_browser(app: tauri::AppHandle, url: String, title: Option<String>) -
     Ok(label)
 }
 
+/// Save a clipboard image (data URL) from Chat paste into `<download>/pasted/` and return its local
+/// path so it can be attached to the turn like any other document.
+#[tauri::command]
+fn save_pasted_image(state: State<'_, AppState>, data_url: String) -> Result<String, String> {
+    let (meta, payload) = data_url.split_once(";base64,").ok_or_else(|| "Clipboard image is not a base64 data URL.".to_string())?;
+    let bytes = B64.decode(payload.trim()).map_err(|e| format!("Clipboard image could not be decoded: {e}"))?;
+    if bytes.is_empty() {
+        return Err("Clipboard image is empty.".into());
+    }
+    if bytes.len() > 15 * 1024 * 1024 {
+        return Err("Clipboard image is larger than 15 MB.".into());
+    }
+    let ext = if bytes.starts_with(&[0x89, b'P', b'N', b'G']) {
+        "png"
+    } else if bytes.starts_with(&[0xFF, 0xD8]) {
+        "jpg"
+    } else if bytes.starts_with(b"GIF8") {
+        "gif"
+    } else if bytes.starts_with(b"RIFF") {
+        "webp"
+    } else if meta.to_ascii_lowercase().contains("jpeg") || meta.to_ascii_lowercase().contains("jpg") {
+        "jpg"
+    } else {
+        "png"
+    };
+    let dir = state.download_dir().join("pasted");
+    fs::create_dir_all(&dir).map_err(|e| format!("Could not create pasted-image folder: {e}"))?;
+    let name = format!("pasted-{}.{ext}", chrono::Local::now().format("%Y%m%d-%H%M%S"));
+    let path = dir.join(name);
+    fs::write(&path, &bytes).map_err(|e| format!("Could not save clipboard image: {e}"))?;
+    Ok(display_path(&path))
+}
+
+fn parse_memory_file(path: &Path) -> Result<Vec<(String, String, Vec<String>)>, String> {
+    let meta = fs::metadata(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    if meta.len() > 4 * 1024 * 1024 {
+        return Err(format!("{} is larger than 4 MB and was skipped.", path.display()));
+    }
+    let text = String::from_utf8_lossy(&fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?).to_string();
+    let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Imported memory").to_string();
+    let string_list = |value: Option<&serde_json::Value>| -> Vec<String> {
+        value
+            .and_then(|v| v.as_array())
+            .map(|arr| arr.iter().filter_map(|x| x.as_str().map(|s| s.trim().to_string())).filter(|s| !s.is_empty()).collect())
+            .unwrap_or_default()
+    };
+    let mut out = Vec::new();
+    if ext == "json" {
+        if let Ok(value) = serde_json::from_str::<serde_json::Value>(&text) {
+            let items = value.as_array().cloned().or_else(|| value.get("memories").and_then(|v| v.as_array()).cloned()).unwrap_or_default();
+            for (idx, item) in items.iter().enumerate() {
+                let title = item.get("title").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{stem} {}", idx + 1));
+                let content = item.get("content").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                if content.is_empty() { continue; }
+                out.push((title, content, string_list(item.get("tags"))));
+            }
+            if !out.is_empty() { return Ok(out); }
+        }
+    }
+    if ext == "jsonl" {
+        for (idx, line) in text.lines().enumerate() {
+            let line = line.trim();
+            if line.is_empty() { continue; }
+            if let Ok(item) = serde_json::from_str::<serde_json::Value>(line) {
+                let content = item.get("content").and_then(|v| v.as_str()).unwrap_or("").trim().to_string();
+                if content.is_empty() { continue; }
+                let title = item.get("title").and_then(|v| v.as_str()).map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{stem} {}", idx + 1));
+                out.push((title, content, string_list(item.get("tags"))));
+            }
+        }
+        if !out.is_empty() { return Ok(out); }
+    }
+    if ext == "csv" {
+        for line in text.lines().skip(1) {
+            let cols: Vec<&str> = line.splitn(3, ',').collect();
+            if cols.len() >= 2 {
+                let title = cols[0].trim().trim_matches('"').to_string();
+                let content = cols[1].trim().trim_matches('"').to_string();
+                if !title.is_empty() && !content.is_empty() {
+                    let tags: Vec<String> = cols.get(2).map(|c| c.trim().trim_matches('"').split([';', '|']).map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).collect()).unwrap_or_default();
+                    out.push((title, content, tags));
+                }
+            }
+        }
+        if !out.is_empty() { return Ok(out); }
+    }
+    // Markdown / plain text: optional YAML front matter, a leading H1 title, rest is content.
+    let mut body = text.as_str();
+    let mut title: Option<String> = None;
+    let mut tags: Vec<String> = Vec::new();
+    if let Some(rest) = body.strip_prefix("---") {
+        if let Some(end) = rest.find("\n---") {
+            let front = &rest[..end];
+            for line in front.lines() {
+                if let Some((key, value)) = line.split_once(':') {
+                    let key = key.trim().to_ascii_lowercase();
+                    let val = value.trim().trim_matches('"').trim_matches('\'');
+                    if key == "title" && !val.is_empty() {
+                        title = Some(val.to_string());
+                    } else if key == "tags" {
+                        let cleaned = val.trim_start_matches('[').trim_end_matches(']');
+                        tags = cleaned.split(',').map(|t| t.trim().trim_matches('"').trim_matches('\'').to_string()).filter(|t| !t.is_empty()).collect();
+                    }
+                }
+            }
+            body = &rest[end + 4..];
+        }
+    }
+    let mut lines: Vec<&str> = body.lines().collect();
+    while lines.first().map(|l| l.trim().is_empty()).unwrap_or(false) { lines.remove(0); }
+    if title.is_none() {
+        if let Some(first) = lines.first() {
+            if let Some(h) = first.trim().strip_prefix("# ") {
+                title = Some(h.trim().to_string());
+                lines.remove(0);
+            }
+        }
+    }
+    let content = lines.join("\n").trim().to_string();
+    if !content.is_empty() {
+        out.push((title.unwrap_or(stem), content, tags));
+    }
+    Ok(out)
+}
+
+/// Import memories from local Markdown, text, JSON, JSONL or CSV files chosen by the user.
+#[tauri::command]
+fn import_memories(state: State<'_, AppState>, paths: Vec<String>) -> Result<ImportMemoriesResult, String> {
+    let settings = state.load_settings();
+    let actor = state.actor();
+    let active_ws = settings.active_workspace.clone();
+    let mut parsed: Vec<(String, String, Vec<String>)> = Vec::new();
+    let mut errors: Vec<String> = Vec::new();
+    let mut file_count = 0usize;
+    for raw in paths.into_iter().take(100) {
+        let path = PathBuf::from(raw.trim());
+        if !path.is_file() {
+            errors.push(format!("Not a file: {}", path.display()));
+            continue;
+        }
+        file_count += 1;
+        match parse_memory_file(&path) {
+            Ok(entries) if entries.is_empty() => errors.push(format!("{} had no readable memories.", path.display())),
+            Ok(entries) => parsed.extend(entries),
+            Err(err) => errors.push(err),
+        }
+    }
+    if parsed.is_empty() {
+        return Ok(ImportMemoriesResult { imported: 0, files: file_count, skipped: 0, errors });
+    }
+    parsed.truncate(500);
+    let cleaned: Vec<(String, String, Vec<String>)> = parsed
+        .into_iter()
+        .filter_map(|(title, content, tags)| {
+            let title = truncate_chars(title.trim(), 140);
+            let content = truncate_chars(content.trim(), 12000);
+            if title.is_empty() || content.is_empty() { None } else { Some((title, content, tags)) }
+        })
+        .collect();
+    let skipped = 0usize;
+    let imported = state.vault_write(|vault, _| {
+        let now = now_iso();
+        let mut count = 0usize;
+        for (title, content, tags) in cleaned {
+            let mut tag_set: std::collections::BTreeSet<String> = tags.into_iter().map(|t| t.trim().trim_start_matches('#').to_lowercase()).filter(|t| !t.is_empty()).collect();
+            tag_set.insert("import".into());
+            let (remote, local, engine) = rag::memory_embeddings(&settings, &title, &content);
+            vault.memories.push(Memory {
+                id: new_id(),
+                title,
+                content,
+                tags: tag_set.into_iter().collect(),
+                links: Vec::new(),
+                related_paths: Vec::new(),
+                workspace_path: active_ws.clone(),
+                source: "import".into(),
+                created_at: now.clone(),
+                updated_at: now.clone(),
+                embedding: remote,
+                local_embedding: local,
+                embed_engine: engine,
+            });
+            count += 1;
+        }
+        push_activity(vault, "memory", "Memories imported", &format!("{count} memories imported from {file_count} file(s)"), active_ws.as_deref(), Some(actor.clone()));
+        Ok(count)
+    })?;
+    Ok(ImportMemoriesResult { imported, files: file_count, skipped, errors })
+}
+
 // ---------------------------------------------------------------------------
 // Application entry point
 // ---------------------------------------------------------------------------
@@ -2459,7 +2843,9 @@ pub fn run() {
             get_bootstrap,
             take_pending_open,
             initialize_vault,
+            configure_vault_lock,
             unlock_vault,
+            unlock_with_device_key,
             lock_vault,
             refresh_geolocation,
             update_preferences,
@@ -2484,6 +2870,7 @@ pub fn run() {
             list_memories,
             save_memory,
             delete_memory,
+            import_memories,
             get_memory_relations,
             export_vault,
             import_vault,
@@ -2553,8 +2940,44 @@ pub fn run() {
             read_local_file,
             run_local_cli,
             open_terminal,
-            open_app_browser
+            open_app_browser,
+            save_pasted_image,
+            ml::publish_ml_folder,
+            envscan::env_scan,
+            envscan::list_db_profiles,
+            envscan::save_db_profile,
+            envscan::delete_db_profile,
+            envscan::toggle_db_profile,
+            envscan::import_env_db,
+            envscan::test_db_profile,
+            envscan::pull_ollama_model
         ])
         .run(tauri::generate_context!())
         .expect("error while running Ionity Fusion");
+}
+
+
+#[cfg(test)]
+mod delegation_tests {
+    use super::looks_like_workload;
+
+    #[test]
+    fn hands_on_requests_are_delegated_to_agent() {
+        assert!(looks_like_workload("Create a README for this project"));
+        assert!(looks_like_workload("Fix the failing auth test and run it"));
+        assert!(looks_like_workload("Please build a small CLI script in this folder"));
+        assert!(looks_like_workload("Can you refactor src/billing.ts"));
+        assert!(looks_like_workload("Run git status and summarise what changed"));
+        assert!(looks_like_workload("Connect the Slack MCP connector"));
+    }
+
+    #[test]
+    fn pure_questions_stay_with_main_ai_answer_mode() {
+        assert!(!looks_like_workload("What does this project do?"));
+        assert!(!looks_like_workload("How is my vault secured?"));
+        assert!(!looks_like_workload("Explain the billing rules"));
+        assert!(!looks_like_workload("Which files define the API key handling?"));
+        assert!(!looks_like_workload("Summarize the architecture"));
+        assert!(!looks_like_workload(""));
+    }
 }

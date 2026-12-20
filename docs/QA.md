@@ -201,3 +201,34 @@ were provided. The in-app Setup steps modal explains the required Google Cloud/F
   binaries/dependencies checked inside an Ubuntu 22.04 container.
 - Ionity Index publishes Policy 986 AED v7.3.1 while the bundled official PDF is v8.0; the newer
   instrument controls.
+
+
+## Post-release verification — 21 December 2026 (GUI, orchestration, automation, local AI)
+
+Environment: Windows 11 x64, real bundled OpenCode engine with connected DeepSeek/OpenCode account, local Ollama running, real MCP Memory graph connector, real Ionity Index sync. Fresh app data; user's own vault backed up and restored around QA.
+
+| Check | Command / artefact | Result |
+| --- | --- | --- |
+| Rust unit tests | `cargo test --manifest-path src-tauri/Cargo.toml` | **35 passed**, 0 failed, 1 ignored (includes DPAPI device-key roundtrip, DSN masking/slug/host parsing, delegation heuristic tests) |
+| Windows release + NSIS | `npm run build:app` + `scripts/package.ps1` | Built `IonityFusion.exe`, `Ionity Fusion_1.0.0_x64-setup.exe`, `IonityFusion-chrome-extension.zip`; portable resources synced |
+| End-to-end UI smoke | `node qa/smoke.mjs` (`qa/smoke-report.json`) | **20 passed, 0 failed** — onboarding with passphrase OFF (device key), folder notes, RAG, Quick Scan auto-connect, AEDi role, MCP install/connect/test, Environment tab (masked DSN stored encrypted, tested, removed), Browser Connect-for-AI tiles, Ionity Index sync + citation, AEDi runs, automation recipes + skill, Chat AEDi grounded citations, Main AI + Index citation + handoff button, Canvas collapsible file tree/preview/images/relations/CLI, ML feedback + 30s publish, Settings/legal/cloud, encrypted export/import, Lock → wrong passphrase rejected → device-key unlock, dark theme |
+| Focused feature checks | `node qa/feature-check.mjs` (`qa/feature-report.json`) | **6 passed, 0 failed** — pasted image saved to `downloads/pasted/`, memory import from Markdown/JSONL, env scan (10/15 CLIs, 5 local runtimes), ML folder writes vectors/memories/frames/INDEX + skips unchanged with `indexed=true`, Main AI → Agent delegation (real file `delegated-check.txt` created with `DELEGATED_OK`, engine `Main AI → Agent · DeepSeek · deepseek/deepseek-flash`), passphrase login ON → OFF re-encrypt + device unlock |
+| Extension + native bridge | `node qa/extension-smoke.mjs` | **5 passed, 0 failed** — pinned ID `opojoiifndlojbpiknledokhlcfinahn`, capture, bundled offline OCR (`eng`+`afr`), native bridge writes `inbox/` + `.ionity.ai`, fallback enabled |
+| References PDF | `node scripts/build-references.mjs` → `dist/Ionity-Global-Johan-van-Antwerp-References.pdf` | 18.7 MB, live data: 39 sites, 40 profiles, 243 public repos + 174 private counts only, 11 gists, 310 gallery images (16 shown), 13 logos, 12 licences, 13 markets, 18 security systems, Microsoft public links + pending login-gated list |
+
+### GUI cleanup verified in this build
+
+- **Side file tree:** Canvas → Files and the navigation drawer render a collapsible code-editor style tree (chevrons, folder/file icons, indentation, selected file highlight, remembered expansion, search that auto-expands matches). Generated `ml/` internals and raw `.ionity.ai` notes are hidden; Canvas has a single **AI ML folder (ml/)** link. Screenshot: `21-chat-empty.png`.
+- **Connections:** tabs shortened to AI Providers / MCP Tools / Environment / Ionity Index; Quick Scan lists cloud accounts and env keys only, with a compact **Local AI & smaller models** panel (running runtimes detailed, offline runtimes in one muted line, small Ollama models as one-click chips). Environment shows found CLIs only with missing ones in one muted line; the database form opens on **Add database**.
+- **Browser tiles:** “Not connected for AI” repetition removed; each tile shows status only when connected/error and keeps one primary **Connect for AI** action.
+- **RAG/citations:** workspace indexer skips the generated `ml/` folder; Memory retrieval and Chat citations no longer include `ml/model.json`, `ml/vectors.jsonl`, `ml/frames/*` or raw `.ionity.ai` notes.
+- **Orchestration & handoff:** header pill **Orchestration ON** (toggle in Chat or AEDi → Automation), delegated toast + “Main AI → Agent · delegated” badge, and **Hand off to Agent / Hand off to Main AI** under every assistant reply. Backend labels history by speaker (Main AI / AEDi / Agent) and injects a HANDOFF SYNC block with the last responder and files touched so handoffs share thread, workspace, memory, ML folder and tools.
+- **Automation recipes:** AEDi → Automation offers six one-click scheduled automations (Morning workspace briefing, End-of-day work log, Weekly workspace health check, Secrets & dependency sweep, Encrypted backup reminder, AI memory & learning review); each creates a real Chat task and is marked Scheduled.
+
+### Honest limits unchanged after this build
+
+- Firebase/Google live sign-in + zero-knowledge backup still needs the user's Firebase Project ID, Web API key and OAuth Desktop client ID/secret; only the setup and ciphertext pipeline are implemented/tested locally.
+- Remote OAuth MCP connectors (Canva/Google Workspace/etc.) are added and launched from Browser/Settings tiles, but live third-party consent was not completed against real accounts in this QA run; Google Workspace connectors still require your own OAuth Web client.
+- Microsoft Partner Center public profile URL, Microsoft Store publisher/product URLs and Microsoft Learn/MVP transcript remain login-gated/pending; the references PDF lists only public links and marks these as pending.
+- Windows executables are unsigned (SmartScreen will warn); Linux GUI runtime was not launched in the headless container (Linux build/tests run in Docker Ubuntu 22.04).
+- ML folder publishing updates its own `vectors.jsonl`/frames/INDEX; the workspace RAG index intentionally ignores generated ML artifacts to keep answers and citations clean.

@@ -12,9 +12,10 @@ use crate::state::{push_activity, AppState};
 use crate::util::{display_path, new_id, now_iso, truncate_chars, write_atomic};
 use anyhow::{anyhow, Result};
 use regex::Regex;
-use serde_json::json;
+use serde_json::{json, Value};
+use sha2::{Digest, Sha256};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use tauri::State;
 
 pub fn ml_dir(state: &AppState) -> PathBuf {
@@ -321,6 +322,310 @@ pub async fn rebuild_ml_artifacts(state: State<'_, AppState>) -> Result<MlStatus
             Ok(status_from(&state, &vault.ml))
         })
         .map_err(|e| e)
+}
+
+/// Write and index AEDi's own ML folder (`<workspace>/ml` when a folder is open, otherwise the
+/// app-data `ml/` folder). Contents: dataset/model/preferences, every memory, vector records for all
+/// memories + indexed chunks, and segmented "frames" that package the AI's memory, chats and tool
+/// artifacts into readable JSON + Markdown segments. Returns quickly when nothing changed.
+pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, String> {
+    let (settings, vault) = state.vault_read(|v| Ok((state.load_settings(), v.clone())))?;
+    let workspace = state.active_workspace();
+    let base_app_ml = ml_dir(state);
+    let folder = match &workspace {
+        Some(ws) => ws.join("ml"),
+        None => base_app_ml.clone(),
+    };
+    let frames_dir = folder.join("frames");
+    let generated_at = now_iso();
+    let latest_memory = vault.memories.iter().map(|m| m.updated_at.as_str()).max().unwrap_or("");
+    let latest_chat = vault.chats.iter().map(|c| c.updated_at.as_str()).max().unwrap_or("");
+    // Note: activity length is intentionally excluded — this sync appends an activity entry and must
+    // still be able to detect "nothing changed" on the next 30-second reminder tick.
+    let sig_src = format!(
+        "{}|{}|{}|{}|{}|{}|{}|{}",
+        vault.ml.updated_at, vault.ml.version, vault.ml.examples.len(), vault.memories.len(), latest_memory, vault.chats.len(), latest_chat, vault.chunks.len()
+    );
+    let signature = hex::encode(Sha256::digest(sig_src.as_bytes()));
+    let index_path = folder.join("INDEX.json");
+    let mut report = MlFolderReport {
+        folder: display_path(&folder),
+        workspace: workspace.as_ref().map(|p| display_path(p)).unwrap_or_default(),
+        vectors: 0,
+        memories: vault.memories.len(),
+        chunks: vault.chunks.len(),
+        frames: 0,
+        indexed: false,
+        skipped: false,
+        files: Vec::new(),
+        message: String::new(),
+        generated_at: generated_at.clone(),
+    };
+    if let Ok(prev_text) = fs::read_to_string(&index_path) {
+        if let Ok(prev) = serde_json::from_str::<Value>(&prev_text) {
+            if prev.get("signature").and_then(|v| v.as_str()) == Some(signature.as_str()) {
+                report.vectors = prev.pointer("/counts/vectors").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                report.frames = prev.pointer("/counts/frames").and_then(|v| v.as_u64()).unwrap_or(0) as usize;
+                report.files = prev.get("files").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
+                report.skipped = true;
+                report.indexed = true;
+                report.message = "AI ML folder is up to date — no new memories, chats or learning examples since the last write.".into();
+                return Ok(report);
+            }
+        }
+    }
+
+    fs::create_dir_all(&folder).map_err(|e| format!("Could not create ML folder: {e}"))?;
+    // 1. Refresh app-data artifacts and copy them into the ML folder (if the folder is elsewhere).
+    write_artifacts(state, &vault).map_err(|e| format!("{e:#}"))?;
+    if folder != base_app_ml {
+        for name in ["dataset.jsonl", "model.json", "preferences.json"] {
+            let src = base_app_ml.join(name);
+            if src.is_file() {
+                fs::copy(&src, folder.join(name)).map_err(|e| format!("Could not copy {name} into ML folder: {e}"))?;
+            }
+        }
+    }
+
+    // 2. All memories as readable JSON.
+    let memory_items: Vec<Value> = vault
+        .memories
+        .iter()
+        .map(|m| {
+            json!({
+                "id": m.id,
+                "title": m.title,
+                "content": m.content,
+                "tags": m.tags,
+                "links": m.links,
+                "related_paths": m.related_paths,
+                "workspace_path": m.workspace_path,
+                "source": m.source,
+                "created_at": m.created_at,
+                "updated_at": m.updated_at,
+                "embed_engine": m.embed_engine,
+                "vector_dim": if !m.embedding.is_empty() { m.embedding.len() } else { m.local_embedding.len() },
+            })
+        })
+        .collect();
+    let memories_doc = json!({
+        "format": "ionity-ai-memory/1",
+        "generated_at": generated_at,
+        "workspace": workspace.as_ref().map(|p| display_path(p)).unwrap_or_default(),
+        "count": memory_items.len(),
+        "memories": memory_items,
+    });
+    write_atomic(&folder.join("memories.json"), serde_json::to_vec_pretty(&memories_doc).map_err(|e| format!("{e}"))?.as_slice()).map_err(|e| format!("{e:#}"))?;
+
+    // 3. Vector records: every memory + indexed chunks (up to 2500 chunk vectors).
+    let mut vectors_text = String::new();
+    let mut vector_count = 0usize;
+    let mut vector_dim = 0usize;
+    let mut vector_engine = String::new();
+    for m in &vault.memories {
+        let (vector, engine) = if !m.embedding.is_empty() {
+            (&m.embedding, if m.embed_engine.is_empty() { settings.embedding.engine.as_str() } else { m.embed_engine.as_str() })
+        } else {
+            (&m.local_embedding, "local-concept-hash")
+        };
+        if vector.is_empty() { continue; }
+        if vector_engine.is_empty() { vector_engine = engine.to_string(); }
+        vector_dim = vector_dim.max(vector.len());
+        vectors_text.push_str(&serde_json::to_string(&json!({
+            "id": m.id, "kind": "memory", "title": m.title, "workspace": m.workspace_path,
+            "tags": m.tags, "engine": engine, "dim": vector.len(), "vector": vector
+        })).map_err(|e| format!("{e}"))?);
+        vectors_text.push('\n');
+        vector_count += 1;
+    }
+    for c in vault.chunks.iter().take(2500) {
+        let vector = if !c.embedding.is_empty() { &c.embedding } else { &c.local_embedding };
+        if vector.is_empty() { continue; }
+        vector_dim = vector_dim.max(vector.len());
+        vectors_text.push_str(&serde_json::to_string(&json!({
+            "id": c.id, "kind": "chunk", "title": c.rel_path, "path": display_path(&Path::new(&c.workspace_path).join(&c.rel_path)),
+            "workspace": c.workspace_path, "folder": c.folder, "engine": c.embed_engine, "dim": vector.len(), "vector": vector
+        })).map_err(|e| format!("{e}"))?);
+        vectors_text.push('\n');
+        vector_count += 1;
+    }
+    write_atomic(&folder.join("vectors.jsonl"), vectors_text.as_bytes()).map_err(|e| format!("{e:#}"))?;
+    let vectors_summary = json!({
+        "format": "ionity-ai-vectors/1",
+        "generated_at": generated_at,
+        "count": vector_count,
+        "memories": vault.memories.len(),
+        "chunks_indexed": vault.chunks.len().min(2500),
+        "dim": vector_dim,
+        "engine": if vector_engine.is_empty() { settings.embedding.engine.clone() } else { vector_engine.clone() },
+        "file": "vectors.jsonl",
+        "note": "One JSON object per line: id, kind, title, path, tags, engine, dim, vector (float array)."
+    });
+    write_atomic(&folder.join("vectors.json"), serde_json::to_vec_pretty(&vectors_summary).map_err(|e| format!("{e}"))?.as_slice()).map_err(|e| format!("{e:#}"))?;
+
+    // 4. Segmented memory frames: package memories, recent chat turns, artifacts and learned examples.
+    let mut frame_items: Vec<Value> = Vec::new();
+    for m in vault.memories.iter().rev().take(80) {
+        frame_items.push(json!({
+            "kind": "memory", "ref": format!("memory:{}", m.id), "title": m.title,
+            "text": truncate_chars(&m.content, 1800), "tags": m.tags, "updated_at": m.updated_at
+        }));
+    }
+    let mut turns = 0usize;
+    for chat in vault.chats.iter().rev() {
+        for msg in chat.messages.iter().rev() {
+            if turns >= 60 { break; }
+            if msg.role != "assistant" && msg.role != "user" { continue; }
+            let mut item = json!({
+                "kind": "chat", "ref": format!("chat:{}#{}", chat.id, msg.id), "title": chat.title,
+                "role": msg.role, "mode": msg.mode, "text": truncate_chars(&msg.content, 1200), "created_at": msg.created_at
+            });
+            if !msg.citations.is_empty() {
+                item["citations"] = json!(msg.citations.iter().map(|c| json!({"label": c.label, "title": c.title, "path": c.path})).collect::<Vec<_>>());
+            }
+            if !msg.tools.is_empty() {
+                item["artifacts"] = json!(msg.tools.iter().filter_map(|t| t.path.clone().or_else(|| t.abs_path.clone())).collect::<Vec<_>>());
+            }
+            frame_items.push(item);
+            turns += 1;
+            if turns >= 60 { break; }
+        }
+    }
+    for ex in vault.ml.examples.iter().rev().take(12) {
+        frame_items.push(json!({
+            "kind": "learning_example", "ref": format!("ml:{}", ex.id), "title": truncate_chars(&ex.prompt, 90),
+            "rating": ex.rating, "text": truncate_chars(&ex.answer, 900), "note": ex.note
+        }));
+    }
+    let frame_size = 12usize;
+    let segments: Vec<&[Value]> = if frame_items.is_empty() { Vec::new() } else { frame_items.chunks(frame_size).collect() };
+    if frames_dir.exists() {
+        let _ = fs::remove_dir_all(&frames_dir);
+    }
+    fs::create_dir_all(&frames_dir).map_err(|e| format!("Could not create frames folder: {e}"))?;
+    let mut frame_files: Vec<String> = Vec::new();
+    for (idx, seg) in segments.iter().enumerate() {
+        let n = idx + 1;
+        let frame_id = format!("frame-{n:04}");
+        let refs: Vec<String> = seg.iter().filter_map(|it| it.get("ref").and_then(|v| v.as_str()).map(String::from)).collect();
+        let doc = json!({
+            "format": "ionity-frame/1",
+            "frame_id": frame_id,
+            "index": n,
+            "generated_at": generated_at,
+            "workspace": workspace.as_ref().map(|p| display_path(p)).unwrap_or_default(),
+            "item_count": seg.len(),
+            "refs": refs,
+            "items": seg,
+        });
+        let json_name = format!("frames/{frame_id}.json");
+        let md_name = format!("frames/{frame_id}.md");
+        write_atomic(&frames_dir.join(format!("{frame_id}.json")), serde_json::to_vec_pretty(&doc).map_err(|e| format!("{e}"))?.as_slice()).map_err(|e| format!("{e:#}"))?;
+        let mut md = String::new();
+        md.push_str(&format!("# AI Memory Frame {n:04}\n\n- Generated: {generated_at}\n- Segment: {n} of {}\n- Items: {}\n\n", segments.len(), seg.len()));
+        for item in seg.iter() {
+            let kind = item.get("kind").and_then(|v| v.as_str()).unwrap_or("item");
+            let title = item.get("title").and_then(|v| v.as_str()).unwrap_or("(untitled)");
+            md.push_str(&format!("## [{kind}] {title}\n\n"));
+            if let Some(role) = item.get("role").and_then(|v| v.as_str()) {
+                md.push_str(&format!("Role: {role}\n\n"));
+            }
+            if let Some(tags) = item.get("tags").and_then(|v| v.as_array()) {
+                let tag_text: Vec<String> = tags.iter().filter_map(|t| t.as_str().map(String::from)).collect();
+                if !tag_text.is_empty() { md.push_str(&format!("Tags: {}\n\n", tag_text.join(", "))); }
+            }
+            if let Some(text) = item.get("text").and_then(|v| v.as_str()) {
+                md.push_str(text.trim());
+                md.push_str("\n\n");
+            }
+            if let Some(artifacts) = item.get("artifacts").and_then(|v| v.as_array()) {
+                let list: Vec<String> = artifacts.iter().filter_map(|a| a.as_str().map(String::from)).collect();
+                if !list.is_empty() { md.push_str(&format!("Files: {}\n\n", list.join(", "))); }
+            }
+        }
+        md.push_str("---\nPolicy 986 AED · Ionity Fusion AI memory frame. Secrets are never written to frames; attachments are referenced by id/path only.\n");
+        write_atomic(&frames_dir.join(format!("{frame_id}.md")), md.as_bytes()).map_err(|e| format!("{e:#}"))?;
+        frame_files.push(json_name);
+        frame_files.push(md_name);
+    }
+    let frames = segments.len();
+    report.frames = frames;
+
+    // 5. README + INDEX manifest.
+    let readme = format!(
+        "# AEDi AI / ML Memory Folder\n\nGenerated by Ionity Fusion (Policy 986 AED). This folder is written and indexed by the AI so its learning state, vector memory and segmented memory frames live with the workspace.\n\n- `dataset.jsonl` — stripped feedback examples\n- `model.json` / `preferences.json` — online retrieval weights and preferences\n- `memories.json` — all memories ({memories})\n- `vectors.jsonl` / `vectors.json` — vector records for memories + indexed chunks ({vectors} vectors, dim {dim})\n- `frames/` — segmented AI memory frames ({frames} frames of up to 12 items)\n- `INDEX.json` — manifest, counts and content signature\n\nFusion refreshes this folder when learning/memory changes (and at least every 30 seconds while unlocked). The OpenCode agent may also write to this folder; new Markdown/JSON files are indexed automatically.\n",
+        memories = vault.memories.len(),
+        vectors = vector_count,
+        dim = vector_dim,
+        frames = frames,
+    );
+    write_atomic(&folder.join("README.md"), readme.as_bytes()).map_err(|e| format!("{e:#}"))?;
+    let mut files = vec![
+        "dataset.jsonl".to_string(), "model.json".to_string(), "preferences.json".to_string(),
+        "memories.json".to_string(), "vectors.jsonl".to_string(), "vectors.json".to_string(),
+        "README.md".to_string(), "INDEX.json".to_string(),
+    ];
+    files.extend(frame_files);
+    let index_doc = json!({
+        "format": "ionity-ml-folder/1",
+        "signature": signature,
+        "generated_at": generated_at,
+        "workspace": workspace.as_ref().map(|p| display_path(p)).unwrap_or_default(),
+        "folder": display_path(&folder),
+        "policy": "Policy 986 AED · Ionity Fusion",
+        "counts": {
+            "vectors": vector_count,
+            "memories": vault.memories.len(),
+            "chunks": vault.chunks.len(),
+            "frames": frames,
+            "examples": vault.ml.examples.len(),
+            "dim": vector_dim,
+        },
+        "vector_engine": if vector_engine.is_empty() { settings.embedding.engine.clone() } else { vector_engine.clone() },
+        "files": files,
+    });
+    write_atomic(&index_path, serde_json::to_vec_pretty(&index_doc).map_err(|e| format!("{e}"))?.as_slice()).map_err(|e| format!("{e:#}"))?;
+    report.vectors = vector_count;
+    report.files = files.clone();
+    let _ = vectors_summary;
+
+    // 6. Append an AI log entry to the ML folder's own .ionity.ai and the workspace root note.
+    let actor = notes::actor_from_settings(&settings);
+    let summary = format!("{vector_count} vectors · {} memories · {frames} segmented frames · {} chunks", vault.memories.len(), vault.chunks.len());
+    let details = format!("ML folder written: {}\nVectors: {vector_count} (dim {vector_dim}, engine {})\nMemories: {}\nChunks indexed: {}\nFrames: {frames} (frames/frame-0001…)\nFiles: {} entries in INDEX.json\n\nThis folder is AI-writable and indexed; the agent can add notes or frames under ml/ and Fusion will re-index them.", display_path(&folder), if vector_engine.is_empty() { settings.embedding.engine.clone() } else { vector_engine.clone() }, vault.memories.len(), vault.chunks.len().min(2500), files.len());
+    let _ = notes::append_entry(&folder, workspace.as_deref().unwrap_or(&folder), &actor, NoteInput::new("ml", "AI ML folder updated", &summary, &details).with_files(vec!["INDEX.json".into(), "vectors.jsonl".into(), "frames/".into()]).with_tags(vec!["ml".into(), "vectors".into(), "frames".into(), "memory".into()]));
+
+    // 7. Index the folder when a workspace is open, so the new ML notes/frames are searchable.
+    if let Some(ws) = &workspace {
+        match crate::indexer::index_workspace(state, ws) {
+            Ok(report_idx) => {
+                report.indexed = true;
+                report.message = format!("AI ML folder written to {} · {vector_count} vectors · {} memories · {frames} frames · indexed {} files ({} chunks).", display_path(&folder), vault.memories.len(), report_idx.files_scanned, report_idx.chunks);
+            }
+            Err(err) => {
+                report.message = format!("AI ML folder written to {} · {vector_count} vectors · {frames} frames, but indexing failed: {err:#}", display_path(&folder));
+            }
+        }
+    } else {
+        report.message = format!("AI ML folder written to {} · {vector_count} vectors · {} memories · {frames} frames. Open a folder to index it in the workspace and .ionity.ai.", display_path(&folder), vault.memories.len());
+    }
+    record_ml_activity(state, &summary);
+    Ok(report)
+}
+
+fn record_ml_activity(state: &AppState, summary: &str) {
+    // Best-effort activity entry; ignore errors when locked.
+    let _ = state.vault_write(|vault, _| {
+        let actor = notes::actor_from_settings(&state.load_settings());
+        let ws = state.load_settings().active_workspace;
+        crate::state::push_activity(vault, "ml", "AI ML folder synced", summary, ws.as_deref(), Some(actor));
+        Ok(())
+    });
+}
+
+#[tauri::command]
+pub async fn publish_ml_folder(state: State<'_, AppState>) -> Result<MlFolderReport, String> {
+    publish_ml_folder_inner(&state)
 }
 
 #[cfg(test)]
