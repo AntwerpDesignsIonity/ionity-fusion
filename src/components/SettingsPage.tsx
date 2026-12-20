@@ -80,7 +80,8 @@ function GeneralSettings({
   const [dirBusy, setDirBusy] = useState(false);
   const [engineBusy, setEngineBusy] = useState(false);
   const [syncBusy, setSyncBusy] = useState(false);
-  const defaultDir = `${bootstrap.data_dir}\\downloads`;
+  const sep = bootstrap.data_dir.includes("\\") ? "\\" : "/";
+  const defaultDir = `${bootstrap.data_dir}${sep}downloads`;
   const effectiveDir = settings.download_dir || defaultDir;
 
   const updatePref = async (key: string, patch: Record<string, unknown>, message?: string) => {

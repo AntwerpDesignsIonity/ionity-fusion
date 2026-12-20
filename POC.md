@@ -31,6 +31,14 @@ memory with authenticated encryption and SHA-256 provenance.
 | **2027-ready integrity** | Vault & privacy shows SHA-256 of the vault file, vector index manifest, Ionity Index snapshot and verified `.ionity.ai` chain heads. |
 | **Brand & opening page** | Official Ionity wordmark, AEDi artwork, installer art, custom `.ionity.ai` icon; opening page shows ecosystem relations (ionity.co.za, index.ionity.co.za, ionity.today, GitHub, LinkedIn) and Policy 986 AED line. |
 
+### Linux parity
+
+The repository contains a Linux build pipeline for the same codebase: `scripts/build-opencode.sh`,
+`scripts/bootstrap.sh`, cross-platform engine resolution (`opencode` vs `opencode.exe`) and the
+`.github/workflows/release-linux.yml` workflow that builds `IonityFusion-linux-x64`, `.deb` and
+`.AppImage` on Ubuntu 22.04 and attaches them to the GitHub Release. Linux assets are built for the
+same features; Windows-only NSIS installer branding does not apply on Linux.
+
 ## 2. Verification summary
 
 - **Rust tests:** 24 passed, 0 failed, 1 ignored (live npx test; covered by UI). Includes crypto, note

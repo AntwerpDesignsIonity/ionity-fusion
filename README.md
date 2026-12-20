@@ -215,6 +215,33 @@ copy dist-fusion\cli-windows-x64\bin\opencode.exe ..\..\..\ionity-fusion\src-tau
 The generated installer lands in `ionity-fusion/src-tauri/target/release/bundle/nsis/` and is copied
 to `dist/` for delivery. See `docs/BUILD.md` for details and release checks.
 
+## Linux build (deb + AppImage)
+
+The same source builds on Linux x64 (Ubuntu 22.04/24.04 or similar) with GTK/WebKitGTK 4.1.
+
+```bash
+# One command: engine + npm + tests + deb/AppImage + SHA256SUMS in ../dist-linux
+bash scripts/bootstrap.sh
+# Or manually:
+bash scripts/build-opencode.sh        # builds src-tauri/resources/opencode/opencode with Bun 1.4.4
+npm ci && npm run build
+npx tauri build --bundles deb,appimage
+```
+
+- The app resolves the bundled engine as `opencode` on Linux (and `opencode.exe` on Windows), sets the
+  executable bit automatically, and accepts any platform path in Settings → OpenCode engine.
+- `scripts/build-opencode.sh` builds the Linux engine with the public OpenCode fork; the prebuilt
+  binary is not committed.
+- Install with `sudo apt install ./dist-linux/IonityFusion_1.0.0_amd64.deb` or run the `.AppImage`
+  (`chmod +x`). The `.deb` declares WebKitGTK 4.1 and related dependencies; AppImage bundles the app.
+- GitHub Actions **Release (Linux deb + AppImage)** (`.github/workflows/release-linux.yml`) builds and
+  attaches Linux assets to the same release; run it manually with the tag `v1.0.0`.
+- Linux notes: installer branding is Windows NSIS-specific; on Linux the app uses the native window
+  frame (custom title-bar drag regions still work in most desktops), and file associations/“Open with”
+  rely on the desktop environment. Credential storage remains the encrypted Fusion vault.
+- Linux deliverables (when built): `dist-linux/IonityFusion-linux-x64`, `*.deb`, `*.AppImage`,
+  `SHA256SUMS.txt`.
+
 ## Repository layout
 
 ```

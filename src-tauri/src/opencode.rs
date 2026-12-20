@@ -33,21 +33,48 @@ fn find_in_path(file_name: &str) -> Option<PathBuf> {
     None
 }
 
-/// Locate the OpenCode engine: explicit user path, bundled sidecar, then PATH.
+/// Bundled engine file name differs per platform (`opencode.exe` on Windows, `opencode` on Linux/macOS).
+pub fn engine_file_name() -> &'static str {
+    if cfg!(windows) {
+        "opencode.exe"
+    } else {
+        "opencode"
+    }
+}
+
+#[cfg(unix)]
+fn ensure_executable(path: &Path) {
+    use std::os::unix::fs::PermissionsExt;
+    if let Ok(meta) = std::fs::metadata(path) {
+        let mut perms = meta.permissions();
+        if perms.mode() & 0o111 != 0o111 {
+            perms.set_mode(perms.mode() | 0o755);
+            let _ = std::fs::set_permissions(path, perms);
+        }
+    }
+}
+
+#[cfg(not(unix))]
+fn ensure_executable(_path: &Path) {}
+
+/// Locate the OpenCode engine: explicit user path, bundled resource, then PATH.
 pub fn resolve_exe(state: &AppState) -> Option<(PathBuf, &'static str)> {
     let settings = state.load_settings();
     if let Some(custom) = settings.opencode_path.as_ref().filter(|p| !p.trim().is_empty()) {
         let path = PathBuf::from(custom);
         if path.is_file() {
+            ensure_executable(&path);
             return Some((path, "configured"));
         }
     }
-    let bundled = state.resources_dir.join("opencode").join("opencode.exe");
+    let bundled = state.resources_dir.join("opencode").join(engine_file_name());
     if bundled.is_file() {
+        ensure_executable(&bundled);
         return Some((bundled, "bundled"));
     }
     for name in ["opencode.exe", "opencode.cmd", "opencode"] {
         if let Some(found) = find_in_path(name) {
+            ensure_executable(&found);
             return Some((found, "PATH"));
         }
     }
@@ -55,7 +82,7 @@ pub fn resolve_exe(state: &AppState) -> Option<(PathBuf, &'static str)> {
 }
 
 pub fn bundled_exe(state: &AppState) -> String {
-    display_path(&state.resources_dir.join("opencode").join("opencode.exe"))
+    display_path(&state.resources_dir.join("opencode").join(engine_file_name()))
 }
 
 pub fn synced_config_path(state: &AppState) -> String {
@@ -395,9 +422,9 @@ mod tests {
 
     #[test]
     fn bundled_engine_is_present_in_resources() {
-        let exe = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources").join("opencode").join("opencode.exe");
+        let exe = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources").join("opencode").join(engine_file_name());
         if !exe.is_file() {
-            // Source checkouts do not commit the ~273 MB engine binary; build it with scripts/build-opencode.ps1.
+            // Source checkouts do not commit the ~273 MB engine binary; build it with scripts/build-opencode.ps1 (Windows) or scripts/build-opencode.sh (Linux).
             eprintln!("skipped: OpenCode engine not built yet at {}", exe.display());
             return;
         }

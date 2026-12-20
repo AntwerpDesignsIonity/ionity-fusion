@@ -130,6 +130,13 @@ proof of concept to a signed, fully automated, production-grade product.
 - `.github/workflows/ci.yml` — Rust tests, TypeScript/Vite build, repository hygiene checks.
 - `.github/workflows/release.yml` — builds the OpenCode engine with Bun 1.4.4, builds Tauri + NSIS
   installer, packages `dist/` with SHA-256, uploads artifacts and publishes a GitHub Release on tags.
+- `.github/workflows/release-linux.yml` — Ubuntu 22.04 Linux build: builds the Linux OpenCode engine,
+  runs tests, produces `IonityFusion-linux-x64`, `.deb` and `.AppImage` with `SHA256SUMS.txt`, and
+  attaches them to the same GitHub Release (manual dispatch with tag `v1.0.0` or on `v*` tags).
+- `scripts/bootstrap.sh` + `scripts/build-opencode.sh` — Linux one-command bootstrap and engine build.
+- **Linux P0 follow-ups:** interactive `.deb`/AppImage QA on Ubuntu 22.04/24.04 + Fedora, AppImage
+  sandbox/FUSE verification, desktop file association for `.ai`/`.ionity.ai`, and Linux code-signing /
+  repository hosting (APT repo / Flathub) for production.
 - `scripts/bootstrap.ps1` — one-command local setup/build/package.
 - `scripts/build-opencode.ps1` — reproducible engine build from the public fork.
 - `scripts/package.ps1` — copies EXE/installer/resources to `../dist` and writes `SHA256SUMS.txt`.

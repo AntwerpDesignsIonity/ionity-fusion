@@ -34,7 +34,7 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
+    "targets": "all",
     "publisher": "Ionity Global (Pty) Ltd",
     "copyright": "© 2018–2026 Antwerp Designs | Ionity (Pty) Ltd | Ionity Global (Pty) Ltd · Policy 986 AED · Licence AED 900",
     "category": "DeveloperTool",
