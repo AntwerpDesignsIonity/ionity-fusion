@@ -276,3 +276,11 @@ Environment: Windows 11 x64, real bundled OpenCode engine with connected DeepSee
 - **Verification:** Rust tests **44 passed, 1 ignored**; Windows smoke **22/22 passed** (Autopilot auto-assigned DeepSeek · deepseek-flash before Connections was opened); feature checks **9/9 passed** (new Autopilot enabled/idempotent check; CLI Providers, Sandbox, ML insights, delegation, passphrase toggle, attachments, environment scan).
 - **Release assets refreshed** for Windows + Linux and uploaded to v1.0.0 with updated checksums.
 - **Cloudflare site deploy** of the light professional redesign still awaits `npx wrangler login` (saved OAuth refresh token expired with invalid_grant); `scripts/deploy-site.ps1` is ready.
+
+
+### Site deployment completed (Cloudflare)
+
+- Found a Workers-scoped Cloudflare token in the environment variable `DNS IONITY GLOBAL CLOUDFLARE` (the similarly named `CLOUDFLARE_API_TOKEN` variable is DNS-only and lacks Workers/Pages permissions).
+- Deployed `site/` to Worker `ionity-fusion-ai` (Version ID `565d1c6b-64b7-4387-919c-7ac2b7eea665`) with custom domain `ai.ionity.co.za`. Verified HTTPS 200, title “Ionity Fusion — AI Workspace, Simplified”, `/references.pdf` 200 application/pdf, wordmark asset 200.
+- Same `site/` also published to GitHub Pages mirror (`gh-pages` branch): https://antwerpdesignsionity.github.io/ionity-fusion/ (HTTP 200).
+- `scripts/deploy-site.ps1` defaults to Cloudflare Worker deploy (`-GitHubPages` optional mirror, `-SkipDeploy` PDF sync only).

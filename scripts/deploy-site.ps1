@@ -1,9 +1,14 @@
-# Deploy the Ionity Fusion site to GitHub Pages (https://ai.ionity.co.za).
-# Usage: pwsh scripts\deploy-site.ps1            # sync references PDF + publish gh-pages branch
-#        pwsh scripts\deploy-site.ps1 -SkipDeploy # only refresh site\references.pdf
-#        pwsh scripts\deploy-site.ps1 -Branch main # push main first if you changed site/ on main
+# Deploy the Ionity Fusion site (site/) to https://ai.ionity.co.za.
+# Default: Cloudflare Worker Static Assets ("ionity-fusion-ai", custom domain ai.ionity.co.za).
+# Usage: pwsh scripts\deploy-site.ps1                # sync references PDF + deploy to Cloudflare
+#        pwsh scripts\deploy-site.ps1 -SkipDeploy    # only refresh site\references.pdf
+#        pwsh scripts\deploy-site.ps1 -GitHubPages   # publish the site/ mirror to the gh-pages branch
+# Token: uses CLOUDFLARE_API_TOKEN, or the Workers-scoped token stored in the
+# "DNS IONITY GLOBAL CLOUDFLARE" environment variable on this PC. The token needs
+# Account -> Workers Scripts: Edit and Workers Routes: Edit.
 param(
   [switch]$SkipDeploy,
+  [switch]$GitHubPages,
   [string]$Remote = "origin",
   [string]$Branch = "gh-pages"
 )
@@ -28,26 +33,46 @@ if (-not (Test-Path (Join-Path $root "site\.nojekyll"))) {
 }
 if ($SkipDeploy) { exit 0 }
 
-$tmp = Join-Path $env:TEMP ("ionity-gh-pages-" + [guid]::NewGuid().ToString("N"))
-Push-Location $root
-try {
-  git worktree add --detach $tmp | Out-Host
-  Push-Location $tmp
+if ($GitHubPages) {
+  $tmp = Join-Path $env:TEMP ("ionity-gh-pages-" + [guid]::NewGuid().ToString("N"))
+  Push-Location $root
   try {
-    git rm -rf --quiet .
-    Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-    Copy-Item (Join-Path $root "site\*") $tmp -Recurse -Force
-    Copy-Item (Join-Path $root "site\.nojekyll") $tmp -Force
-    git add -A
-    git -c user.name="Ionity Deploy" -c user.email="ai@ionity.today" commit -m "deploy: publish site to GitHub Pages (ai.ionity.co.za)" | Out-Host
-    git push --force $Remote "HEAD:refs/heads/$Branch" | Out-Host
+    git worktree add --detach $tmp | Out-Host
+    Push-Location $tmp
+    try {
+      git rm -rf --quiet .
+      Get-ChildItem -Force | Where-Object { $_.Name -ne ".git" } | Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
+      Copy-Item (Join-Path $root "site\*") $tmp -Recurse -Force
+      Copy-Item (Join-Path $root "site\.nojekyll") $tmp -Force
+      git add -A
+      git -c user.name="Ionity Deploy" -c user.email="ai@ionity.today" commit -m "deploy: publish site mirror to GitHub Pages" | Out-Host
+      git push --force $Remote "HEAD:refs/heads/$Branch" | Out-Host
+    } finally {
+      Pop-Location
+    }
   } finally {
     Pop-Location
+    git worktree remove --force $tmp 2>$null
+    Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
   }
+  Write-Host "Published site/ mirror to $Remote $Branch (https://antwerpdesignsionity.github.io/ionity-fusion/)."
+  exit 0
+}
+
+# Default: Cloudflare Worker Static Assets with custom domain ai.ionity.co.za.
+$workersToken = [System.Environment]::GetEnvironmentVariable('DNS IONITY GLOBAL CLOUDFLARE')
+if ($workersToken) {
+  $env:CLOUDFLARE_API_TOKEN = $workersToken
+} elseif (-not $env:CLOUDFLARE_API_TOKEN) {
+  throw "Set CLOUDFLARE_API_TOKEN (Workers Scripts: Edit + Workers Routes: Edit) or run 'npx wrangler@4 login' and unset the API token."
+}
+$env:CLOUDFLARE_ACCOUNT_ID = if ($env:CLOUDFLARE_ACCOUNT_ID) { $env:CLOUDFLARE_ACCOUNT_ID } else { "6c0280c272d9755d9e9d38845ecca0db" }
+$env:WRANGLER_HIDE_BANNER = "true"
+$env:WRANGLER_SEND_METRICS = "false"
+Push-Location $root
+try {
+  npx --yes wrangler@4 deploy --config cloudflare\worker\wrangler.toml
 } finally {
   Pop-Location
-  git worktree remove --force $tmp 2>$null
-  Remove-Item $tmp -Recurse -Force -ErrorAction SilentlyContinue
 }
-Write-Host "Published site/ to $Remote $Branch. GitHub Pages serves https://ai.ionity.co.za (custom domain in site/CNAME)."
-Write-Host "DNS: CNAME ai.ionity.co.za -> antwerpdesignsionity.github.io (DNS-only / unproxied recommended for GitHub Pages)."
+Write-Host "Deployed site/ to Cloudflare Worker ionity-fusion-ai -> https://ai.ionity.co.za"

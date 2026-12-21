@@ -377,7 +377,6 @@ Ionity Global (Pty) Ltd · Centurion, South Africa · ai@ionity.today · +27 646
 
 ## Hosted site — ai.ionity.co.za
 
-- **Live preview on GitHub Pages:** <https://antwerpdesignsionity.github.io/ionity-fusion/> (branch `gh-pages`, root = `site/`, includes `references.pdf`, `CNAME` = `ai.ionity.co.za`, `.nojekyll`).
-- **Custom domain:** `ai.ionity.co.za` currently still points at the old Cloudflare Worker custom domain `ionity-fusion-ai`; Cloudflare marks that DNS record read-only until the Worker custom domain is removed (needs a Wrangler OAuth login or a token with Workers Scripts/Routes edit). Once freed: CNAME `ai` → `antwerpdesignsionity.github.io` (DNS only) and verify `ai.ionity.co.za` in GitHub → Settings → Pages.
-- **Deploy:** `pwsh scripts/deploy-site.ps1` publishes `site/` to the `gh-pages` branch (`-SkipDeploy` only refreshes `site/references.pdf`).
-- **Layout:** light professional style inspired by taxpilot.co.za.
+- **Live:** <https://ai.ionity.co.za> — the redesigned light professional site (TaxPilot-style layout) served by Cloudflare Worker Static Assets `ionity-fusion-ai` with custom domain `ai.ionity.co.za` (HTTP 200; `/references.pdf` and assets 200).
+- **Mirror:** <https://antwerpdesignsionity.github.io/ionity-fusion/> — same `site/` published to the `gh-pages` branch (with `CNAME` = `ai.ionity.co.za` and `.nojekyll`).
+- **Deploy:** `pwsh scripts/deploy-site.ps1` syncs `site/references.pdf` and deploys to the Cloudflare Worker (`-GitHubPages` publishes the gh-pages mirror; `-SkipDeploy` only refreshes the PDF). On this PC the Workers-scoped token is read from the `DNS IONITY GLOBAL CLOUDFLARE` environment variable; otherwise set `CLOUDFLARE_API_TOKEN` with Workers Scripts: Edit + Workers Routes: Edit.

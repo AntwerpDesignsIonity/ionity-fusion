@@ -195,3 +195,5 @@ This build extends the v1.0.0 assets on the same tag. Highlights:
 - **Full CP-ionity update:** CLI Providers with green/orange/red status lines, Sandbox segment, permissions and CP-ionity licence/META stamp.
 
 - **Final QA (Autopilot build):** 44 Rust tests passed (1 ignored), Windows smoke 22/22, feature checks 9/9; refreshed Windows + Linux assets uploaded to v1.0.0.
+
+- **Site deployment completed:** Cloudflare Worker `ionity-fusion-ai` updated with the TaxPilot-style light site; https://ai.ionity.co.za verified HTTP 200 with `/references.pdf` 200. GitHub Pages mirror also published at https://antwerpdesignsionity.github.io/ionity-fusion/.
