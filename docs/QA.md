@@ -232,3 +232,9 @@ Environment: Windows 11 x64, real bundled OpenCode engine with connected DeepSee
 - Microsoft Partner Center public profile URL, Microsoft Store publisher/product URLs and Microsoft Learn/MVP transcript remain login-gated/pending; the references PDF lists only public links and marks these as pending.
 - Windows executables are unsigned (SmartScreen will warn); Linux GUI runtime was not launched in the headless container (Linux build/tests run in Docker Ubuntu 22.04).
 - ML folder publishing updates its own `vectors.jsonl`/frames/INDEX; the workspace RAG index intentionally ignores generated ML artifacts to keep answers and citations clean.
+
+
+## Update — right-side quick actions & Cloudflare hosting (21 Dec 2026)
+
+- **Right-side quick actions (same as the reference layout):** Chat Canvas shows **Review** (`Ctrl+Alt+R` — runs an AEDi review on the active folder), **Browser** (`Ctrl+Alt+B`), **Terminal** (`Ctrl+Alt+T` — switches Canvas to the CLI tab) and **Open file** (`Ctrl+Alt+P` — opens a local file preview) as clean rows with `CTRL ALT` key badges in new chats, with a header toggle to show/hide them and global shortcuts throughout Chat. Smoke checks all four rows in the empty Chat state.
+- **Cloudflare hosting:** `https://ai.ionity.co.za` is live (HTTPS 200, certificate verified) via Cloudflare Worker `ionity-fusion-ai` using Static Assets, attached as a **custom domain** on the `ionity.co.za` zone (zone `d1c9e85783d714e3e3d5ebac4a558042`; account `6c0280c272d9755d9e9d38845ecca0db`, logged in as `ai@ionity.today`). DNS resolves via Cloudflare DoH to `104.21.74.177` / `172.67.160.235`. Landing page (`site/index.html`) covers features, orchestration flow, downloads for Windows/Linux/extension, checksums and the references PDF at `https://ai.ionity.co.za/references.pdf` (200, application/pdf, 19.6 MB). Deploy with `pwsh scripts/deploy-site.ps1`; config in `cloudflare/worker/wrangler.toml`.

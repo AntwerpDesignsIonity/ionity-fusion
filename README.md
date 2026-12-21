@@ -357,5 +357,5 @@ Ionity Global (Pty) Ltd · Centurion, South Africa · ai@ionity.today · +27 646
 ## Hosted site — ai.ionity.co.za
 
 - **Live:** <https://ai.ionity.co.za> — product landing page, download links for Windows/Linux/extension, orchestration/quick-actions overview and the SOLID UNSEEN references PDF (`/references.pdf`).
-- **Hosting:** Cloudflare Worker `ionity-fusion-ai` with Static Assets, custom domain `ai.ionity.co.za` on the `ionity.co.za` zone (config in `cloudflare/worker/wrangler.toml`). A Cloudflare Pages copy also exists at `ionity-fusion.pages.dev`.
+- **Hosting:** Cloudflare Worker `ionity-fusion-ai` with Static Assets, custom domain `ai.ionity.co.za` on the `ionity.co.za` zone (config in `cloudflare/worker/wrangler.toml`).
 - **Deploy:** `pwsh scripts/deploy-site.ps1` (refreshes `site/references.pdf` from `dist/` and runs `wrangler deploy`); `-SkipDeploy` only refreshes the PDF. Requirements: Wrangler logged in to the Cloudflare account that owns `ionity.co.za`.
