@@ -27,6 +27,13 @@ memory vault; MCP connectors and skills extend what the agent can do.
 
 ## What changed in the agentic update
 
+> **AI ML folder — user profile, engagement & working ways**
+>
+> - The AI-owned `ml/` folder now also publishes **`profile.json` + `USER_PROFILE.md`** (identity, tone, language, currency, focus areas, do/don't rules learned from memories, preferred sources, projects), **`engagement.json` + `ENGAGEMENT.md`** (local engagement score/level, streak, active days, chats/turns, tool calls, feedback, automations, top topics and next best actions) and **`ways.json` + `WAYS.md`** (working ways, playbook and agent directives such as permission mode, orchestration and currency).
+> - These are also mirrored into the encrypted Memory vault as auto-maintained memories **AI User Profile**, **AI Working Ways** and **AI Engagement Snapshot**, vectorised with the rest of memory, and injected into every Main AI / AEDi / Agent prompt so answers and agent runs follow your ways.
+> - AEDi → Learning has a **User profile, engagement & ways** panel with Refresh insights; everything stays local (no telemetry).
+> - **What else the ML files are good for:** personalisation and consistent agent behaviour; memory/RAG recall; cross-PC migration via the encrypted vault export/import; a local usage/engagement dashboard; automation suggestions; a stripped, secret-free dataset for local evaluation or fine-tuning experiments; audit/transparency of what the AI learned; onboarding new projects with the same working style; and comparing answer quality against learned preferences.
+>
 > **GUI & orchestration update**
 >
 > - **Clean code-editor style file tree on the side:** Canvas → Files and the navigation drawer now render a proper collapsible folder tree (expand/collapse chevrons, folder and file icons, indentation, selected-file highlight, search with auto-expanded matches). Generated ML internals and raw `.ionity.ai` notes stay out of the tree — project files only, with a single “AI ML folder (ml/)” quick link in Canvas. Tree expansion is remembered per workspace.

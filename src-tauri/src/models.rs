@@ -739,6 +739,13 @@ pub struct MlState {
 }
 
 #[derive(Serialize, Clone, Debug, Default)]
+pub struct MlInsights {
+    pub profile: serde_json::Value,
+    pub engagement: serde_json::Value,
+    pub ways: serde_json::Value,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
 pub struct MlFolderReport {
     pub folder: String,
     pub workspace: String,

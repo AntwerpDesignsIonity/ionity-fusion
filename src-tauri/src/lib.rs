@@ -1637,6 +1637,11 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         if !project_block.is_empty() {
             system = format!("{project_block}{system}");
         }
+        let insight_block = crate::ml::insight_prompt_block(vault, &settings, active_ws.as_deref());
+        if !insight_block.trim().is_empty() {
+            system.push_str("\n\nUSER PROFILE, ENGAGEMENT & WORKING WAYS (living AI ML context - follow these ways by default, and keep memories accurate so this profile stays current):\n");
+            system.push_str(&insight_block);
+        }
         if mode == "aedi" {
             system.push_str("\n\nYou are now acting as AEDi Core, the agentic runtime of Ionity Fusion. The Main AI orchestrator routes work to you. Reason over the workspace evidence, identify concrete errors, quality problems and risks, debug likely causes, and finish with prioritised, actionable next steps.");
         }
@@ -2943,6 +2948,7 @@ pub fn run() {
             open_app_browser,
             save_pasted_image,
             ml::publish_ml_folder,
+            ml::get_ml_insights,
             envscan::env_scan,
             envscan::list_db_profiles,
             envscan::save_db_profile,

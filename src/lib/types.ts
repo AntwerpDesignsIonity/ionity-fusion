@@ -387,6 +387,58 @@ export interface SendChatResult {
   delegated: boolean;
 }
 
+export interface MlInsights {
+  profile: {
+    format?: string;
+    updated_at?: string;
+    identity?: { display_name?: string; role?: string; os?: string; locale?: string; timezone?: string };
+    communication?: { tone?: string; language?: string; languages?: string[]; format?: string; currency?: string | null };
+    focus_areas?: string[];
+    preferred_sources?: string[];
+    projects?: string[];
+    recent_workspaces?: string[];
+    rules?: { do?: string[]; dont?: string[] };
+    working_preferences?: Record<string, unknown>;
+    sources?: Record<string, number>;
+  };
+  engagement: {
+    format?: string;
+    updated_at?: string;
+    score?: number;
+    level?: string;
+    active_days_7d?: number;
+    active_days_30d?: number;
+    streak_days?: number;
+    chats?: number;
+    projects?: number;
+    user_turns?: number;
+    assistant_turns?: number;
+    tool_calls?: number;
+    modes?: Record<string, number>;
+    feedback?: { helpful?: number; not_helpful?: number; examples?: number };
+    memories?: number;
+    indexed_chunks?: number;
+    aedi_runs?: { total?: number; completed?: number };
+    automation?: { total?: number; open?: number; done?: number; scheduled?: number };
+    top_topics?: string[];
+    activity_by_kind?: Record<string, number>;
+    next_best_actions?: string[];
+    recent_activity?: { kind?: string; title?: string; at?: string; workspace?: string | null }[];
+  };
+  ways: {
+    format?: string;
+    updated_at?: string;
+    summary?: string;
+    communication?: { tone?: string; language?: string; format?: string; currency?: string | null };
+    working_style?: Record<string, unknown>;
+    playbook?: string[];
+    agent_directives?: string[];
+    do_rules?: string[];
+    dont_rules?: string[];
+    focus_areas?: string[];
+  };
+}
+
 export interface MlFolderReport {
   folder: string;
   workspace: string;

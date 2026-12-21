@@ -432,6 +432,7 @@ await step("ML online learning from chat feedback", async () => {
   await page.locator(".hub-tabs").getByRole("button", { name: /Learning/i }).click();
   await page.getByText("On-device ML pipeline").waitFor({ timeout: 10000 });
   await page.getByText("AI-owned ML folder").waitFor({ timeout: 10000 });
+  await page.getByText("User profile, engagement & ways").waitFor({ timeout: 10000 });
   await wait(700);
   await shot("24-aedi-learning.png");
   const mlText = await page.locator("main").innerText();
@@ -443,6 +444,17 @@ await step("ML online learning from chat feedback", async () => {
   if (!mlReport.folder || !fs.existsSync(path.join(mlReport.folder, "INDEX.json"))) throw new Error(`ML folder INDEX.json missing at ${mlReport.folder}`);
   if (!fs.existsSync(path.join(mlReport.folder, "vectors.jsonl"))) throw new Error("vectors.jsonl missing from ML folder");
   if (!fs.existsSync(path.join(mlReport.folder, "memories.json"))) throw new Error("memories.json missing from ML folder");
+  for (const name of ["profile.json", "USER_PROFILE.md", "engagement.json", "ENGAGEMENT.md", "ways.json", "WAYS.md"]) {
+    if (!fs.existsSync(path.join(mlReport.folder, name))) throw new Error(`${name} missing from ML folder`);
+  }
+  const profileDoc = JSON.parse(fs.readFileSync(path.join(mlReport.folder, "profile.json"), "utf8"));
+  if (!/concise/i.test(String(profileDoc?.communication?.tone ?? ""))) throw new Error(`profile tone not learned from memories: ${JSON.stringify(profileDoc?.communication)}`);
+  const insights = await invoke("get_ml_insights");
+  if (!insights?.engagement || !insights?.ways) throw new Error("get_ml_insights returned incomplete data");
+  const allMemories = await invoke("list_memories");
+  for (const title of ["AI User Profile", "AI Working Ways", "AI Engagement Snapshot"]) {
+    if (!allMemories.some((m) => m.title === title)) throw new Error(`auto memory missing from vault: ${title}`);
+  }
   const status = await invoke("get_ml_status");
   if (status.examples < 1) throw new Error("ML example was not recorded");
   if (!status.dataset_path) throw new Error("dataset path missing");

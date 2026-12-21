@@ -166,3 +166,12 @@ This build extends the v1.0.0 assets on the same tag. Highlights:
 
 - **Right-side quick actions** in Chat Canvas (same layout as the desktop reference): Review (`Ctrl+Alt+R`, runs an AEDi review), Browser (`Ctrl+Alt+B`), Terminal (`Ctrl+Alt+T`, opens the Canvas CLI tab) and Open file (`Ctrl+Alt+P`, previews a file). Shown in new chats and via the quick-actions toggle in the Canvas header; shortcuts work throughout Chat.
 - **Hosted at `https://ai.ionity.co.za`:** static landing/download/references portal (`site/`) deployed to Cloudflare Worker Static Assets with custom domain on `ionity.co.za`; deploy with `pwsh scripts/deploy-site.ps1`.
+
+
+### AI ML folder — user profile, engagement & working ways
+
+- New living files in `ml/`: `profile.json` + `USER_PROFILE.md`, `engagement.json` + `ENGAGEMENT.md`, `ways.json` + `WAYS.md` (auto-refreshed with the ML folder).
+- Auto-synced memories in the encrypted vault: **AI User Profile**, **AI Working Ways**, **AI Engagement Snapshot** (embedded, searchable in Memory & RAG, exported with the vault).
+- Every Main AI / AEDi / Agent prompt now receives a compact profile + ways + engagement block, so tone, language, currency, do/don't rules, permission mode, orchestration and automation state stay in sync.
+- AEDi → Learning shows the new **User profile, engagement & ways** panel; `get_ml_insights` command added.
+- Rust tests: 36 passed, 1 ignored (new insights test); smoke 20/20, feature checks 6/6.

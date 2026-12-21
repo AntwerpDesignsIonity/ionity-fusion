@@ -23,6 +23,7 @@ import type {
   FilePreview,
   ImportMemoriesResult,
   MlFolderReport,
+  MlInsights,
   GeoInfo,
   ImportResult,
   IndexDoc,
@@ -183,6 +184,7 @@ export const api = {
   savePastedImage: (dataUrl: string) => call<string>("save_pasted_image", { dataUrl }),
   importMemories: (paths: string[]) => call<ImportMemoriesResult>("import_memories", { paths }),
   publishMlFolder: () => call<MlFolderReport>("publish_ml_folder"),
+  getMlInsights: () => call<MlInsights>("get_ml_insights"),
 
   // Environment, CLI, local AI & database discovery
   envScan: () => call<EnvScanResult>("env_scan"),

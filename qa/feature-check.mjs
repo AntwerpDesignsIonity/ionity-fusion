@@ -64,7 +64,7 @@ await step("ML folder publish writes vectors/memories/frames/INDEX and skips unc
   const first = await invoke("publish_ml_folder");
   mlFolder = first.folder;
   if (!first.folder || !fs.existsSync(first.folder)) throw new Error(`ML folder missing: ${first.folder}`);
-  for (const name of ["vectors.jsonl", "vectors.json", "memories.json", "frames", "INDEX.json", "README.md", "dataset.jsonl", "model.json", "preferences.json"]) {
+  for (const name of ["vectors.jsonl", "vectors.json", "memories.json", "frames", "INDEX.json", "README.md", "dataset.jsonl", "model.json", "preferences.json", "profile.json", "USER_PROFILE.md", "engagement.json", "ENGAGEMENT.md", "ways.json", "WAYS.md"]) {
     if (!fs.existsSync(path.join(first.folder, name))) throw new Error(`${name} missing from ${first.folder}`);
   }
   if (first.skipped) throw new Error("first ML publish should not be skipped after change or fresh state");
@@ -73,7 +73,17 @@ await step("ML folder publish writes vectors/memories/frames/INDEX and skips unc
   if (!second.indexed) throw new Error("skipped ML folder report should still show indexed=true");
   const index = JSON.parse(fs.readFileSync(path.join(first.folder, "INDEX.json"), "utf8"));
   if (!index || typeof index !== "object") throw new Error("INDEX.json is not valid JSON");
-  return `folder ${first.folder} · vectors ${first.vectors}, memories ${first.memories}, frames ${first.frames}, indexed=${first.indexed}; second call skipped=${second.skipped}`;
+  const profileDoc = JSON.parse(fs.readFileSync(path.join(first.folder, "profile.json"), "utf8"));
+  const waysDoc = JSON.parse(fs.readFileSync(path.join(first.folder, "ways.json"), "utf8"));
+  const engDoc = JSON.parse(fs.readFileSync(path.join(first.folder, "engagement.json"), "utf8"));
+  if (!Array.isArray(waysDoc.agent_directives) || !waysDoc.agent_directives.length) throw new Error("ways.json has no agent directives");
+  if (typeof engDoc.score !== "number") throw new Error("engagement.json score missing");
+  if (!profileDoc.communication || !Array.isArray(profileDoc.focus_areas)) throw new Error("profile.json incomplete");
+  const auto = await invoke("list_memories");
+  for (const title of ["AI User Profile", "AI Working Ways", "AI Engagement Snapshot"]) {
+    if (!auto.some((m) => m.title === title)) throw new Error(`auto memory missing: ${title}`);
+  }
+  return `folder ${first.folder} · vectors ${first.vectors}, memories ${first.memories}, frames ${first.frames}, engagement ${engDoc.score}/100 (${engDoc.level}), ways=${waysDoc.agent_directives.length} directives, auto memories synced; second call skipped=${second.skipped}`;
 });
 
 await step("Main AI delegates a hands-on workload to the Agent (secondary AI)", async () => {

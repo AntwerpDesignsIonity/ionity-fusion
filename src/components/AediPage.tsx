@@ -26,7 +26,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { AiHubView, AediRun, AediState, Bootstrap, ChatTask, Dashboard, MlFolderReport, MlStatus, PathGrant, SubAgent, SubAgentInput } from "../lib/types";
+import type { AiHubView, AediRun, AediState, Bootstrap, ChatTask, Dashboard, MlFolderReport, MlInsights, MlStatus, PathGrant, SubAgent, SubAgentInput } from "../lib/types";
 import { cls, formatDuration, relativeTime, truncate } from "../lib/format";
 import { EmptyState, Markdown, Modal, Spinner, Toggle, useToast } from "./ui";
 import { Skills } from "./Skills";
@@ -107,6 +107,8 @@ export function AediPage({
   const [mlBusy, setMlBusy] = useState(false);
   const [mlFolder, setMlFolder] = useState<MlFolderReport | null>(null);
   const [mlFolderBusy, setMlFolderBusy] = useState(false);
+  const [insights, setInsights] = useState<MlInsights | null>(null);
+  const [insightsBusy, setInsightsBusy] = useState(false);
   const [tasks, setTasks] = useState<ChatTask[]>([]);
   const [recipeBusy, setRecipeBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -310,12 +312,35 @@ export function AediPage({
     }
   };
 
+  const loadInsights = useCallback(async (quiet = true) => {
+    if (!quiet) setInsightsBusy(true);
+    try {
+      setInsights(await api.getMlInsights());
+    } catch (err) {
+      if (!quiet) toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      if (!quiet) setInsightsBusy(false);
+    }
+  }, [toast]);
+
+  const refreshInsights = async () => {
+    setInsightsBusy(true);
+    try {
+      await publishMl(true);
+      await loadInsights(true);
+      toast("success", "User profile, engagement and working ways refreshed.");
+    } finally {
+      setInsightsBusy(false);
+    }
+  };
+
   const publishMl = async (quiet = false) => {
     if (mlFolderBusy) return;
     setMlFolderBusy(true);
     try {
       const report = await api.publishMlFolder();
       setMlFolder(report);
+      await loadInsights(true);
       if (!quiet) toast("success", report.skipped ? report.message : `ML folder published: ${report.vectors} vectors · ${report.memories} memories · ${report.frames} memory frame(s) in ${report.folder}`);
     } catch (err) {
       if (!quiet) toast("error", err instanceof Error ? err.message : String(err));
@@ -618,7 +643,7 @@ export function AediPage({
                   <HardDrive size={15} />
                   <div>
                     <b>AI-owned ML folder — refreshed automatically every 30 seconds{mlFolder?.generated_at ? ` · last publish ${relativeTime(mlFolder.generated_at)}` : ""}.</b>
-                    <div className="small" style={{ marginTop: 3 }}>Main AI and the Agent are reminded on every turn that they can read and write <span className="mono">{mlFolder?.folder || ml?.ml_dir || "ml"}</span> — <span className="mono">vectors.jsonl</span>, <span className="mono">vectors.json</span>, <span className="mono">memories.json</span>, segmented memory <span className="mono">frames/*.json + .md</span>, <span className="mono">dataset.jsonl</span>, <span className="mono">model.json</span>, <span className="mono">preferences.json</span>, <span className="mono">README.md</span> and <span className="mono">INDEX.json</span>. Unchanged content is skipped automatically.</div>
+                    <div className="small" style={{ marginTop: 3 }}>Main AI and the Agent are reminded on every turn that they can read and write <span className="mono">{mlFolder?.folder || ml?.ml_dir || "ml"}</span> — <span className="mono">profile.json + USER_PROFILE.md</span>, <span className="mono">ways.json + WAYS.md</span>, <span className="mono">engagement.json + ENGAGEMENT.md</span>, <span className="mono">vectors.jsonl</span>, <span className="mono">vectors.json</span>, <span className="mono">memories.json</span>, segmented memory <span className="mono">frames/*.json + .md</span>, <span className="mono">dataset.jsonl</span>, <span className="mono">model.json</span>, <span className="mono">preferences.json</span>, <span className="mono">README.md</span> and <span className="mono">INDEX.json</span>. Unchanged content is skipped automatically.</div>
                     {mlFolder?.message ? <div className="small muted" style={{ marginTop: 3 }}>{mlFolder.message}</div> : null}
                   </div>
                 </div>
@@ -634,6 +659,82 @@ export function AediPage({
                   {(!ml || (ml.top_paths.length === 0 && ml.top_tags.length === 0)) ? <span className="small muted">No learned weights yet. Give an assistant reply a thumbs-up or thumbs-down in Chat to start the pipeline.</span> : null}
                 </div>
               </section>
+              <section className="card section-card">
+                <div className="row-between mb-8" style={{ alignItems: "center", gap: 10 }}>
+                  <div className="section-title"><Sparkles size={17} /> User profile, engagement &amp; ways</div>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshInsights()} disabled={insightsBusy || mlFolderBusy}>
+                    {insightsBusy ? <span className="spinner" /> : <Workflow size={14} />} Refresh insights
+                  </button>
+                </div>
+                <div className="section-desc">Living context built from your memories, chats, feedback and automations. It is written to <span className="mono">ml/profile.json</span>, <span className="mono">ml/engagement.json</span> and <span className="mono">ml/ways.json</span> (+ Markdown versions), synced into the encrypted Memory vault as <b>AI User Profile</b>, <b>AI Engagement Snapshot</b> and <b>AI Working Ways</b>, and injected into every Main AI / AEDi / Agent prompt. Personal data stays on this PC.</div>
+                {!insights ? (
+                  <div className="small muted">Press <b>Refresh insights</b> to build the profile from this vault.</div>
+                ) : (() => {
+                  const profile = insights.profile ?? {};
+                  const engagement = insights.engagement ?? {};
+                  const ways = insights.ways ?? {};
+                  const focus = profile.focus_areas ?? [];
+                  const doRules = profile.rules?.do ?? [];
+                  const dontRules = profile.rules?.dont ?? [];
+                  const preferred = profile.preferred_sources ?? [];
+                  const playbook = ways.playbook ?? [];
+                  const directives = ways.agent_directives ?? [];
+                  const topics = engagement.top_topics ?? [];
+                  const nextActions = engagement.next_best_actions ?? [];
+                  const score = Math.max(0, Math.min(100, engagement.score ?? 0));
+                  return (
+                    <div className="insights-grid">
+                      <div className="insight-card">
+                        <div className="insight-head"><span className="badge badge-blue">Profile</span><span className="small muted mono">ml/profile.json</span></div>
+                        <div className="insight-name">{profile.identity?.display_name || "User"} <span className="muted">· {profile.identity?.role || "Workspace owner"}</span></div>
+                        <div className="row wrap gap-6 mt-6">
+                          {profile.communication?.tone ? <span className="badge badge-green">{profile.communication.tone}</span> : null}
+                          {profile.communication?.language ? <span className="badge">{profile.communication.language}</span> : null}
+                          {profile.communication?.currency ? <span className="badge">{profile.communication.currency}</span> : null}
+                        </div>
+                        {focus.length ? <div className="insight-row"><b>Focus areas</b><div className="row wrap gap-6 mt-4">{focus.slice(0, 8).map((f) => <span className="tag" key={f}>{f}</span>)}</div></div> : null}
+                        {doRules.length ? <div className="insight-row"><b>Do</b><ul className="insight-list">{doRules.slice(0, 5).map((r) => <li key={r}>{r}</li>)}</ul></div> : null}
+                        {dontRules.length ? <div className="insight-row"><b>Don't</b><ul className="insight-list">{dontRules.slice(0, 5).map((r) => <li key={r}>{r}</li>)}</ul></div> : null}
+                        {preferred.length ? <div className="insight-row"><b>Preferred sources</b><div className="small muted mono" style={{ overflowWrap: "anywhere" }}>{preferred.slice(0, 4).join(" · ")}</div></div> : null}
+                        {!doRules.length && !dontRules.length ? <div className="small muted mt-8">Add memories like “Always use concise ZAR summaries” or “Never publish without written approval” to grow this profile automatically.</div> : null}
+                      </div>
+
+                      <div className="insight-card">
+                        <div className="insight-head"><span className="badge badge-violet">Ways</span><span className="small muted mono">ml/ways.json</span></div>
+                        <div className="insight-summary">{ways.summary || "Concise, practical and evidence-first."}</div>
+                        {directives.length ? <div className="insight-row"><b>Agent directives</b><ul className="insight-list">{directives.slice(0, 6).map((d) => <li key={d}>{d}</li>)}</ul></div> : null}
+                        {playbook.length ? <div className="insight-row"><b>Playbook</b><ul className="insight-list">{playbook.slice(0, 5).map((d) => <li key={d}>{d}</li>)}</ul></div> : null}
+                        <div className="insight-row"><b>Working style</b><div className="small muted">Permission: {String(ways.working_style?.autonomy ?? "balanced")} · Orchestration: {ways.working_style?.orchestration ? "ON" : "OFF"} · Handoff synced</div></div>
+                      </div>
+
+                      <div className="insight-card insight-wide">
+                        <div className="insight-head"><span className="badge badge-green">Engagement</span><span className="small muted mono">ml/engagement.json</span></div>
+                        <div className="insight-eng-top">
+                          <div>
+                            <div className="insight-score">{score}<span>/100</span></div>
+                            <div className="small muted">{engagement.level || "new"} · streak {engagement.streak_days ?? 0} day(s) · active {engagement.active_days_7d ?? 0}d/7 · {engagement.active_days_30d ?? 0}d/30</div>
+                          </div>
+                          <div className="insight-bar" aria-hidden="true"><i style={{ width: `${score}%` }} /></div>
+                        </div>
+                        <div className="insight-stat-grid">
+                          <div className="insight-stat"><b>{engagement.chats ?? 0}</b><span>chats</span></div>
+                          <div className="insight-stat"><b>{engagement.user_turns ?? 0}</b><span>your turns</span></div>
+                          <div className="insight-stat"><b>{engagement.tool_calls ?? 0}</b><span>tool calls</span></div>
+                          <div className="insight-stat"><b>{engagement.feedback?.helpful ?? 0}/{engagement.feedback?.not_helpful ?? 0}</b><span>helpful / not</span></div>
+                          <div className="insight-stat"><b>{engagement.memories ?? 0}</b><span>memories</span></div>
+                          <div className="insight-stat"><b>{engagement.automation?.scheduled ?? 0}</b><span>automations</span></div>
+                          <div className="insight-stat"><b>{engagement.aedi_runs?.completed ?? 0}/{engagement.aedi_runs?.total ?? 0}</b><span>AEDi runs</span></div>
+                          <div className="insight-stat"><b>{engagement.indexed_chunks ?? 0}</b><span>indexed chunks</span></div>
+                        </div>
+                        {topics.length ? <div className="insight-row"><b>Top topics</b><div className="row wrap gap-6 mt-4">{topics.map((t) => <span className="tag" key={t}>#{t}</span>)}</div></div> : null}
+                        {nextActions.length ? <div className="insight-row"><b>Next best actions</b><ul className="insight-list">{nextActions.map((n) => <li key={n}>{n}</li>)}</ul></div> : null}
+                      </div>
+                    </div>
+                  );
+                })()}
+                <div className="small muted mt-10">Files refreshed in <span className="mono">{mlFolder?.folder || ml?.ml_dir || "ml"}</span>: <span className="mono">profile.json · USER_PROFILE.md · engagement.json · ENGAGEMENT.md · ways.json · WAYS.md · vectors.jsonl · vectors.json · memories.json · frames/ · INDEX.json</span>. They power personalisation, RAG memory, cross-PC export/import, automation suggestions and a stripped local dataset for evaluation/fine-tuning.</div>
+              </section>
+
               <section className="card section-card">
                 <div className="section-title"><Sparkles size={17} /> Recent learning examples</div>
                 <div className="section-desc">Stripped excerpts stored in the learning dataset. Use this to check what AEDi learned from your feedback.</div>
