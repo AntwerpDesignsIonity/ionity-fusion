@@ -377,6 +377,7 @@ Ionity Global (Pty) Ltd · Centurion, South Africa · ai@ionity.today · +27 646
 
 ## Hosted site — ai.ionity.co.za
 
-- **Live:** <https://ai.ionity.co.za> — product landing page, download links for Windows/Linux/extension, orchestration/quick-actions overview and the SOLID UNSEEN references PDF (`/references.pdf`).
-- **Hosting:** Cloudflare Worker `ionity-fusion-ai` with Static Assets, custom domain `ai.ionity.co.za` on the `ionity.co.za` zone (config in `cloudflare/worker/wrangler.toml`).
-- **Deploy:** `pwsh scripts/deploy-site.ps1` (refreshes `site/references.pdf` from `dist/` and runs `wrangler deploy`); `-SkipDeploy` only refreshes the PDF. Requirements: Wrangler logged in to the Cloudflare account that owns `ionity.co.za`.
+- **Live preview on GitHub Pages:** <https://antwerpdesignsionity.github.io/ionity-fusion/> (branch `gh-pages`, root = `site/`, includes `references.pdf`, `CNAME` = `ai.ionity.co.za`, `.nojekyll`).
+- **Custom domain:** `ai.ionity.co.za` currently still points at the old Cloudflare Worker custom domain `ionity-fusion-ai`; Cloudflare marks that DNS record read-only until the Worker custom domain is removed (needs a Wrangler OAuth login or a token with Workers Scripts/Routes edit). Once freed: CNAME `ai` → `antwerpdesignsionity.github.io` (DNS only) and verify `ai.ionity.co.za` in GitHub → Settings → Pages.
+- **Deploy:** `pwsh scripts/deploy-site.ps1` publishes `site/` to the `gh-pages` branch (`-SkipDeploy` only refreshes `site/references.pdf`).
+- **Layout:** light professional style inspired by taxpilot.co.za.
