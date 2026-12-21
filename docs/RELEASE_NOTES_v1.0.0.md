@@ -160,3 +160,9 @@ This build extends the v1.0.0 assets on the same tag. Highlights:
 - **Main AI ↔ Agent handoff sync**: shared thread/workspace/memory/ML context, mode-labelled history and HANDOFF SYNC prompt block, delegated toast + badge, per-reply **Hand off to Agent / Hand off to Main AI** action, and an **Orchestration ON/OFF** pill in Chat; orchestration is ON by default.
 - **Automation recipes**: six one-click scheduled automations in AEDi → Automation (daily briefing, end-of-day work log, weekly health check, secrets/dependency sweep, encrypted backup reminder, AI memory review) stored as Chat tasks with schedule status.
 - RAG index skips the generated `ml/` folder so learned weights/JSONL dumps never pollute citations; skipped ML publishes report `indexed=true`.
+
+
+### Right-side quick actions + Cloudflare hosting
+
+- **Right-side quick actions** in Chat Canvas (same layout as the desktop reference): Review (`Ctrl+Alt+R`, runs an AEDi review), Browser (`Ctrl+Alt+B`), Terminal (`Ctrl+Alt+T`, opens the Canvas CLI tab) and Open file (`Ctrl+Alt+P`, previews a file). Shown in new chats and via the quick-actions toggle in the Canvas header; shortcuts work throughout Chat.
+- **Hosted at `https://ai.ionity.co.za`:** static landing/download/references portal (`site/`) deployed to Cloudflare Worker Static Assets with custom domain on `ionity.co.za`; deploy with `pwsh scripts/deploy-site.ps1`.

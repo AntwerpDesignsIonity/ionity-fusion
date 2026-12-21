@@ -8,6 +8,8 @@ Ionity Fusion is a branded desktop application built on the MIT-licensed OpenCod
 carries an append-only, hash-chained `.ionity.ai` memory, a hybrid semantic index and an encrypted
 memory vault; MCP connectors and skills extend what the agent can do.
 
+> **Live site:** <https://ai.ionity.co.za> (Cloudflare Worker Static Assets, custom domain on `ionity.co.za`; landing page, downloads, quick-actions preview and references PDF) · deploy with `pwsh scripts\deploy-site.ps1`.
+>
 > **Status:** Windows x64 release 1.0.0 · Legal pack `IF-LEGAL-2026.1` · Policy 986 AED · Licence AED 900
 >
 > **Public source:** <https://github.com/AntwerpDesignsIonity/ionity-fusion> · OpenCode engine fork: <https://github.com/AntwerpDesignsIonity/opencode> · Brand/assets: <https://github.com/Ionity-Global/ionity-assets-ionity-global-jwva> · Brand & legal reference: <https://index.ionity.co.za>
@@ -351,3 +353,9 @@ third-party notices — is in `src-tauri/resources/legal/` and readable inside t
 
 Ionity Global (Pty) Ltd · Centurion, South Africa · ai@ionity.today · +27 646 999 877 ·
 [www.ionity.co.za](https://www.ionity.co.za)
+
+## Hosted site — ai.ionity.co.za
+
+- **Live:** <https://ai.ionity.co.za> — product landing page, download links for Windows/Linux/extension, orchestration/quick-actions overview and the SOLID UNSEEN references PDF (`/references.pdf`).
+- **Hosting:** Cloudflare Worker `ionity-fusion-ai` with Static Assets, custom domain `ai.ionity.co.za` on the `ionity.co.za` zone (config in `cloudflare/worker/wrangler.toml`). A Cloudflare Pages copy also exists at `ionity-fusion.pages.dev`.
+- **Deploy:** `pwsh scripts/deploy-site.ps1` (refreshes `site/references.pdf` from `dist/` and runs `wrangler deploy`); `-SkipDeploy` only refreshes the PDF. Requirements: Wrangler logged in to the Cloudflare account that owns `ionity.co.za`.

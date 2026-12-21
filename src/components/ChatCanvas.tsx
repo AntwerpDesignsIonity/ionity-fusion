@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import { openPath, revealItemInDir } from "@tauri-apps/plugin-opener";
 import {
   ArrowLeft,
@@ -10,7 +11,9 @@ import {
   FileImage,
   FileText,
   FolderOpen,
+  Globe,
   Image as ImageIcon,
+  ListChecks,
   Network,
   Play,
   RefreshCw,
@@ -194,6 +197,8 @@ export function ChatCanvas({
   fileTarget,
   onClose,
   onOpenFolder,
+  onReview,
+  onOpenBrowser,
 }: {
   workspacePath: string | null;
   workspaceName: string | null;
@@ -201,6 +206,8 @@ export function ChatCanvas({
   fileTarget: CanvasFileTarget | null;
   onClose: () => void;
   onOpenFolder?: () => void;
+  onReview?: () => void;
+  onOpenBrowser?: () => void;
 }) {
   const toast = useToast();
   const [tab, setTab] = useState<CanvasTab>("files");
@@ -217,6 +224,8 @@ export function ChatCanvas({
   const [cliCmd, setCliCmd] = useState("");
   const [cliBusy, setCliBusy] = useState(false);
   const [cliEntries, setCliEntries] = useState<{ id: number; command: string; result?: CliResult; error?: string; running: boolean }[]>([]);
+  const [showActions, setShowActions] = useState<boolean>(() => !(session?.messages?.length));
+  const [reviewBusy, setReviewBusy] = useState(false);
 
   const inPreview = previewLoading || !!preview || !!previewError;
   const selectedRelativePath = preview?.relative_path ?? null;
@@ -272,6 +281,48 @@ export function ChatCanvas({
     void openPreview(fileTarget.path);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [fileTarget?.nonce]);
+
+  const pickAndPreviewFile = useCallback(async () => {
+    try {
+      const picked = await open({ title: "Open a local file in Canvas", multiple: false, directory: false });
+      const path = Array.isArray(picked) ? picked[0] : picked;
+      if (!path) return;
+      setTab("files");
+      await openPreview(path);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [openPreview, toast]);
+
+  const triggerReview = async () => {
+    if (!onReview || reviewBusy) return;
+    setReviewBusy(true);
+    try {
+      await Promise.resolve(onReview());
+    } finally {
+      setReviewBusy(false);
+    }
+  };
+
+  // Quick actions — same shortcuts as the right-side panel: Ctrl+Alt+R / B / T / P.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (!event.ctrlKey || !event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key === "r") { event.preventDefault(); setShowActions(true); if (onReview) void triggerReview(); }
+      else if (key === "b") { event.preventDefault(); onOpenBrowser?.(); }
+      else if (key === "t") { event.preventDefault(); setShowActions(true); setTab("cli"); setPreview(null); }
+      else if (key === "p") { event.preventDefault(); setShowActions(true); void pickAndPreviewFile(); }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onReview, onOpenBrowser, reviewBusy, pickAndPreviewFile]);
+
+  useEffect(() => {
+    if (session?.messages?.length) setShowActions(false);
+  }, [session?.messages?.length]);
 
   const closePreview = () => {
     setPreview(null);
@@ -415,6 +466,16 @@ export function ChatCanvas({
           <b title={workspacePath ?? overview?.workspace_path ?? overview?.downloads_dir ?? ""}>{workspaceName || overview?.workspace_name || (overview ? "Downloads & chat artifacts" : "No folder open")}</b>
         </div>
         <div className="canvas-head-actions">
+          <button
+            type="button"
+            className={cls("icon-btn", showActions && "active-tint")}
+            style={{ width: 28, height: 28 }}
+            onClick={() => { setShowActions((v) => !v); setTab("files"); setPreview(null); }}
+            title="Quick actions — Review (Ctrl+Alt+R), Browser (Ctrl+Alt+B), Terminal (Ctrl+Alt+T), Open file (Ctrl+Alt+P)"
+            aria-label="Toggle quick actions"
+          >
+            <ListChecks size={14} />
+          </button>
           <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => void loadOverview(true)} title="Refresh files and relations" aria-label="Refresh Canvas">
             <RefreshCw size={14} />
           </button>
@@ -513,6 +574,33 @@ export function ChatCanvas({
                 <FolderOpen size={14} />
                 <span className="grow"><b>No folder open.</b> Canvas is showing Fusion&apos;s downloads, pasted images, captures and chat artifacts — folders are optional. Open one to add project files and relations.</span>
                 {onOpenFolder ? <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenFolder}>Open folder</button> : null}
+              </div>
+            ) : null}
+            {showActions ? (
+              <div className="qa-panel">
+                <div className="canvas-section-label">Quick actions</div>
+                <div className="qa-list">
+                  <button type="button" className="qa-row" onClick={() => void triggerReview()}>
+                    <span className="qa-ic">{reviewBusy ? <span className="spinner" style={{ width: 12, height: 12, borderWidth: 1.5 }} /> : <ListChecks size={14} />}</span>
+                    <span className="qa-label">{reviewBusy ? "Reviewing…" : "Review"}</span>
+                    <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>R</kbd></span>
+                  </button>
+                  <button type="button" className="qa-row" onClick={() => onOpenBrowser?.()}>
+                    <span className="qa-ic"><Globe size={14} /></span>
+                    <span className="qa-label">Browser</span>
+                    <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>B</kbd></span>
+                  </button>
+                  <button type="button" className="qa-row" onClick={() => { setTab("cli"); setPreview(null); }}>
+                    <span className="qa-ic"><Terminal size={14} /></span>
+                    <span className="qa-label">Terminal</span>
+                    <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>T</kbd></span>
+                  </button>
+                  <button type="button" className="qa-row" onClick={() => void pickAndPreviewFile()}>
+                    <span className="qa-ic"><FileText size={14} /></span>
+                    <span className="qa-label">Open file</span>
+                    <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>P</kbd></span>
+                  </button>
+                </div>
               </div>
             ) : null}
             {overviewError ? <div className="banner error mb-10"><CircleAlert size={14} /><span>{overviewError}</span></div> : null}

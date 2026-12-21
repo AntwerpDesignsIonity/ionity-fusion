@@ -701,6 +701,17 @@ export function Chat({
     }
   };
 
+  const runQuickReview = useCallback(async () => {
+    try {
+      toast("info", "AEDi review started from Quick actions…");
+      await api.runAedi("review", workspace?.path ?? null, null);
+      toast("success", "AEDi review finished — report saved to the run history and .ionity.ai.");
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  }, [workspace?.path, onRefresh, toast]);
+
   const handoffTo = (target: "answer" | "agent") => {
     setMode(target);
     const starter = target === "agent"
@@ -1189,6 +1200,8 @@ export function Chat({
           fileTarget={canvasFile}
           onClose={() => { setCanvasOpen(false); localStorage.setItem("fusion.canvas", "0"); }}
           onOpenFolder={onOpenFolder}
+          onReview={() => void runQuickReview()}
+          onOpenBrowser={onOpenBrowser}
         />
       ) : null}
 

@@ -354,6 +354,8 @@ await step("Chat: AEDi mode with grounded citations", async () => {
   await nav("Chat");
   await page.locator(".composer-box textarea").waitFor({ timeout: 8000 });
   await page.locator(".chat-top-btn", { hasText: /Orchestration ON/i }).waitFor({ timeout: 8000 });
+  await page.locator(".qa-row", { hasText: "Review" }).waitFor({ timeout: 8000 });
+  if (await page.locator(".qa-row").count() < 4) throw new Error("right-side quick actions incomplete (expected Review, Browser, Terminal, Open file)");
   await wait(500);
   await shot("21-chat-empty.png");
   await page.locator(".composer-tools .segmented").getByRole("button", { name: /^AEDi$/ }).click();
