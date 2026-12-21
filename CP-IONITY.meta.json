@@ -1,0 +1,48 @@
+{
+  "format": "ionity-cp-ionity-meta/1",
+  "module": "CP-ionity",
+  "description": "CLI Providers (HTTPS-only auth bridge) and Sandbox (environment copy, folder structure, scoped access) connector layer for Ionity Fusion",
+  "license": "LicenseRef-CP-ionity",
+  "governance": {
+    "policy": "Policy 986 AED (AEDPOL986M0149)",
+    "license": "License AED 900"
+  },
+  "author": {
+    "name": "Johan Wilhelm van Antwerp",
+    "orcid": "0009-0005-7181-0347"
+  },
+  "entity": "Ionity Global (Pty) Ltd · Antwerp Designs",
+  "repository": "https://github.com/AntwerpDesignsIonity/ionity-fusion",
+  "private_stamp_tag": "cp-ionity-v1",
+  "generated_at": "2026-12-21T07:31:59.391Z",
+  "files": {
+    "LICENSE-CP-IONITY.md": {
+      "sha256": "6aab920e780e4bd1ec74fc14289c140f89f8d8cfca395168247eb321d02fd37c",
+      "bytes": 1856
+    },
+    "src-tauri/src/cliproviders.rs": {
+      "sha256": "9037c83e622cadbb8e4785135b2c0035bf5f8f0252c33ed07b7a8425636c06bb",
+      "bytes": 39678
+    },
+    "src-tauri/src/sandbox.rs": {
+      "sha256": "dd25392a9912436676d52366dce615f4514e5a786835636a24be823ef9162cd1",
+      "bytes": 25303
+    },
+    "src/components/CliProviders.tsx": {
+      "sha256": "335a791e6a009de216bb175e2e9295210cc16b5953b7731aa95fb530cecc1ad4",
+      "bytes": 20778
+    },
+    "src/components/SandboxPage.tsx": {
+      "sha256": "567848f7db94611783f1abfe6d1ca365a1a338ea0b8bdcd6498b184564ffb40c",
+      "bytes": 28693
+    },
+    "docs/CLI_PROVIDERS.md": {
+      "sha256": "f283472f844d20862489010b138605db0f184d690dd2d8dc518fc3ff3833c6ed",
+      "bytes": 2301
+    },
+    "docs/SANDBOX.md": {
+      "sha256": "d8d9c4220f79c50292f08994faaa76d9c937e9c0c87c64ed79042cc0ad2d3a62",
+      "bytes": 2647
+    }
+  }
+}

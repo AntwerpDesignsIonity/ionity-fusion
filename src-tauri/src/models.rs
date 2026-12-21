@@ -815,6 +815,158 @@ pub struct VaultData {
     pub path_grants: Vec<PathGrant>,
     /// Online learning pipeline state (also materialised into <app data>/ml/).
     pub ml: MlState,
+    /// CP-ionity CLI Provider connections (tokens/keys stored encrypted in the vault).
+    pub cli_providers: Vec<CliProviderConnection>,
+    /// Isolated sandbox profiles (encrypted env snapshots + folder structure + scope).
+    pub sandboxes: Vec<SandboxProfile>,
+    /// Active sandbox id used for Agent/CLI runs, or None for the normal workspace flow.
+    pub active_sandbox: Option<String>,
+}
+
+// ---------------------------------------------------------------------------
+// CP-ionity CLI Providers + Sandbox models
+// ---------------------------------------------------------------------------
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct CliProviderConnection {
+    pub id: String,
+    pub provider_id: String,
+    /// token | cli
+    pub auth_kind: String,
+    pub account: String,
+    pub token_hint: String,
+    /// Environment variables injected into Agent runs (values encrypted inside the vault).
+    pub env: BTreeMap<String, String>,
+    pub validated: bool,
+    pub created_at: String,
+    pub updated_at: String,
+    pub last_checked: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CliProviderConnectionView {
+    pub id: String,
+    pub provider_id: String,
+    pub auth_kind: String,
+    pub account: String,
+    pub token_hint: String,
+    pub env_names: Vec<String>,
+    pub validated: bool,
+    pub updated_at: String,
+    pub last_checked: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CliProviderStatusView {
+    pub id: String,
+    pub name: String,
+    pub category: String,
+    pub logo: String,
+    pub cli_names: Vec<String>,
+    pub cli_installed: bool,
+    pub cli_path: String,
+    pub cli_authenticated: bool,
+    pub account: String,
+    pub token_configured: bool,
+    pub token_hint: String,
+    pub env_names: Vec<String>,
+    /// green | orange | red
+    pub state: String,
+    pub status_label: String,
+    pub message: String,
+    pub https_only: bool,
+    pub can_cli: bool,
+    pub can_login: bool,
+    pub can_token: bool,
+    pub token_label: String,
+    pub token_placeholder: String,
+    pub token_help: String,
+    pub token_env_names: Vec<String>,
+    pub docs_url: String,
+    pub notes: String,
+    pub login_running: bool,
+    pub last_checked: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct CliLoginView {
+    pub provider_id: String,
+    pub running: bool,
+    pub url: Option<String>,
+    pub code: Option<String>,
+    pub output_tail: String,
+    pub message: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SandboxFolderGrant {
+    pub path: String,
+    /// read | write
+    pub mode: String,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SandboxProfile {
+    pub id: String,
+    pub name: String,
+    pub root_path: String,
+    /// Folder paths end with "/", files are plain relative paths.
+    pub structure: Vec<String>,
+    /// Encrypted-at-rest snapshot of environment variables copied into the sandbox.
+    pub env_snapshot: BTreeMap<String, String>,
+    /// Which groups were copied: os_env, cli_providers, databases, ai_providers.
+    pub copy_groups: Vec<String>,
+    /// sandbox | folders | machine
+    pub scope: String,
+    pub extra_folders: Vec<SandboxFolderGrant>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub last_used_at: Option<String>,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct SandboxStatusLine {
+    pub label: String,
+    /// green | orange | red
+    pub state: String,
+    pub detail: String,
+}
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct SandboxView {
+    pub id: String,
+    pub name: String,
+    pub root_path: String,
+    pub structure: Vec<String>,
+    pub scope: String,
+    pub extra_folders: Vec<SandboxFolderGrant>,
+    pub copy_groups: Vec<String>,
+    pub env_count: usize,
+    pub env_names: Vec<String>,
+    pub group_counts: BTreeMap<String, usize>,
+    pub active: bool,
+    pub root_exists: bool,
+    pub missing_structure: usize,
+    pub status_lines: Vec<SandboxStatusLine>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub last_used_at: Option<String>,
+}
+
+#[derive(Serialize, Deserialize, Clone, Debug, Default)]
+#[serde(default)]
+pub struct SandboxInput {
+    pub id: Option<String>,
+    pub name: String,
+    pub root_path: Option<String>,
+    pub structure: Vec<String>,
+    pub scope: Option<String>,
+    pub extra_folders: Vec<SandboxFolderGrant>,
+    pub copy_groups: Vec<String>,
+    pub recapture_env: Option<bool>,
 }
 
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
@@ -967,6 +1119,7 @@ pub struct Dashboard {
     pub skills_enabled: usize,
     pub skills_total: usize,
     pub engine: crate::opencode::EngineInfo,
+    pub active_sandbox_name: Option<String>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

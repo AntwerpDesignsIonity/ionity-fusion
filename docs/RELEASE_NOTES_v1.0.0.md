@@ -175,3 +175,13 @@ This build extends the v1.0.0 assets on the same tag. Highlights:
 - Every Main AI / AEDi / Agent prompt now receives a compact profile + ways + engagement block, so tone, language, currency, do/don't rules, permission mode, orchestration and automation state stay in sync.
 - AEDi → Learning shows the new **User profile, engagement & ways** panel; `get_ml_insights` command added.
 - Rust tests: 36 passed, 1 ignored (new insights test); smoke 20/20, feature checks 6/6.
+
+
+### CP-ionity — CLI Providers, Sandbox & permissions
+
+- **Connections → CLI Providers:** 14 providers (Google Cloud, Azure, Cloudflare, GoDaddy, GitHub, AWS, GitLab, DigitalOcean, Vercel, Netlify, Firebase, Supabase, Docker, npm) with HTTPS-only auth, vendor CLI browser/device login where available, allowlisted HTTPS token validation if not, encrypted vault storage, env-only injection into Agent runs and green/orange/red status dots next to every line.
+- **Sandbox sidebar item:** Copy all environments (default ON, per-group optional), folder-structure builder (presets + path editor + preview), scope selector (Sandbox only / extra folders / whole machine with explicit red confirmations), activation with Chat SANDBOX badge, encrypted snapshot stored in the vault, values never shown raw.
+- **CP-ionity licence & META stamp:** `LICENSE-CP-IONITY.md`, `CP-IONITY.meta.json`, `scripts/cp-ionity-stamp.mjs`, `docs/CLI_PROVIDERS.md`, `docs/SANDBOX.md`; private repo tag `cp-ionity-v1`.
+- **Professional site redesign at ai.ionity.co.za** in the clean light style of taxpilot.co.za.
+
+- Final QA for this update: **44 Rust tests passed (1 ignored), Windows smoke 22/22, feature checks 8/8**. Cloudflare deploy of the redesigned site awaits `npx wrangler login`.

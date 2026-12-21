@@ -108,35 +108,20 @@ export function Onboarding({
   onDone: (next: Bootstrap) => void;
   onOpenLegal: (docId?: string) => void;
 }) {
-  const [password, setPassword] = useState("");
-  const [confirm, setConfirm] = useState("");
-  const [show, setShow] = useState(false);
-  const [requirePassphrase, setRequirePassphrase] = useState(false);
   const [acceptLegal, setAcceptLegal] = useState(false);
-  const [geoConsent, setGeoConsent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const score = useMemo(() => passwordScore(password), [password]);
-  const mismatch = confirm.length > 0 && password !== confirm;
 
   const submit = async (event: FormEvent) => {
     event.preventDefault();
     setError("");
-    if (requirePassphrase && password.length < 8) {
-      setError("Use a vault passphrase of at least 8 characters. Longer is stronger - a short sentence works well.");
-      return;
-    }
-    if (requirePassphrase && password !== confirm) {
-      setError("The passphrases do not match.");
-      return;
-    }
     if (!acceptLegal) {
       setError("Please accept the EULA, Policy 986 AED and Licence AED 900 to continue.");
       return;
     }
     setBusy(true);
     try {
-      const next = await api.initializeVault(password, acceptLegal, geoConsent, requirePassphrase);
+      const next = await api.initializeVault("", true, false, false);
       onDone(next);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -149,70 +134,16 @@ export function Onboarding({
     <div className="auth fade-in">
       <AuthArt mode="onboard" />
       <div className="auth-panel">
-        <div className="auth-card wide">
+        <div className="auth-card">
           <div className="eyebrow" style={{ marginBottom: 8 }}><ShieldCheck size={13} /> First run · {bootstrap.legal_version}</div>
           <h1>Create your encrypted vault</h1>
-          <p className="auth-sub">Your memory, index, conversations and API keys are encrypted on this PC with AES-256-GCM and unlocked automatically by a key protected by Windows (DPAPI) — no login needed. Optionally add a passphrase if you want to be asked for it every launch.</p>
+          <p className="auth-sub">Your memory, index, conversations and keys are encrypted on this PC with AES-256-GCM and unlock automatically with your OS device key — no login needed.</p>
 
           <form className="auth-form" onSubmit={submit} autoComplete="off">
             <div className="check-row">
-              <input id="require-passphrase" type="checkbox" checked={requirePassphrase} onChange={(e) => setRequirePassphrase(e.target.checked)} disabled={busy} />
-              <label htmlFor="require-passphrase" style={{ cursor: "pointer" }}>
-                <b>Require a passphrase on launch</b> <span className="muted">(optional — off by default)</span>
-                <div className="field-hint" style={{ marginTop: 3 }}>Leave this off to open Fusion instantly on this trusted PC. You can switch it on or off later in Settings → Vault &amp; privacy.</div>
-              </label>
-            </div>
-
-            {requirePassphrase ? (
-              <>
-                <div className="field">
-                  <label className="field-label" htmlFor="vault-password">Vault passphrase</label>
-                  <div className="input-wrap">
-                    <KeyRound size={16} />
-                    <input
-                      id="vault-password"
-                      className="input"
-                      type={show ? "text" : "password"}
-                      value={password}
-                      onChange={(e) => setPassword(e.target.value)}
-                      placeholder="At least 8 characters"
-                      autoFocus
-                      disabled={busy}
-                      style={{ paddingRight: 40 }}
-                    />
-                    <button type="button" className="icon-btn input-action" onClick={() => setShow((v) => !v)} aria-label={show ? "Hide passphrase" : "Show passphrase"} tabIndex={-1}>
-                      {show ? <EyeOff size={16} /> : <Eye size={16} />}
-                    </button>
-                  </div>
-                  <div className="pw-meter" aria-hidden="true">
-                    {[1, 2, 3, 4].map((n) => <i key={n} className={score >= n ? `on${score}` : ""} />)}
-                  </div>
-                  <div className="field-hint">{score <= 1 ? "Weak — try a longer phrase." : score === 2 ? "Fair — add length or variety." : score === 3 ? "Good passphrase." : "Strong passphrase."}</div>
-                </div>
-
-                <div className="field">
-                  <label className="field-label" htmlFor="vault-confirm">Confirm passphrase</label>
-                  <div className="input-wrap">
-                    <KeyRound size={16} />
-                    <input
-                      id="vault-confirm"
-                      className="input"
-                      type={show ? "text" : "password"}
-                      value={confirm}
-                      onChange={(e) => setConfirm(e.target.value)}
-                      placeholder="Type it once more"
-                      disabled={busy}
-                    />
-                  </div>
-                  {mismatch ? <div className="field-hint" style={{ color: "var(--red)" }}>Passphrases do not match yet.</div> : null}
-                </div>
-              </>
-            ) : null}
-
-            <div className="check-row">
               <input id="accept-legal" type="checkbox" checked={acceptLegal} onChange={(e) => setAcceptLegal(e.target.checked)} disabled={busy} />
               <label htmlFor="accept-legal" style={{ cursor: "pointer" }}>
-                <b>I accept the Ionity Fusion EULA</b>, which incorporates the www.ionity.co.za Terms of Use & Privacy Notice, <b>Policy 986 AED v8.0</b> and <b>Licence AED 900</b>.
+                <b>I accept the Ionity Fusion EULA</b>, which incorporates the www.ionity.co.za Terms of Use &amp; Privacy Notice, <b>Policy 986 AED v8.0</b> and <b>Licence AED 900</b>.
                 <div className="check-links">
                   <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpenLegal("eula"); }}>Read EULA</button>
                   <button type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); onOpenLegal("policy986"); }}>Policy 986 AED</button>
@@ -222,27 +153,17 @@ export function Onboarding({
               </label>
             </div>
 
-            <div className="check-row">
-              <input id="geo-consent" type="checkbox" checked={geoConsent} onChange={(e) => setGeoConsent(e.target.checked)} disabled={busy} />
-              <label htmlFor="geo-consent" style={{ cursor: "pointer" }}>
-                <b>Remember this device & approximate location</b> <span className="muted">(optional)</span>
-                <div className="field-hint" style={{ marginTop: 3 }}>
-                  Hostname, Windows user and client ID are always attached to .ionity.ai entries. With this on, Fusion also asks ipwho.is for coarse city, country and coordinates and stores them as note metadata. Off by default; change it anytime.
-                </div>
-              </label>
-            </div>
-
             {error ? <div className="banner error" role="alert">{error}</div> : null}
 
             <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={busy}>
-              {busy ? <><span className="spinner" /> Creating encrypted vault…</> : <>Create vault & enter Fusion <ArrowRight size={16} /></>}
+              {busy ? <><span className="spinner" /> Creating encrypted vault…</> : <>Create vault &amp; enter Fusion <ArrowRight size={16} /></>}
             </button>
-            {busy && geoConsent ? <div className="field-hint" style={{ textAlign: "center" }}>Encrypting the vault and looking up approximate location…</div> : null}
+            <div className="field-hint" style={{ textAlign: "center" }}>Passphrase login is off by default. You can enable it anytime in <b>Settings → Vault &amp; privacy</b>.</div>
           </form>
 
           <div className="auth-foot">
             <ShieldCheck size={14} />
-            <span><b style={{ color: "var(--ink-2)" }}>AES-256-GCM</b> · {requirePassphrase ? "passphrase + OS device key" : "OS device-key auto-unlock"} · local-only vault</span>
+            <span><b style={{ color: "var(--ink-2)" }}>AES-256-GCM</b> · OS device-key auto-unlock · local-only vault</span>
             <span style={{ marginLeft: "auto" }}>v{bootstrap.app_version}</span>
           </div>
         </div>

@@ -144,3 +144,13 @@ export function IonSpark(props: IonIconProps) {
     </IonGlyph>
   );
 }
+
+export function IonSandbox(props: IonIconProps) {
+  return (
+    <IonGlyph {...props}>
+      <path d="M4.2 8.2 12 4l7.8 4.2v7.6L12 20l-7.8-4.2Z" />
+      <path d="M4.2 8.2 12 12.4l7.8-4.2M12 12.4V20" />
+      <IonDot cx={12} cy={12.4} r={1.35} />
+    </IonGlyph>
+  );
+}

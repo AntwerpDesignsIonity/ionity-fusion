@@ -12,6 +12,7 @@ import {
   IonConnections,
   IonHome,
   IonLock,
+  IonSandbox,
   IonSearch,
   IonSettings,
   IonWorkspace,
@@ -90,6 +91,7 @@ const PRIMARY_NAV: NavDef[] = [
   { id: "workspace", label: "Workspace", icon: (p) => <IonWorkspace {...p} /> },
   { id: "aedi", label: "AEDi", icon: (p) => <IonAedi {...p} /> },
   { id: "connectors", label: "Connections", icon: (p) => <IonConnections {...p} /> },
+  { id: "sandbox", label: "Sandbox", icon: (p) => <IonSandbox {...p} /> },
   { id: "settings", label: "Settings", icon: (p) => <IonSettings {...p} /> },
 ];
 
@@ -153,6 +155,7 @@ export function Sidebar({
   const counts: Partial<Record<ViewId, string>> = {
     workspace: dashboard && dashboard.memories > 0 ? `${dashboard.memories} mem` : undefined,
     connectors: dashboard && dashboard.mcp_total > 0 ? `${dashboard.mcp_online}/${dashboard.mcp_total}` : undefined,
+    sandbox: dashboard?.active_sandbox_name ? "ON" : undefined,
   };
   const engine = dashboard?.engine;
 

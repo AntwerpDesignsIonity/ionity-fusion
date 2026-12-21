@@ -248,6 +248,23 @@ pub fn list_accounts(state: &AppState) -> Vec<(String, String)> {
         .filter_map(|item| {
             let id = item.get("id").and_then(|v| v.as_str())?.to_string();
             let name = item.get("name").and_then(|v| v.as_str()).unwrap_or(&id).to_string();
+            // Env-backed providers (for example Cloudflare AI Gateway with CLOUDFLARE_API_TOKEN)
+            // are listed by the engine even when the env var is not set. Only surface accounts
+            // that actually have a usable credential or a set environment connection.
+            if let Some(conns) = item.get("connections").and_then(|v| v.as_array()) {
+                if !conns.is_empty() {
+                    let active = conns.iter().any(|conn| {
+                        let kind = conn.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                        // Environment-driven providers (Cloudflare AI Gateway/Workers AI with
+                        // CLOUDFLARE_API_TOKEN, etc.) are not signed-in OpenCode accounts; they are
+                        // handled explicitly by Environment / CLI Providers instead of Quick Scan.
+                        kind != "env"
+                    });
+                    if !active {
+                        return None;
+                    }
+                }
+            }
             Some((id, name))
         })
         .collect()
@@ -392,7 +409,10 @@ pub fn run_agent(state: &AppState, prompt: &str, workspace: Option<&Path>, model
     args.push("--".into());
     args.push(prompt.to_string());
 
-    let mut envs: BTreeMap<String, String> = BTreeMap::new();
+    let mut envs: BTreeMap<String, String> = crate::cliproviders::env_for_runs(state);
+    for (k, v) in crate::sandbox::active_env(state) {
+        envs.insert(k, v);
+    }
     envs.insert("OPENCODE_CONFIG_CONTENT".into(), config.to_string());
     envs.insert("OPENCODE_CLIENT".into(), "ionity-fusion".into());
     if settings.agent_read_downloads {
@@ -846,6 +866,20 @@ fn append_permission_rules(config: &mut Value, roots: &[(String, bool)]) {
     }
 }
 
+/// Whole-machine scope (explicitly confirmed by the user): allow external directory access and
+/// tool use anywhere the current OS user can reach. Still governed by the permission mode/--auto.
+fn append_machine_rules(config: &mut Value) {
+    let mut rules: Vec<Value> = Vec::new();
+    for action in ["external_directory", "read", "glob", "grep", "list", "edit", "bash"] {
+        rules.push(json!({"action": action, "resource": "*", "effect": "allow"}));
+    }
+    if let Some(arr) = config.get_mut("permissions").and_then(|v| v.as_array_mut()) {
+        arr.extend(rules);
+    } else if let Value::Object(map) = config {
+        map.insert("permissions".into(), Value::Array(rules));
+    }
+}
+
 fn ensure_engine_server(state: &AppState, exe: &Path, config: &Value, hash: &str) -> Option<(u16, String)> {
     let mut guard = state.engine_server.lock().ok()?;
     if let Some(server) = guard.as_mut() {
@@ -951,6 +985,9 @@ pub fn run_chat(
         perm_roots.push((perm_root_string(&dl), !read_only));
     }
     append_permission_rules(&mut config, &perm_roots);
+    if crate::sandbox::machine_scope_active(state) {
+        append_machine_rules(&mut config);
+    }
     let config_hash = crate::util::sha256_hex_str(&config.to_string());
     let server = ensure_engine_server(state, &exe, &config, &config_hash);
 
@@ -985,7 +1022,10 @@ pub fn run_chat(
     args.push("--".into());
     args.push(prompt.to_string());
 
-    let mut envs: BTreeMap<String, String> = BTreeMap::new();
+    let mut envs: BTreeMap<String, String> = crate::cliproviders::env_for_runs(state);
+    for (k, v) in crate::sandbox::active_env(state) {
+        envs.insert(k, v);
+    }
     envs.insert("OPENCODE_CONFIG_CONTENT".into(), config.to_string());
     envs.insert("OPENCODE_CLIENT".into(), "ionity-fusion".into());
     if let Some((_, password)) = &server {

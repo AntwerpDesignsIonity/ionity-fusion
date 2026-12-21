@@ -9,7 +9,8 @@ export type ViewId =
   | "legal"
   | "settings"
   | "aedi"
-  | "browser";
+  | "browser"
+  | "sandbox";
 
 export interface GeoInfo {
   status: string;
@@ -214,6 +215,7 @@ export interface Dashboard {
   skills_enabled: number;
   skills_total: number;
   engine: EngineInfo;
+  active_sandbox_name?: string | null;
 }
 
 export interface IndexReport {
@@ -982,4 +984,92 @@ export interface AiSettingsInput {
   ollama_url: string;
   ollama_model: string;
   agent_model?: string | null;
+}
+
+
+// ---------------------------------------------------------------------------
+// CP-ionity CLI Providers
+// ---------------------------------------------------------------------------
+export interface CliProviderStatusView {
+  id: string;
+  name: string;
+  category: string;
+  logo: string;
+  cli_names: string[];
+  cli_installed: boolean;
+  cli_path: string;
+  cli_authenticated: boolean;
+  account: string;
+  token_configured: boolean;
+  token_hint: string;
+  env_names: string[];
+  state: "green" | "orange" | "red" | string;
+  status_label: string;
+  message: string;
+  https_only: boolean;
+  can_cli: boolean;
+  can_login: boolean;
+  can_token: boolean;
+  token_label: string;
+  token_placeholder: string;
+  token_help: string;
+  token_env_names: string[];
+  docs_url: string;
+  notes: string;
+  login_running: boolean;
+  last_checked: string | null;
+}
+
+export interface CliLoginView {
+  provider_id: string;
+  running: boolean;
+  url: string | null;
+  code: string | null;
+  output_tail: string;
+  message: string;
+}
+
+// ---------------------------------------------------------------------------
+// SANDBOX
+// ---------------------------------------------------------------------------
+export interface SandboxFolderGrant {
+  path: string;
+  mode: "read" | "write" | string;
+}
+
+export interface SandboxStatusLine {
+  label: string;
+  state: "green" | "orange" | "red" | string;
+  detail: string;
+}
+
+export interface SandboxView {
+  id: string;
+  name: string;
+  root_path: string;
+  structure: string[];
+  scope: "sandbox" | "folders" | "machine" | string;
+  extra_folders: SandboxFolderGrant[];
+  copy_groups: string[];
+  env_count: number;
+  env_names: string[];
+  group_counts: Record<string, number>;
+  active: boolean;
+  root_exists: boolean;
+  missing_structure: number;
+  status_lines: SandboxStatusLine[];
+  created_at: string;
+  updated_at: string;
+  last_used_at: string | null;
+}
+
+export interface SandboxInput {
+  id?: string | null;
+  name: string;
+  root_path?: string | null;
+  structure: string[];
+  scope?: string | null;
+  extra_folders: SandboxFolderGrant[];
+  copy_groups: string[];
+  recapture_env?: boolean | null;
 }

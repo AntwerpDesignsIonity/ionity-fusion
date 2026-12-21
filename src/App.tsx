@@ -13,12 +13,13 @@ import { Chat } from "./components/Chat";
 import { Memory } from "./components/Memory";
 import { AediPage } from "./components/AediPage";
 import { ConnectionsHub } from "./components/Providers";
+import { SandboxPage } from "./components/SandboxPage";
 import { SettingsHub } from "./components/SettingsPage";
 import { BrowserPage } from "./components/Browser";
 import { LegalModal, NoteViewer } from "./components/Modals";
 import { useToast } from "./components/ui";
 
-const VIEWS: ViewId[] = ["home", "workspace", "chat", "aedi", "connectors", "settings", "browser"];
+const VIEWS: ViewId[] = ["home", "workspace", "chat", "aedi", "connectors", "sandbox", "settings", "browser"];
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
 function DatabaseIcon() {
@@ -32,6 +33,7 @@ function viewAccent(view: ViewId): string {
     case "chat": return "Chat";
     case "aedi": return "AEDi";
     case "connectors": return "Connections";
+    case "sandbox": return "Sandbox";
     case "settings": return "Settings";
     case "browser": return "In-app Browser";
     default: return "Ionity Fusion";
@@ -492,6 +494,8 @@ export default function App() {
             <AediPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={navigate} />
           ) : view === "connectors" ? (
             <ConnectionsHub bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} refreshTick={mcpTick} />
+          ) : view === "sandbox" ? (
+            <SandboxPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={(v) => navigate(v)} />
           ) : (
             <SettingsHub bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onOpenLegal={openLegal} onLock={() => void lock()} onNavigate={navigate} />
           )}

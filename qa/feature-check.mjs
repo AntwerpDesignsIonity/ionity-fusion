@@ -117,6 +117,56 @@ await step("passphrase login can be switched on and off from device-key mode", a
   return "passphrase ON (re-encrypted) → OFF (re-encrypted, device key restored) → device unlock OK";
 });
 
+await step("CP-ionity CLI Providers catalog + status colours (green/orange/red)", async () => {
+  const list = await invoke("cli_providers_list");
+  if (!Array.isArray(list) || list.length < 14) throw new Error(`expected >= 14 CLI providers, got ${list?.length}`);
+  for (const id of ["google", "azure", "cloudflare", "godaddy", "github", "aws", "gitlab", "docker", "npm"]) {
+    if (!list.some((p) => p.id === id)) throw new Error(`provider missing: ${id}`);
+  }
+  const badState = list.filter((p) => !["green", "orange", "red"].includes(p.state));
+  if (badState.length) throw new Error(`invalid status colours: ${JSON.stringify(badState.map((p) => [p.id, p.state]))}`);
+  const godaddy = list.find((p) => p.id === "godaddy");
+  if (godaddy.state !== "red" || godaddy.can_token !== true || godaddy.can_cli !== false) throw new Error("GoDaddy should be an HTTPS token-only provider (red until connected)");
+  const raw = JSON.stringify(list);
+  if (/ghp_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{10,}|AIza[0-9A-Za-z_\-]{16,}|glpat-[A-Za-z0-9_\-]{8,}/.test(raw)) throw new Error("token-like secret leaked into CLI provider views");
+  const colors = [...new Set(list.map((p) => p.state))].sort().join("/");
+  return `${list.length} providers · state colours present: ${colors} · all statuses valid · no secrets in views`;
+});
+
+await step("Sandbox: encrypted env copy, folder structure, scopes and whole-machine permission", async () => {
+  // Invalid traversal must be rejected.
+  let rejected = false;
+  try { await invoke("sandbox_save", { input: { name: "Bad Sandbox", structure: ["../escape/"], copy_groups: [], extra_folders: [] } }); } catch { rejected = true; }
+  if (!rejected) throw new Error("sandbox_save accepted a '..' traversal path");
+  const root = path.join(TMP, "sandbox-root");
+  const view = await invoke("sandbox_save", { input: { name: "Feature Sandbox", root_path: root, structure: ["src/", "src/main.py", "docs/README.md"], scope: "sandbox", extra_folders: [], copy_groups: ["os_env", "cli_providers", "databases", "ai_providers"] } });
+  if (!view.id || view.env_count < 1) throw new Error("sandbox env snapshot was not copied");
+  if (view.env_count < 5 || !view.env_names.some((n) => n.toUpperCase() === "PATH" || n.toUpperCase().startsWith("IONITY_"))) throw new Error(`expected OS env names in snapshot, got ${view.env_names.slice(0, 12).join(", ")}`);
+  if (!fs.existsSync(path.join(root, "src", "main.py")) || !fs.existsSync(path.join(root, "docs", "README.md"))) throw new Error("folder structure was not created");
+  const rawView = JSON.stringify(view);
+  if (rawView.includes("sk-") || (process.env.PATH && process.env.PATH.length > 30 && rawView.toLowerCase().includes(process.env.PATH.slice(0, 24).toLowerCase()))) throw new Error("raw environment value leaked into SandboxView");
+  if (view.status_lines.length < 5 || view.status_lines.some((l) => !["green", "orange", "red"].includes(l.state))) throw new Error("sandbox status lines missing dots/colours");
+  // Sandbox-only activation works without extra confirmation.
+  await invoke("sandbox_activate", { id: view.id, confirmMachine: false });
+  let dash = await invoke("get_dashboard");
+  if (dash.active_sandbox_name !== "Feature Sandbox") throw new Error("dashboard does not show active sandbox");
+  // Whole-machine scope requires explicit confirmation.
+  const machine = await invoke("sandbox_save", { input: { id: view.id, name: "Feature Sandbox", root_path: root, structure: ["src/", "src/main.py", "docs/README.md"], scope: "machine", extra_folders: [], copy_groups: ["os_env"], recapture_env: false } });
+  await invoke("sandbox_deactivate");
+  let blocked = false;
+  try { await invoke("sandbox_activate", { id: machine.id, confirmMachine: false }); } catch { blocked = true; }
+  if (!blocked) throw new Error("whole-machine sandbox activated without confirmation");
+  const activated = await invoke("sandbox_activate", { id: machine.id, confirmMachine: true });
+  const machineView = activated.find((s) => s.id === machine.id);
+  if (!machineView?.active || !machineView.status_lines.some((l) => l.label === "Access scope" && l.state === "red")) throw new Error("whole-machine sandbox not marked red/active");
+  await invoke("sandbox_deactivate");
+  await invoke("sandbox_delete", { id: view.id });
+  const remaining = await invoke("sandbox_list");
+  if (remaining.some((s) => s.id === view.id)) throw new Error("sandbox not removed from vault");
+  if (!fs.existsSync(path.join(root, "src", "main.py"))) throw new Error("sandbox files should be kept on disk after deleting the profile");
+  return `env ${view.env_count} vars copied encrypted (names only) · structure safe · traversal blocked · sandbox + whole-machine confirm flows verified · files kept on delete`;
+});
+
 const report = { ranAt: new Date().toISOString(), passed: results.filter((r) => r.ok).length, failed: results.filter((r) => r.ok === false).length, results };
 fs.writeFileSync(path.join(ROOT, "qa", "feature-report.json"), JSON.stringify(report, null, 2));
 console.log(`\nFEATURE RESULT: ${report.passed} passed, ${report.failed} failed`);

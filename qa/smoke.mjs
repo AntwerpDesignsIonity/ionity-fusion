@@ -83,7 +83,7 @@ await step("onboarding and vault creation", async () => {
   await wait(900);
   await shot("02-home-new.png");
   const navLabels = await page.locator(".sidebar .nav-item").allInnerTexts();
-  if (navLabels.length !== 6) throw new Error(`expected 6 sidebar items, got ${navLabels.length}: ${navLabels.join(", ")}`);
+  if (navLabels.length !== 7) throw new Error(`expected 7 sidebar items, got ${navLabels.length}: ${navLabels.join(", ")}`);
   const edgeGlow = await page.locator(".side-edge-tab").first().evaluate((el) => { const cs = getComputedStyle(el); return `${cs.animationName}|${cs.backgroundImage}`; }).catch(() => "");
   if (!edgeGlow.includes("edgeTabGlow")) throw new Error("edge MENU tab glare animation missing");
   return `passphrase OFF by default; device-key vault created; sidebar: ${navLabels.map((t) => t.replace(/\s+/g, " ").trim()).join(" · ")}`;
@@ -260,6 +260,31 @@ await step("Environment tab: CLIs, keys, local AI and database manager", async (
   return "environment scanned; masked DSN stored in vault and removed without leaking raw DSN";
 });
 
+// 5b2. CLI Providers tab: HTTPS provider catalog with green/orange/red status lines
+await step("CLI Providers: HTTPS catalog and status colours", async () => {
+  await nav("Connections");
+  await hubTab("CLI Providers");
+  await page.locator(".cp-card").first().waitFor({ timeout: 60000 });
+  const count = await page.locator(".cp-card").count();
+  if (count < 14) throw new Error(`expected at least 14 CLI providers, got ${count}`);
+  const legend = await page.locator(".cp-legend").innerText();
+  if (!/Green/i.test(legend) || !/Orange/i.test(legend) || !/Red/i.test(legend)) throw new Error("CLI Providers status legend missing colours");
+  for (const id of ["google", "azure", "cloudflare", "godaddy", "github", "aws"]) {
+    if (!(await page.locator(`.cp-card[data-provider="${id}"]`).count())) throw new Error(`CLI provider card missing: ${id}`);
+  }
+  const dots = await page.locator(".cp-card .sd-dot").count();
+  if (dots < count * 4) throw new Error(`expected status dots beside each line, got ${dots} dots for ${count} cards`);
+  const cardText = await page.locator('.cp-card[data-provider="godaddy"]').innerText();
+  if (!/HTTPS token|Browser login|token/i.test(cardText)) throw new Error("GoDaddy token-provider card missing HTTPS auth guidance");
+  await page.locator('.cp-card[data-provider="google"]').getByRole("button", { name: /Connect over HTTPS|Manage/i }).click();
+  await page.locator(".cp-auth-block").first().waitFor({ timeout: 8000 });
+  await shot("13d-cli-provider-modal.png");
+  await page.getByRole("button", { name: /^Close$/ }).last().click();
+  await wait(400);
+  await shot("13e-cli-providers.png");
+  return `${count} CLI providers · status dot beside every line · HTTPS auth modal verified`;
+});
+
 // 5c. Browser tiles: Connect for AI buttons present for every platform
 await step("In-app Browser: Connect for AI on platform tiles", async () => {
   await page.locator(".titlebar").getByRole("button", { name: "In-app Browser" }).click();
@@ -275,6 +300,38 @@ await step("In-app Browser: Connect for AI on platform tiles", async () => {
   if (!/Canva/i.test(tileText)) throw new Error("first browser tile is not Canva");
   await shot("13c-browser-connect-ai.png");
   return `${count} tiles, each with a Connect-for-AI automation button (MCP + OAuth/sign-in)`;
+});
+
+// 5c2. SANDBOX own sidebar segment
+await step("Sandbox: create, copy environments, structure, activate, deactivate, delete", async () => {
+  await nav("Sandbox");
+  await page.locator(".sandbox-page h1").waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /New sandbox/i }).first().click();
+  await page.fill("#sb-name", "QA Sandbox");
+  const checkedGroups = await page.locator(".sb-check input:checked").count();
+  if (checkedGroups !== 4) throw new Error(`expected all 4 environment groups copied by default, got ${checkedGroups}`);
+  // Structure preview shows the default template.
+  await page.locator(".sb-tree-preview").waitFor({ timeout: 8000 });
+  await page.getByRole("button", { name: /Create sandbox/i }).click();
+  await page.locator(".toast.success", { hasText: "QA Sandbox saved" }).last().waitFor({ timeout: 30000 });
+  const card = page.locator(".sb-card", { hasText: "QA Sandbox" }).first();
+  await card.waitFor({ timeout: 10000 });
+  const lines = await card.locator(".cp-line").count();
+  if (lines < 5) throw new Error(`expected 5 status lines with dots, got ${lines}`);
+  await card.getByRole("button", { name: /Apply structure/i }).click();
+  await page.locator(".toast.success", { hasText: /folder structure applied/i }).last().waitFor({ timeout: 15000 });
+  await card.getByRole("button", { name: /^Activate$/ }).click();
+  await page.locator(".toast.success", { hasText: "Sandbox active" }).last().waitFor({ timeout: 20000 });
+  const dash = await invoke("get_dashboard");
+  if (dash.active_sandbox_name !== "QA Sandbox") throw new Error(`dashboard active_sandbox_name=${dash.active_sandbox_name}`);
+  await shot("13f-sandbox.png");
+  await wait(500);
+  await page.locator(".sandbox-page").getByRole("button", { name: /Deactivate/i }).first().click();
+  await page.locator(".toast.success", { hasText: /Sandbox deactivated/i }).last().waitFor({ timeout: 15000 });
+  const card2 = page.locator(".sb-card", { hasText: "QA Sandbox" }).first();
+  await card2.locator("button[title='Delete sandbox profile']").click();
+  await page.locator(".toast.success", { hasText: /removed from the vault/i }).last().waitFor({ timeout: 15000 });
+  return `sandbox created with ${checkedGroups} env groups copied encrypted · ${lines} status lines · activated, deactivated and removed`;
 });
 
 // 6. Ionity Index sync + live query

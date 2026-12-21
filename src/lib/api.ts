@@ -14,6 +14,8 @@ import type {
   CloudConfigInput,
   CloudStatus,
   CloudUploadResult,
+  CliLoginView,
+  CliProviderStatusView,
   Dashboard,
   DbProfileInput,
   DbProfileView,
@@ -24,6 +26,8 @@ import type {
   ImportMemoriesResult,
   MlFolderReport,
   MlInsights,
+  SandboxInput,
+  SandboxView,
   GeoInfo,
   ImportResult,
   IndexDoc,
@@ -195,6 +199,23 @@ export const api = {
   importEnvDb: (envVar: string, name: string, kind: string) => call<DbProfileView>("import_env_db", { envVar, name, kind }),
   testDbProfile: (id: string) => call<DbTestResult>("test_db_profile", { id }),
   pullOllamaModel: (model: string) => call<string>("pull_ollama_model", { model }),
+
+  // CP-ionity CLI Providers
+  cliProvidersList: () => call<CliProviderStatusView[]>("cli_providers_list"),
+  cliProviderSaveToken: (providerId: string, token: string) => call<CliProviderStatusView>("cli_provider_save_token", { providerId, token }),
+  cliProviderDisconnect: (providerId: string) => call<CliProviderStatusView[]>("cli_provider_disconnect", { providerId }),
+  cliProviderLoginStart: (providerId: string) => call<CliLoginView>("cli_provider_login_start", { providerId }),
+  cliProviderLoginPoll: (providerId: string) => call<CliLoginView>("cli_provider_login_poll", { providerId }),
+  cliProviderLoginCancel: (providerId: string) => call<CliLoginView>("cli_provider_login_cancel", { providerId }),
+
+  // SANDBOX
+  sandboxList: () => call<SandboxView[]>("sandbox_list"),
+  sandboxSave: (input: SandboxInput) => call<SandboxView>("sandbox_save", { input }),
+  sandboxCaptureEnv: (id: string, groups: string[]) => call<SandboxView>("sandbox_capture_env", { id, groups }),
+  sandboxApplyStructure: (id: string) => call<SandboxView>("sandbox_apply_structure", { id }),
+  sandboxActivate: (id: string, confirmMachine?: boolean) => call<SandboxView[]>("sandbox_activate", { id, confirmMachine: confirmMachine ?? false }),
+  sandboxDeactivate: () => call<SandboxView[]>("sandbox_deactivate"),
+  sandboxDelete: (id: string) => call<SandboxView[]>("sandbox_delete", { id }),
 
   // ML feedback & agent path permissions
   recordFeedback: (messageId: string, rating: "up" | "down", note?: string | null) =>

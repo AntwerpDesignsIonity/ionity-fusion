@@ -39,6 +39,8 @@ pub struct AppState {
     pub device_unlock_blocked: AtomicBool,
     /// Dedicated persistent OpenCode engine server (speeds up repeated Chat turns).
     pub engine_server: Mutex<Option<crate::opencode::EngineServer>>,
+    /// Running CLI Provider login processes (CLI-managed OAuth/device flows).
+    pub cli_logins: Mutex<HashMap<String, crate::cliproviders::PendingCliLogin>>,
 }
 
 impl AppState {
@@ -69,6 +71,7 @@ impl AppState {
             pending_open: Mutex::new(None),
             device_unlock_blocked: AtomicBool::new(false),
             engine_server: Mutex::new(None),
+            cli_logins: Mutex::new(HashMap::new()),
         };
         state.save_settings(&settings)?;
         Ok(state)
@@ -250,6 +253,12 @@ impl AppState {
     }
 
     pub fn lock(&self) {
+        if let Ok(mut logins) = self.cli_logins.lock() {
+            for (_, mut pending) in logins.drain() {
+                let _ = pending.child.kill();
+                let _ = pending.child.wait();
+            }
+        }
         crate::mcp::disconnect_all(self);
         crate::opencode::stop_engine_server(self);
         self.device_unlock_blocked.store(true, Ordering::SeqCst);

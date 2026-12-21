@@ -29,9 +29,10 @@ import { api } from "../lib/api";
 import type { AiHubView, Bootstrap, Dashboard, DiscoveredSource, EnvScanResult, IndexDoc, IonityIndexStatus, LocalAiInfo, ProviderConnectionView, ScanResult } from "../lib/types";
 import { cls, formatDate, relativeTime, truncate } from "../lib/format";
 import { Connectors } from "./Connectors";
+import { CliProvidersPanel } from "./CliProviders";
 import { CopyButton, EmptyState, Modal, Spinner, Toggle, useToast } from "./ui";
 
-type HubTab = "providers" | "mcp" | "environment" | "index";
+type HubTab = "providers" | "mcp" | "cli" | "environment" | "index";
 
 export function ConnectionsHub({
   bootstrap,
@@ -51,12 +52,14 @@ export function ConnectionsHub({
         <div className="hub-tabs">
           <button type="button" className={tab === "providers" ? "active" : ""} onClick={() => setTab("providers")}><Cloud size={14} /> AI Providers</button>
           <button type="button" className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Network size={14} /> MCP Tools{dashboard.mcp_total ? <span className="badge">{dashboard.mcp_online}/{dashboard.mcp_total}</span> : null}</button>
+          <button type="button" className={tab === "cli" ? "active" : ""} onClick={() => setTab("cli")}><Terminal size={14} /> CLI Providers</button>
           <button type="button" className={tab === "environment" ? "active" : ""} onClick={() => setTab("environment")}><Database size={14} /> Environment</button>
           <button type="button" className={tab === "index" ? "active" : ""} onClick={() => setTab("index")}><Globe2 size={14} /> Ionity Index</button>
         </div>
       </div>
       {tab === "providers" ? <AiProvidersPanel bootstrap={bootstrap} dashboard={dashboard} onRefresh={onRefresh} /> : null}
       {tab === "mcp" ? <Connectors dashboard={dashboard} bootstrap={bootstrap} onRefresh={onRefresh} refreshTick={refreshTick} /> : null}
+      {tab === "cli" ? <CliProvidersPanel /> : null}
       {tab === "environment" ? <EnvironmentPanel bootstrap={bootstrap} onRefresh={onRefresh} onGoProviders={() => setTab("providers")} /> : null}
       {tab === "index" ? <IonityIndexPanel /> : null}
     </div>

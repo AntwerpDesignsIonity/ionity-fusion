@@ -39,6 +39,7 @@ import { api } from "../lib/api";
 import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity } from "../lib/types";
 import { basename, cls, formatTime, relativeTime, truncate } from "../lib/format";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
+import { IonSandbox } from "./icons";
 import { Markdown, Modal, Spinner, useToast } from "./ui";
 
 const MODE_LABEL: Record<string, string> = { answer: "Main AI", aedi: "AEDi", agent: "Agent" };
@@ -870,6 +871,11 @@ export function Chat({
             {activeProject ? (
               <span className="chat-project-chip" title={activeProject.instructions || activeProject.description || "Project"}>
                 <FolderKanban size={11} /> {activeProject.name}
+              </span>
+            ) : null}
+            {dashboard.active_sandbox_name ? (
+              <span className="chat-project-chip sandbox-chip" title={`Sandbox active: ${dashboard.active_sandbox_name}. Agent and CLI runs use the sandbox folder, scope and copied environment.`}>
+                <IonSandbox size={11} /> SANDBOX · {dashboard.active_sandbox_name}
               </span>
             ) : null}
           </div>

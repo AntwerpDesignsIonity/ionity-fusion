@@ -9,6 +9,8 @@ mod indexer;
 mod ionity_index;
 mod mcp;
 mod ml;
+mod cliproviders;
+mod sandbox;
 mod models;
 mod notes;
 mod opencode;
@@ -592,6 +594,14 @@ async fn get_dashboard(state: State<'_, AppState>) -> Result<Dashboard, String> 
         let skills_enabled = v.skills.iter().filter(|s| s.enabled).count();
         Ok((activity, v.memories.len(), v.chunks.len(), v.chats.len(), mcp_online, v.mcp_instances.len(), skills_enabled, v.skills.len()))
     })?;
+    let active_sandbox_name = state.vault_read(|v| {
+        let name = v
+            .active_sandbox
+            .as_ref()
+            .and_then(|id| v.sandboxes.iter().find(|s| &s.id == id))
+            .map(|s| s.name.clone());
+        Ok(name)
+    }).unwrap_or(None);
     Ok(Dashboard {
         workspace,
         recent_workspaces: settings.recent_workspaces.clone(),
@@ -604,6 +614,7 @@ async fn get_dashboard(state: State<'_, AppState>) -> Result<Dashboard, String> 
         skills_enabled,
         skills_total,
         engine: opencode::engine_info(&state),
+        active_sandbox_name,
     })
 }
 
@@ -1554,15 +1565,31 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     let use_rag = use_rag.unwrap_or(true);
     let settings = state.load_settings();
     let skills_dir = state.skills_dir();
-    let active_ws = state.active_workspace();
-    let ws_disp = settings.active_workspace.clone();
+    let mut active_ws = state.active_workspace();
+    let mut ws_disp = settings.active_workspace.clone();
+    let sandbox_profile = sandbox::active_sandbox_profile(&state);
+    if let Some(sb) = &sandbox_profile {
+        let root = PathBuf::from(&sb.root_path);
+        let _ = fs::create_dir_all(&root);
+        if root.is_dir() {
+            active_ws = Some(root.clone());
+            ws_disp = Some(display_path(&root));
+        }
+    }
     let ws_filter = if mode == "agent" { None } else { ws_disp.clone() };
     // Main AI (Answer mode) delegates hands-on workloads to the secondary AI (Agent / AEDi role model).
     let delegated = mode == "answer" && settings.auto_delegate && looks_like_workload(&message);
     let engine_mode = if delegated { "agent" } else { mode.as_str() };
 
     // Validate attached local files against the workspace, explicit path grants and downloads folder.
-    let allowed_roots = local_access_roots(&state);
+    let mut allowed_roots = local_access_roots(&state);
+    if let Some(sb) = &sandbox_profile {
+        if let Ok(root) = fs::canonicalize(&sb.root_path) {
+            if !allowed_roots.iter().any(|r| r == &root) {
+                allowed_roots.push(root);
+            }
+        }
+    }
     let mut attachment_paths: Vec<PathBuf> = Vec::new();
     let mut attachment_display: Vec<String> = Vec::new();
     for raw in attachments.unwrap_or_default().into_iter().take(8) {
@@ -1733,6 +1760,17 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
             prompt.push_str(&format!("{}. {} — {}\n", idx + 1, name, display_path(path)));
         }
         prompt.push('\n');
+    }
+    if let Some(sb) = &sandbox_profile {
+        let scope_line = match sb.scope.as_str() {
+            "machine" => "Whole-machine access was explicitly confirmed by the user: tools may read and write anywhere the current OS user can, within the permission mode.",
+            "folders" => "The sandbox folder plus the extra folders granted in the sandbox scope are available; respect each folder's read-only or read/write mode.",
+            _ => "Stay inside the sandbox folder; if a task truly needs an outside path, request permission from the user instead of assuming access.",
+        };
+        prompt.push_str(&format!(
+            "ACTIVE SANDBOX '{}' (scope: {}, root: {}, copied env vars: {}): Agent and CLI runs use the sandbox root as the working folder and receive the sandbox environment snapshot as process environment variables. Never print or reveal environment variable values. {}\n\n",
+            sb.name, sb.scope, sb.root_path, sb.env_snapshot.len(), scope_line
+        ));
     }
     if delegated {
         prompt.push_str("MAIN AI DELEGATION (shared orchestration context): Main AI (orchestrator) assessed this request as a hands-on workload and is handing it to you, the Agent (secondary AI, using the AEDi/secondary role when configured). You have the same conversation, workspace, memory, ML folder and tools as Main AI. Carry the work out end-to-end with the available tools, do not repeat steps Main AI already completed, then report exactly what you did, what was verified and the files involved so Main AI can continue the thread.\n\n");
@@ -2949,6 +2987,20 @@ pub fn run() {
             save_pasted_image,
             ml::publish_ml_folder,
             ml::get_ml_insights,
+            cliproviders::cli_providers_list,
+            cliproviders::cli_provider_connections,
+            cliproviders::cli_provider_save_token,
+            cliproviders::cli_provider_disconnect,
+            cliproviders::cli_provider_login_start,
+            cliproviders::cli_provider_login_poll,
+            cliproviders::cli_provider_login_cancel,
+            sandbox::sandbox_list,
+            sandbox::sandbox_save,
+            sandbox::sandbox_capture_env,
+            sandbox::sandbox_apply_structure,
+            sandbox::sandbox_activate,
+            sandbox::sandbox_deactivate,
+            sandbox::sandbox_delete,
             envscan::env_scan,
             envscan::list_db_profiles,
             envscan::save_db_profile,
