@@ -1,12 +1,12 @@
 {
-  "ranAt": "2026-12-21T07:31:47.708Z",
-  "passed": 8,
+  "ranAt": "2026-12-21T08:01:36.875Z",
+  "passed": 9,
   "failed": 0,
   "results": [
     {
       "name": "pasted image saved into downloads/pasted and exposed to the AI",
       "ok": true,
-      "detail": "C:/Users/JOHANP~1/AppData/Local/Temp/ionity-fusion-qa-TXuF3K/custom-downloads\\pasted\\pasted-20261221-093136.png"
+      "detail": "C:/Users/JOHANP~1/AppData/Local/Temp/ionity-fusion-qa-EFwJZ1/custom-downloads\\pasted\\pasted-20261221-100103.png"
     },
     {
       "name": "memory import from Markdown/JSONL files",
@@ -21,17 +21,22 @@
     {
       "name": "ML folder publish writes vectors/memories/frames/INDEX and skips unchanged",
       "ok": true,
-      "detail": "folder C:\\Users\\Johan PC\\AppData\\Local\\Temp\\ionity-fusion-qa-TXuF3K\\workspace\\ml · vectors 19, memories 12, frames 2, engagement 39/100 (warming up), ways=8 directives, auto memories synced; second call skipped=true"
+      "detail": "folder C:\\Users\\Johan PC\\AppData\\Local\\Temp\\ionity-fusion-qa-EFwJZ1\\workspace\\ml · vectors 15, memories 9, frames 2, engagement 29/100 (warming up), ways=8 directives, auto memories synced; second call skipped=true"
     },
     {
       "name": "Main AI delegates a hands-on workload to the Agent (secondary AI)",
       "ok": true,
-      "detail": "delegated=true · engine=\"Main AI → Agent · DeepSeek · deepseek/deepseek-flash\" · wrote C:\\Users\\Johan PC\\AppData\\Local\\Temp\\ionity-fusion-qa-TXuF3K\\workspace\\delegated-check.txt (DELEGATED_OK) · tools=2"
+      "detail": "delegated=true · engine=\"Main AI → Agent · DeepSeek · deepseek/deepseek-flash\" · wrote C:\\Users\\Johan PC\\AppData\\Local\\Temp\\ionity-fusion-qa-EFwJZ1\\workspace\\delegated-check.txt (DELEGATED_OK) · tools=2"
     },
     {
       "name": "passphrase login can be switched on and off from device-key mode",
       "ok": true,
       "detail": "passphrase ON (re-encrypted) → OFF (re-encrypted, device key restored) → device unlock OK"
+    },
+    {
+      "name": "Autopilot: automatic AI setup is enabled and idempotent",
+      "ok": true,
+      "detail": "autopilot=true · newly=false · imported=0 · Autopilot: Main AI is already configured."
     },
     {
       "name": "CP-ionity CLI Providers catalog + status colours (green/orange/red)",

@@ -169,8 +169,12 @@ await step("memory & RAG tab: memories, links, retrieval", async () => {
 });
 
 // 4. Connections: Quick Scan → real OpenCode connected accounts
-await step("Connections: spring-loaded Quick Scan auto-connects best source as Main AI", async () => {
+await step("Connections: Autopilot / Quick Scan sets best source as Main AI", async () => {
   await nav("Connections");
+  await page.locator(".section-card", { hasText: "Main AI" }).first().waitFor({ timeout: 30000 });
+  await wait(700);
+  const rescan = page.locator("#quick-scan-btn");
+  if (await rescan.count()) await rescan.click();
   await page.getByText("Quick Scan results").waitFor({ timeout: 120000 });
   await page.locator(".section-card", { hasText: "Main AI · Orchestrator" }).first().getByText(/Active:/).waitFor({ timeout: 120000 });
   await wait(900);
@@ -382,6 +386,7 @@ await step("AEDi automation, skills tab and custom skill", async () => {
   await page.locator("main").getByText("Extra drives & folders for the agent").waitFor({ timeout: 15000 });
   await page.locator("main").getByText("Orchestration & handoff sync").waitFor({ timeout: 10000 });
   await page.locator("main").getByText("Automation recipes").waitFor({ timeout: 10000 });
+  await page.getByRole("button", { name: /Auto-enable recommended/i }).waitFor({ timeout: 8000 });
   const recipe = page.locator(".recipe-card", { hasText: "Encrypted backup reminder" });
   await recipe.getByRole("button", { name: /Schedule/i }).click();
   await page.locator(".toast.success", { hasText: "Encrypted backup reminder scheduled" }).last().waitFor({ timeout: 15000 });

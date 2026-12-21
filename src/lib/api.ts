@@ -16,6 +16,7 @@ import type {
   CloudUploadResult,
   CliLoginView,
   CliProviderStatusView,
+  AutoSetupResult,
   Dashboard,
   DbProfileInput,
   DbProfileView,
@@ -94,6 +95,7 @@ export const api = {
   // AI provider hub
   getAiHub: () => call<AiHubView>("get_ai_hub"),
   scanAiSources: () => call<ScanResult>("scan_ai_sources"),
+  autoSetupAi: () => call<AutoSetupResult>("auto_setup_ai"),
   connectAiSource: (sourceRef: string) => call<ProviderConnectionView>("connect_ai_source", { sourceRef }),
   saveProviderConnection: (input: ProviderConnectionInput) => call<ProviderConnectionView>("save_provider_connection", { input }),
   refreshProviderModels: (id: string) => call<ProviderConnectionView>("refresh_provider_models", { id }),

@@ -185,3 +185,13 @@ This build extends the v1.0.0 assets on the same tag. Highlights:
 - **Professional site redesign at ai.ionity.co.za** in the clean light style of taxpilot.co.za.
 
 - Final QA for this update: **44 Rust tests passed (1 ignored), Windows smoke 22/22, feature checks 8/8**. Cloudflare deploy of the redesigned site awaits `npx wrangler login`.
+
+
+### Autopilot & seamless automation
+
+- **Autopilot enabled by default:** `auto_setup_ai` runs once per unlock, imports detected environment API keys into the encrypted vault and auto-assigns Main AI from the best available source (OpenCode account > env key > local runtime) with a sensible chat model. Toggle: Settings → Workspace & safety.
+- **Auto-enable recommended automations:** one click schedules Morning workspace briefing and Weekly workspace health check in AEDi → Automation.
+- **Simpler onboarding:** removed passphrase/location fields; one EULA/Policy checkbox and a single Create vault button.
+- **Full CP-ionity update:** CLI Providers with green/orange/red status lines, Sandbox segment, permissions and CP-ionity licence/META stamp.
+
+- **Final QA (Autopilot build):** 44 Rust tests passed (1 ignored), Windows smoke 22/22, feature checks 9/9; refreshed Windows + Linux assets uploaded to v1.0.0.

@@ -267,3 +267,12 @@ Environment: Windows 11 x64, real bundled OpenCode engine with connected DeepSee
 - Feature checks: **8/8 passed** — pasted image, memory import, env scan, ML folder + profile/engagement/ways + auto memories, delegation, passphrase toggle/device unlock, CLI Providers catalog with green/orange/red states and no secret leakage, Sandbox encrypted env copy (77 vars, names only), traversal rejection, status lines, whole-machine confirmation and files kept on delete.
 - Windows setup `272e130f…`, exe `a966dfb3…` (rebuilt again after env-account filter; checksums in dist/SHA256SUMS.txt after final package).
 - Cloudflare site deploy of the professional redesign is pending re-authentication (`npx wrangler login`); saved Wrangler OAuth refresh token returned invalid_grant during this session. Site source (`site/`) and `scripts/deploy-site.ps1` are committed and ready to deploy.
+
+
+## Update — Autopilot & seamless automation (21 Dec 2026)
+
+- **Autopilot ON by default** (`Settings.autopilot = true`): `auto_setup_ai` runs once per unlock, imports detected environment API keys into the encrypted vault (skipping already-connected providers) and, if no Main AI is assigned, picks the first connected OpenCode account (DeepSeek in QA) over env keys/local runtimes and assigns a sensible chat model automatically. Toggle in Settings → Workspace & safety.
+- **Auto-enable recommended automations:** one click in AEDi → Automation recipes schedules Morning workspace briefing and Weekly workspace health check.
+- **Verification:** Rust tests **44 passed, 1 ignored**; Windows smoke **22/22 passed** (Autopilot auto-assigned DeepSeek · deepseek-flash before Connections was opened); feature checks **9/9 passed** (new Autopilot enabled/idempotent check; CLI Providers, Sandbox, ML insights, delegation, passphrase toggle, attachments, environment scan).
+- **Release assets refreshed** for Windows + Linux and uploaded to v1.0.0 with updated checksums.
+- **Cloudflare site deploy** of the light professional redesign still awaits `npx wrangler login` (saved OAuth refresh token expired with invalid_grant); `scripts/deploy-site.ps1` is ready.

@@ -33,6 +33,12 @@ memory vault; MCP connectors and skills extend what the agent can do.
 > - **CP-ionity licence + META stamp:** `LICENSE-CP-IONITY.md` (SPDX `LicenseRef-CP-ionity`, Policy 986 AED / License AED 900, MIT core preserved), `CP-IONITY.meta.json` provenance manifest with SHA-256 digests (`scripts/cp-ionity-stamp.mjs`), docs in `docs/CLI_PROVIDERS.md` and `docs/SANDBOX.md`; private repo tag `cp-ionity-v1`.
 > - **Site refresh:** `https://ai.ionity.co.za` redesigned to a clean professional light look inspired by taxpilot.co.za (Ionity wordmark, AI Workspace Simplified hero, feature/persona/security grids, quick-actions band, downloads and SOLID UNSEEN references).
 >
+> **Autopilot & automation update — seamless by default**
+>
+> - **Autopilot (ON by default):** on unlock Fusion imports detected environment API keys into your encrypted vault and, if no Main AI is assigned, automatically picks the best available source on this PC (OpenCode account > environment key > local runtime like Ollama) and assigns a sensible chat model. No more clicking Quick Scan or choosing models manually. Toggle in Settings → Workspace & safety.
+> - **One-click automation starters:** AEDi → Automation recipes now has **Auto-enable recommended** (schedules Morning workspace briefing + Weekly workspace health check at once); quick actions, per-reply handoff, orchestration, automatic ML folder refresh, MCP auto-connect and Quick Scan remain automatic.
+> - **Seamless onboarding:** single legal checkbox, vault created directly in OS device-key mode; passphrase login stays in Settings.
+>
 ## What changed in the agentic update
 
 > **AI ML folder — user profile, engagement & working ways**

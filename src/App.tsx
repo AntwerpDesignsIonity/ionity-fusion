@@ -62,6 +62,7 @@ export default function App() {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [mcpTick, setMcpTick] = useState(0);
   const autoConnected = useRef(false);
+  const autoPilotRan = useRef(false);
   const unlockingRef = useRef(false);
   const schedulerBusy = useRef(false);
 
@@ -170,6 +171,26 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [bootstrap?.locked, bootstrap?.first_run, dashboard?.workspace?.path]);
 
+  // Autopilot: once per unlock, import env API keys and auto-assign Main AI if none is set.
+  useEffect(() => {
+    if (!bootstrap || bootstrap.locked || bootstrap.first_run || !dashboard) return;
+    if (!bootstrap.settings.autopilot) { autoPilotRan.current = false; return; }
+    if (autoPilotRan.current) return;
+    autoPilotRan.current = true;
+    (async () => {
+      try {
+        const res = await api.autoSetupAi();
+        if (res.enabled && (res.newly_configured || res.imported_keys > 0)) {
+          toast("success", res.message);
+          const next = await api.getDashboard();
+          setDashboard(next);
+        }
+      } catch (err) {
+        console.warn("autopilot setup failed", err);
+      }
+    })();
+  }, [bootstrap, dashboard, toast]);
+
   // Scheduled Chat tasks: while the vault is unlocked, poll for due tasks. The backend claims each
   // task atomically, runs its prompt on the OpenCode engine, saves a new chat and updates the task.
   useEffect(() => {
@@ -204,6 +225,7 @@ export default function App() {
 
   const handleUnlocked = useCallback(async (next: Bootstrap) => {
     autoConnected.current = false;
+    autoPilotRan.current = false;
     setScanReport(null);
     setDashboard(null);
     setBootstrap(next);
@@ -223,6 +245,7 @@ export default function App() {
     try {
       await api.lockVault();
       autoConnected.current = false;
+      autoPilotRan.current = false;
       setDashboard(null);
       setScanReport(null);
       setLegalDoc(null);

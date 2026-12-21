@@ -300,6 +300,28 @@ export function AediPage({
     }
   };
 
+  const scheduleRecommended = async () => {
+    if (recipeBusy) return;
+    setRecipeBusy("recommended");
+    try {
+      let made = 0;
+      for (const id of ["brief", "health"]) {
+        const recipe = AUTOMATION_RECIPES.find((r) => r.id === id);
+        if (!recipe) continue;
+        const exists = tasks.some((t) => t.status === "open" && t.title === recipe.title);
+        if (exists) continue;
+        await api.saveTask({ title: recipe.title, detail: recipe.detail, project_id: null, due_at: nextDueIso(recipe.hour, recipe.minute, recipe.weekday), recurrence: recipe.recurrence, prompt: recipe.prompt });
+        made += 1;
+      }
+      await loadTasks();
+      toast("success", made > 0 ? `Autopilot enabled ${made} recommended automation${made === 1 ? "" : "s"} — morning briefing + weekly workspace health check.` : "Recommended automations are already scheduled.");
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setRecipeBusy(null);
+    }
+  };
+
   const rebuildMl = async () => {
     setMlBusy(true);
     try {
@@ -577,7 +599,12 @@ export function AediPage({
               <section className="card section-card">
                 <div className="row-between mb-8" style={{ alignItems: "center" }}>
                   <div className="section-title"><CalendarClock size={17} /> Automation recipes</div>
-                  <span className="badge badge-blue">{tasks.filter((t) => t.status === "open").length} scheduled</span>
+                  <div className="row wrap gap-8" style={{ alignItems: "center" }}>
+                    <span className="badge badge-blue">{tasks.filter((t) => t.status === "open").length} scheduled</span>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void scheduleRecommended()} disabled={!!recipeBusy} title="One click: schedule the Morning workspace briefing and Weekly workspace health check">
+                      {recipeBusy === "recommended" ? <span className="spinner" /> : <Sparkles size={13} />} Auto-enable recommended
+                    </button>
+                  </div>
                 </div>
                 <div className="section-desc">One-click automations that run on the OpenCode engine while Fusion is unlocked. Each recipe becomes a scheduled task (Chat → Tasks) and logs its result as a new chat — edit, pause or delete them there.</div>
                 <div className="recipe-grid">
@@ -596,7 +623,7 @@ export function AediPage({
                           <button
                             type="button"
                             className={cls("btn btn-sm", existing ? "btn-soft" : "btn-secondary")}
-                            disabled={!!existing || recipeBusy === recipe.id}
+                            disabled={!!existing || !!recipeBusy}
                             title={existing ? "Already scheduled — manage it in Chat → Tasks" : `Schedule: ${recipe.cadence}`}
                             onClick={() => void scheduleRecipe(recipe)}
                           >

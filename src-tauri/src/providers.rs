@@ -754,6 +754,137 @@ pub async fn connect_ai_source(state: State<'_, AppState>, source_ref: String) -
     connect_ai_source_inner(&state, &source_ref).await.map_err(|e| format!("{e:#}"))
 }
 
+/// Autopilot: import detected environment API keys (if their provider is not connected yet) and, when
+/// no Main AI is assigned, pick the best available source on this PC (OpenCode account > env key >
+/// local runtime) and assign a sensible chat model automatically. Runs once per unlock from the UI
+/// when Settings.autopilot is enabled so users do not have to click Quick Scan by hand.
+#[tauri::command]
+pub async fn auto_setup_ai(state: State<'_, AppState>) -> Result<AutoSetupResult, String> {
+    let settings = state.load_settings();
+    if !settings.autopilot {
+        return Ok(AutoSetupResult { enabled: false, message: "Autopilot is off in Settings.".into(), ..Default::default() });
+    }
+    let mut imported = 0usize;
+    let env_sources = [
+        ("ANTHROPIC_API_KEY", "anthropic"),
+        ("GEMINI_API_KEY", "google"),
+        ("GOOGLE_API_KEY", "google"),
+        ("OPENAI_API_KEY", "openai"),
+        ("OPENROUTER_API_KEY", "openrouter"),
+        ("DEEPSEEK_API_KEY", "deepseek"),
+        ("GROQ_API_KEY", "groq"),
+        ("MISTRAL_API_KEY", "mistral"),
+        ("XAI_API_KEY", "xai"),
+        ("TOGETHER_API_KEY", "together"),
+    ];
+    let mut seen_providers: Vec<String> = Vec::new();
+    for (env_name, provider_id) in env_sources {
+        if env_has_key(env_name).is_none() || seen_providers.iter().any(|p| p == provider_id) {
+            continue;
+        }
+        let already = state
+            .vault_read(|v| Ok(v.providers.iter().any(|p| p.provider_id == provider_id && p.auth_kind == "api_key")))
+            .unwrap_or(false);
+        if already {
+            seen_providers.push(provider_id.to_string());
+            continue;
+        }
+        let source_ref = format!("env:{env_name}:{provider_id}");
+        match connect_ai_source_inner(&state, &source_ref).await {
+            Ok(_) => {
+                imported += 1;
+                seen_providers.push(provider_id.to_string());
+            }
+            Err(err) => {
+                eprintln!("[ionity-fusion] autopilot env import {env_name} skipped: {err:#}");
+            }
+        }
+    }
+    let has_role = state.vault_read(|v| Ok(v.roles.orchestrator.is_some())).unwrap_or(false);
+    let mut newly_configured = false;
+    let mut label = String::new();
+    let mut model_chosen = String::new();
+    if !has_role {
+        let scan = scan_sources(&state).map_err(|e| format!("{e:#}"))?;
+        // Preserve the engine's account order (first OpenCode account wins, e.g. DeepSeek) while
+        // still preferring real connected accounts over env keys and local runtimes.
+        let mut pick: Option<&DiscoveredSource> = None;
+        let mut best_score: i32 = -1;
+        for src in scan.sources.iter().filter(|src| !src.models.is_empty()) {
+            let score = match src.kind.as_str() {
+                "opencode_account" => 3,
+                "env_key" => 2,
+                "local_runtime" => 1,
+                _ => 0,
+            };
+            if score > best_score {
+                best_score = score;
+                pick = Some(src);
+            }
+        }
+        if let Some(src) = pick {
+            match connect_ai_source_inner(&state, &src.source_ref).await {
+                Ok(conn) => {
+                    let model = conn
+                        .models
+                        .iter()
+                        .find(|m| {
+                            let id = m.id.to_lowercase();
+                            !["auto", "embed", "guard", "moderation", "whisper", "tts", "vision-only"].iter().any(|k| id.contains(k))
+                        })
+                        .or_else(|| conn.models.first())
+                        .map(|m| m.id.clone())
+                        .unwrap_or_default();
+                    if !model.is_empty() {
+                        let actor = state.actor();
+                        let ws = state.load_settings().active_workspace;
+                        state
+                            .vault_write(|vault, _| {
+                                vault.roles.orchestrator = Some(RoleTarget { connection_id: conn.id.clone(), model: model.clone() });
+                                push_activity(
+                                    vault,
+                                    "provider",
+                                    "Autopilot selected Main AI",
+                                    &format!("{} · {} selected automatically from this PC's available sources; AEDi inherits it unless assigned separately.", conn.label, model),
+                                    ws.as_deref(),
+                                    Some(actor.clone()),
+                                );
+                                Ok(())
+                            })
+                            .map_err(|e| format!("{e:#}"))?;
+                        newly_configured = true;
+                        label = conn.label.clone();
+                        model_chosen = model;
+                    }
+                }
+                Err(err) => eprintln!("[ionity-fusion] autopilot connect {} failed: {err:#}", src.id),
+            }
+        }
+    }
+    let message = if newly_configured {
+        format!(
+            "Autopilot connected {} · {} as Main AI{}. Orchestration is ON — just start chatting.",
+            label,
+            model_chosen,
+            if imported > 0 { format!(" and imported {imported} environment API key{}", if imported == 1 { "" } else { "s" }) } else { String::new() }
+        )
+    } else if imported > 0 {
+        format!("Autopilot imported {imported} environment API key{} into your encrypted vault.", if imported == 1 { "" } else { "s" })
+    } else if has_role {
+        "Autopilot: Main AI is already configured.".into()
+    } else {
+        "Autopilot found no AI provider yet — add one in Connections or start a local runtime.".into()
+    };
+    Ok(AutoSetupResult {
+        enabled: true,
+        newly_configured,
+        imported_keys: imported,
+        label,
+        model: model_chosen,
+        message,
+    })
+}
+
 #[tauri::command]
 pub async fn save_provider_connection(state: State<'_, AppState>, input: ProviderConnectionInput) -> Result<ProviderConnectionView, String> {
     save_connection_async(&state, input).await.map_err(|e| format!("{e:#}"))

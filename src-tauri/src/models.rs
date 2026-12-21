@@ -139,6 +139,8 @@ pub struct Settings {
     pub auto_approve_agent: bool,
     /// Let Main AI hand hands-on workloads to the Agent (secondary AI / AEDi role model) automatically.
     pub auto_delegate: bool,
+    /// Autopilot: automatically set up Main AI and import environment API keys on unlock.
+    pub autopilot: bool,
     pub provider: ProviderSettings,
     pub embedding: EmbeddingSettings,
     pub agent_model: String,
@@ -172,6 +174,7 @@ impl Default for Settings {
             auto_connect_mcp: true,
             auto_approve_agent: false,
             auto_delegate: true,
+            autopilot: true,
             provider: ProviderSettings::default(),
             embedding: EmbeddingSettings::default(),
             agent_model: String::new(),
@@ -1421,4 +1424,15 @@ pub struct ExportResult {
     pub chunks: usize,
     pub skills: usize,
     pub exported_at: String,
+}
+
+
+#[derive(Serialize, Clone, Debug, Default)]
+pub struct AutoSetupResult {
+    pub enabled: bool,
+    pub newly_configured: bool,
+    pub imported_keys: usize,
+    pub label: String,
+    pub model: String,
+    pub message: String,
 }

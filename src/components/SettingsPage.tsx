@@ -220,6 +220,13 @@ function GeneralSettings({
           <div className="section-title"><SlidersHorizontal size={17} /> Workspace &amp; safety</div>
           <div className="section-desc">Core behaviour for folders and the agent. AEDi's own automation switches and hourly budget are under AEDi → Automation.</div>
           <div className="toggle-row">
+            <div>
+              <div className="tr-title">Autopilot — set up AI automatically <span className="badge badge-blue" style={{ marginLeft: 6 }}>Recommended</span></div>
+              <div className="tr-desc">On unlock, Fusion imports detected environment API keys into your encrypted vault and, if no Main AI is assigned, automatically picks the best OpenCode account, environment key or local runtime on this PC. No clicking Quick Scan or choosing models by hand.</div>
+            </div>
+            <Toggle checked={settings.autopilot} onChange={(v) => void updatePref("autopilot", { autopilot: v }, v ? "Autopilot is on — Fusion will configure AI automatically." : "Autopilot is off.")} disabled={prefBusy === "autopilot"} label="Autopilot automatic AI setup" />
+          </div>
+          <div className="toggle-row">
             <div><div className="tr-title">Auto-index folders when opened</div><div className="tr-desc">Index text files and refresh the folder notes after you open a folder. Turn off to index only on demand.</div></div>
             <Toggle checked={settings.auto_index} onChange={(v) => void updatePref("auto_index", { auto_index: v })} disabled={prefBusy === "auto_index"} label="Auto-index folders when opened" />
           </div>

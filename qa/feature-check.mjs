@@ -117,6 +117,15 @@ await step("passphrase login can be switched on and off from device-key mode", a
   return "passphrase ON (re-encrypted) → OFF (re-encrypted, device key restored) → device unlock OK";
 });
 
+await step("Autopilot: automatic AI setup is enabled and idempotent", async () => {
+  const boot = await invoke("get_bootstrap");
+  if (!boot.settings.autopilot) throw new Error("Settings.autopilot should default to true");
+  const res = await invoke("auto_setup_ai");
+  if (!res.enabled) throw new Error(`autopilot disabled: ${res.message}`);
+  if (!/already configured|connected|imported|Autopilot/i.test(res.message)) throw new Error(`unexpected autopilot message: ${res.message}`);
+  return `autopilot=${res.enabled} · newly=${res.newly_configured} · imported=${res.imported_keys} · ${res.message.slice(0, 120)}`;
+});
+
 await step("CP-ionity CLI Providers catalog + status colours (green/orange/red)", async () => {
   const list = await invoke("cli_providers_list");
   if (!Array.isArray(list) || list.length < 14) throw new Error(`expected >= 14 CLI providers, got ${list?.length}`);

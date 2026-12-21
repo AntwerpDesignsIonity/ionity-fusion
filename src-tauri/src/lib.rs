@@ -134,6 +134,7 @@ struct PreferencesInput {
     agent_permission_mode: Option<String>,
     agent_read_downloads: Option<bool>,
     auto_delegate: Option<bool>,
+    autopilot: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -381,6 +382,9 @@ fn update_preferences(state: State<'_, AppState>, prefs: PreferencesInput) -> Re
             }
             if let Some(v) = prefs.auto_delegate {
                 s.auto_delegate = v;
+            }
+            if let Some(v) = prefs.autopilot {
+                s.autopilot = v;
             }
             ensure_device_metadata(s);
         })
@@ -2950,6 +2954,7 @@ pub fn run() {
             mcp::mcp_call_tool,
             providers::scan_ai_sources,
             providers::connect_ai_source,
+            providers::auto_setup_ai,
             providers::save_provider_connection,
             providers::refresh_provider_models,
             providers::delete_provider_connection,

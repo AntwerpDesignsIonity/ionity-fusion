@@ -74,6 +74,7 @@ export interface Settings {
   auto_connect_mcp: boolean;
   auto_approve_agent: boolean;
   auto_delegate: boolean;
+  autopilot: boolean;
   provider: ProviderSettings;
   embedding: EmbeddingSettings;
   agent_model: string;
@@ -710,6 +711,16 @@ export interface PreferencesInput {
   agent_permission_mode?: string;
   agent_read_downloads?: boolean;
   auto_delegate?: boolean;
+  autopilot?: boolean;
+}
+
+export interface AutoSetupResult {
+  enabled: boolean;
+  newly_configured: boolean;
+  imported_keys: number;
+  label: string;
+  model: string;
+  message: string;
 }
 
 export interface PathGrant {
