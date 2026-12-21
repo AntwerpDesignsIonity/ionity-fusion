@@ -39,7 +39,7 @@ import { api } from "../lib/api";
 import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity } from "../lib/types";
 import { basename, cls, formatTime, relativeTime, truncate } from "../lib/format";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
-import { IonSandbox } from "./icons";
+import { IonAedi, IonAgent, IonSandbox, IonSpark } from "./icons";
 import { Markdown, Modal, Spinner, useToast } from "./ui";
 
 const MODE_LABEL: Record<string, string> = { answer: "Main AI", aedi: "AEDi", agent: "Agent" };
@@ -1168,13 +1168,13 @@ export function Chat({
               <div className="composer-tools">
                 <div className="segmented" title="Answer = Main AI (read-only; delegates hands-on work to the Agent when enabled); AEDi = agent runtime; Agent = full workspace agent.">
                   <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — answers with workspace files, Fusion context and folder memory; hands-on workloads are delegated to the Agent (secondary AI)">
-                    <Sparkles size={13} /> Answer
+                    <IonSpark size={14} /> Answer
                   </button>
                   <button type="button" className={mode === "aedi" ? "active" : ""} onClick={() => setMode("aedi")} disabled={sending} title="AEDi — agent runtime with workspace tools under your permission mode">
-                    <Sparkles size={13} /> AEDi
+                    <IonAedi size={14} /> AEDi
                   </button>
                   <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? "Local engine offline" : workspace ? "Agent — full workspace tools, MCP connectors and CLI" : "Agent — works in Fusion's download/chat folder with MCP connectors, CLI, databases and env keys"}>
-                    <SquareTerminal size={13} /> Agent
+                    <IonAgent size={14} /> Agent
                   </button>
                 </div>
                 <button type="button" className={cls("tool-toggle", useRag && "active")} onClick={() => setUseRag((v) => !v)} disabled={sending} title="Toggle retrieval-augmented context from indexed files, memory vault, folder note and Ionity Index">

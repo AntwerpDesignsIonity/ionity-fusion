@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, File as FileGlyph, Folder, FolderOpen } from "lucide-react";
+import { IonChevronDown, IonChevronRight, IonFile, IonFolder, IonFolderOpen } from "./icons";
 import { cls } from "../lib/format";
 
 export interface FileTreeInput<T> {
@@ -165,8 +165,8 @@ export function FileTree<T>({
             aria-expanded={open}
             onClick={() => toggle(node.path)}
           >
-            <span className="ft-chev">{open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}</span>
-            <span className="ft-icon folder">{renderFolderIcon ? renderFolderIcon(open) : open ? <FolderOpen size={14} /> : <Folder size={14} />}</span>
+            <span className="ft-chev">{open ? <IonChevronDown size={13} /> : <IonChevronRight size={13} />}</span>
+            <span className="ft-icon folder">{renderFolderIcon ? renderFolderIcon(open) : open ? <IonFolderOpen size={14} /> : <IonFolder size={14} />}</span>
             <span className="ft-name">{node.name}</span>
           </button>
           {open ? renderNodes(node.children, depth + 1) : null}
@@ -184,7 +184,7 @@ export function FileTree<T>({
         title={node.path}
         onClick={() => onOpenFile?.(node.data, { path: node.path, name: node.name })}
       >
-        <span className="ft-icon file">{renderFileIcon ? renderFileIcon(node.data, node.name) : <FileGlyph size={13} />}</span>
+        <span className="ft-icon file">{renderFileIcon ? renderFileIcon(node.data, node.name) : <IonFile size={13} />}</span>
         <span className="ft-name">{node.name}</span>
       </button>
     );

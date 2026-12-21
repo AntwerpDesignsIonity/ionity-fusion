@@ -10,6 +10,7 @@ import {
   IonBrowser,
   IonChat,
   IonConnections,
+  IonFile,
   IonHome,
   IonLock,
   IonSandbox,
@@ -226,7 +227,7 @@ export function Sidebar({
                   storageKey={`fusion.filetree.side.${workspace.path}`}
                   className="wc-tree-tree"
                   emptyLabel="No project files yet."
-                  renderFileIcon={() => <FileText size={12} />}
+                  renderFileIcon={() => <IonFile size={12} />}
                   onOpenFile={() => { onNavigate("workspace"); onClose(); }}
                 />
               )}

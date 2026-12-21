@@ -26,6 +26,7 @@ import type { CanvasFileEntry, CanvasNode, CanvasOverview, ChatSession, CliResul
 import { basename, cls, formatBytes, truncate } from "../lib/format";
 import { Spinner, useToast } from "./ui";
 import { FileTree, isCleanTreePath, type FileTreeInput } from "./FileTree";
+import { IonBrowser, IonFile, IonFileCode, IonFileImage, IonFileText, IonNote, IonOpenFile, IonReview, IonTerminal } from "./icons";
 
 export interface CanvasFileTarget {
   path: string;
@@ -53,12 +54,15 @@ const FILE_KIND_LABEL: Record<string, string> = {
 };
 
 function fileIcon(kind: string) {
-  if (kind === "image") return <FileImage size={14} />;
-  if (kind === "code") return <FileCode2 size={14} />;
-  if (kind === "note" || kind === "markdown" || kind === "text") return <FileText size={14} />;
-  return <FileIcon size={14} />;
+  switch (kind) {
+    case "image": return <IonFileImage size={14} />;
+    case "pdf": case "binary": return <IonFile size={14} />;
+    case "note": return <IonNote size={14} />;
+    case "markdown": case "text": return <IonFileText size={14} />;
+    case "code": return <IonFileCode size={14} />;
+    default: return <IonFile size={14} />;
+  }
 }
-
 function joinPath(root: string, relative: string): string {
   const sep = root.includes("\\") ? "\\" : "/";
   return `${root.replace(/[\\/]+$/, "")}${sep}${relative.replace(/^[\\/]+/, "").replace(/\//g, sep)}`;
@@ -474,7 +478,7 @@ export function ChatCanvas({
             title="Quick actions — Review (Ctrl+Alt+R), Browser (Ctrl+Alt+B), Terminal (Ctrl+Alt+T), Open file (Ctrl+Alt+P)"
             aria-label="Toggle quick actions"
           >
-            <ListChecks size={14} />
+            <IonReview size={15} />
           </button>
           <button type="button" className="icon-btn" style={{ width: 28, height: 28 }} onClick={() => void loadOverview(true)} title="Refresh files and relations" aria-label="Refresh Canvas">
             <RefreshCw size={14} />
@@ -581,22 +585,22 @@ export function ChatCanvas({
                 <div className="canvas-section-label">Quick actions</div>
                 <div className="qa-list">
                   <button type="button" className="qa-row" onClick={() => void triggerReview()}>
-                    <span className="qa-ic">{reviewBusy ? <span className="spinner" style={{ width: 12, height: 12, borderWidth: 1.5 }} /> : <ListChecks size={14} />}</span>
+                    <span className="qa-ic">{reviewBusy ? <span className="spinner" style={{ width: 12, height: 12, borderWidth: 1.5 }} /> : <IonReview size={15} />}</span>
                     <span className="qa-label">{reviewBusy ? "Reviewing…" : "Review"}</span>
                     <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>R</kbd></span>
                   </button>
                   <button type="button" className="qa-row" onClick={() => onOpenBrowser?.()}>
-                    <span className="qa-ic"><Globe size={14} /></span>
+                    <span className="qa-ic"><IonBrowser size={15} /></span>
                     <span className="qa-label">Browser</span>
                     <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>B</kbd></span>
                   </button>
                   <button type="button" className="qa-row" onClick={() => { setTab("cli"); setPreview(null); }}>
-                    <span className="qa-ic"><Terminal size={14} /></span>
+                    <span className="qa-ic"><IonTerminal size={15} /></span>
                     <span className="qa-label">Terminal</span>
                     <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>T</kbd></span>
                   </button>
                   <button type="button" className="qa-row" onClick={() => void pickAndPreviewFile()}>
-                    <span className="qa-ic"><FileText size={14} /></span>
+                    <span className="qa-ic"><IonOpenFile size={15} /></span>
                     <span className="qa-label">Open file</span>
                     <span className="qa-kbd"><kbd>CTRL</kbd><kbd>ALT</kbd><kbd>P</kbd></span>
                   </button>

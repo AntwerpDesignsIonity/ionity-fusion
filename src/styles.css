@@ -3572,3 +3572,20 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 .sb-lines .cp-line-k { width: 118px; flex: 0 0 118px; line-height: 1.35; }
 .sb-lines .cp-line { align-items: flex-start; gap: 8px; }
 .sb-lines .cp-line-v { padding-top: 1px; }
+
+
+
+
+/* Clean branded auth backdrop (official Ionity wordmark/mark unchanged) */
+.auth-art-bg {
+  background: #06142e url("/brand/auth-backdrop.svg") center / cover no-repeat !important;
+  opacity: 1 !important;
+  transform: none !important;
+}
+.auth-art { background: #06142e !important; }
+.auth-art::after {
+  background:
+    radial-gradient(90% 60% at 15% 8%, rgba(5, 20, 46, 0.08), rgba(5, 20, 46, 0.68) 84%),
+    linear-gradient(180deg, rgba(5, 20, 46, 0.50) 0%, rgba(5, 20, 46, 0.05) 34%, rgba(5, 20, 46, 0.26) 64%, rgba(5, 20, 46, 0.84) 100%) !important;
+}
+.af-icon { display: inline-flex; align-items: center; justify-content: center; }

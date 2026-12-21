@@ -1,6 +1,7 @@
 import { useMemo, useState, type FormEvent } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
-import { ArrowRight, Brain, Eye, EyeOff, FileText, Globe2, KeyRound, MapPin, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, Eye, EyeOff, KeyRound, MapPin, ShieldCheck, Sparkles } from "lucide-react";
+import { IonAedi, IonBrowser, IonLock, IonNote } from "./icons";
 import { api } from "../lib/api";
 import type { Bootstrap } from "../lib/types";
 import { basename, cls } from "../lib/format";
@@ -41,15 +42,15 @@ function AuthArt({ mode, workspaceName }: { mode: "onboard" | "lock"; workspaceN
               <p className="auth-lead">A native-AI workspace that remembers what happened where, retrieves what matters, and keeps every secret encrypted on your PC.</p>
               <div className="auth-features">
                 <div className="auth-feature">
-                  <div className="af-icon"><FileText size={16} /></div>
+                  <div className="af-icon"><IonNote size={16} /></div>
                   <div><b>Append-only .ionity.ai memory</b><span>Every folder logs its own work — timestamped, hash-chained, never reduced.</span></div>
                 </div>
                 <div className="auth-feature">
-                  <div className="af-icon"><Brain size={16} /></div>
+                  <div className="af-icon"><IonAedi size={16} /></div>
                   <div><b>Hybrid RAG + OpenCode agent</b><span>Semantic recall and real agentic work over the folders you open.</span></div>
                 </div>
                 <div className="auth-feature">
-                  <div className="af-icon"><ShieldCheck size={16} /></div>
+                  <div className="af-icon"><IonLock size={16} /></div>
                   <div><b>Encrypted vault, MCP connectors, skills</b><span>AES-256-GCM memory, one-click tools and reusable expertise.</span></div>
                 </div>
               </div>
@@ -62,11 +63,11 @@ function AuthArt({ mode, workspaceName }: { mode: "onboard" | "lock"; workspaceN
               </p>
               <div className="auth-features">
                 <div className="auth-feature">
-                  <div className="af-icon"><ShieldCheck size={16} /></div>
+                  <div className="af-icon"><IonLock size={16} /></div>
                   <div><b>Encrypted at rest</b><span>AES-256-GCM with an Argon2id-derived key. Nothing leaves this PC unless you send it to a provider you chose.</span></div>
                 </div>
                 <div className="auth-feature">
-                  <div className="af-icon"><FileText size={16} /></div>
+                  <div className="af-icon"><IonNote size={16} /></div>
                   <div><b>Plain HTML folder notes</b><span>.ionity.ai logs open in any browser and stay with your folders.</span></div>
                 </div>
               </div>
@@ -84,7 +85,7 @@ function AuthArt({ mode, workspaceName }: { mode: "onboard" | "lock"; workspaceN
               ["LinkedIn", "https://www.linkedin.com/in/ionity"],
             ].map(([label, url]) => (
               <button key={url} type="button" className="auth-relation" onClick={() => openUrl(url).catch(() => {})} title={url}>
-                <Globe2 size={11} /> {label}
+                <IonBrowser size={12} /> {label}
               </button>
             ))}
           </div>
