@@ -1178,6 +1178,13 @@ p {
   filter: brightness(0) invert(1);
 }
 
+.auth-logo img.fusion-word {
+  height: 20px;
+  width: auto;
+  display: block;
+  margin-left: 2px;
+  opacity: 0.96;
+}
 .auth-logo .fusion-pill {
   font-size: 10px;
   font-weight: 750;
@@ -3654,7 +3661,7 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 .start-gate-lockup { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
 .start-gate-wordmark { height: 42px; width: auto; display: block; }
 .start-gate-lockup-sub { display: flex; align-items: center; gap: 7px; margin-left: 2px; }
-.start-gate-lockup-sub img { height: 11px; width: auto; display: block; }
+.start-gate-lockup-sub img { height: 13px; width: auto; display: block; }
 .start-gate-lockup-sub span { font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; color: #667085; }
 
 .start-gate-main {

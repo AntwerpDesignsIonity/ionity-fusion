@@ -25,7 +25,7 @@ function AuthArt({ mode, workspaceName }: { mode: "onboard" | "lock"; workspaceN
         <div>
           <div className="auth-logo">
             <img className="wordmark" src="/brand/ionity-wordmark-white.png" alt="Ionity Global" />
-            <span className="fusion-pill">FUSION</span>
+            <img className="fusion-word" src="/brand/ionity-fusion-word-white.png" alt="FUSION" />
           </div>
           <div className="auth-eco" style={{ marginTop: 12 }}>
             <img src="/brand/ionity-mark.png" alt="" /> An Ionity Global ecosystem product · Policy 986 AED
