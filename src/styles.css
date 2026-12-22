@@ -4169,3 +4169,113 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
   width: fit-content;
   max-width: 100%;
 }
+
+/* ── Compact + vibrant all-around pass ─────────────────────────────────── */
+.page { padding: 14px 22px 26px; }
+.page-head { margin-bottom: 10px; gap: 12px; }
+.page-title { font-size: 21px; letter-spacing: -0.032em; }
+.eyebrow { font-size: 9.8px; letter-spacing: 0.09em; }
+.hub-topbar { padding: 9px 22px 0; margin-bottom: 9px; }
+.hub-topbar + .page { padding-top: 10px; }
+
+.card { border-radius: 12px; background: linear-gradient(180deg, color-mix(in srgb, var(--surface) 95%, #6366f1 3.5%), var(--surface)); }
+.card-pad, .section-card { padding: 12px 14px; }
+.card-head { margin-bottom: 8px; }
+.card-title { font-size: 13.5px; gap: 7px; }
+.section-title { font-size: 14px; gap: 7px; }
+.grid-2, .grid-3, .split-main { gap: 10px; }
+.grid-4 { gap: 9px; }
+.settings-stack { gap: 10px; }
+.section-gap { margin-top: 10px; }
+.mb-16 { margin-bottom: 10px; }
+.mb-24 { margin-bottom: 14px; }
+.mt-16 { margin-top: 10px; }
+.mt-12 { margin-top: 8px; }
+.mt-10 { margin-top: 7px; }
+.stat-card { padding: 9px 11px; }
+.stat-value { font-size: 21px; }
+.empty-state { padding: 20px 16px; }
+.toggle-row { padding: 8px 0; }
+.timeline-item { padding: 7px 0; }
+.kv-grid { gap: 7px 16px; }
+.connector-card { padding: 12px 14px; gap: 8px; }
+.skill-card { padding: 12px 14px; gap: 7px; }
+.hero { padding: 16px 18px 12px; border-radius: 16px; }
+.hero-title { font-size: 19px; }
+.hero-search { margin-top: 10px; }
+.hero-meta { margin-top: 10px; }
+
+.btn { padding: 7px 11px; font-size: 12.5px; border-radius: 9px; }
+.btn-sm { padding: 5px 9px; font-size: 11.5px; border-radius: 7px; gap: 4px; }
+.badge { padding: 1.5px 7px; font-size: 10px; }
+.hub-tabs { gap: 4px; padding: 4px; }
+.hub-tabs button { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+.nav-item { padding: 7px 10px; font-size: 12.5px; }
+.sidebar { gap: 6px; padding-top: 8px; }
+.input, .select { padding-top: 7px; padding-bottom: 7px; font-size: 12.5px; }
+
+/* MCP connector catalog: tight, vibrant cards in a 4–5 column grid */
+.catalog-grid { grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 9px; }
+.catalog-card {
+  position: relative;
+  padding: 9px 10px 8px;
+  gap: 5px;
+  border-radius: 12px;
+  border-color: color-mix(in srgb, var(--brand) 12%, var(--line));
+  background-image:
+    linear-gradient(90deg, #2563eb 0%, #7c3aed 52%, #06b6d4 100%),
+    linear-gradient(160deg, color-mix(in srgb, #6366f1 7%, var(--surface)) 0%, var(--surface) 55%);
+  background-size: 100% 2px, 100% 100%;
+  background-position: top left, center;
+  background-repeat: no-repeat;
+  box-shadow: 0 6px 18px -16px rgba(79, 70, 229, 0.55);
+}
+.catalog-card:nth-child(3n+2) {
+  background-image:
+    linear-gradient(90deg, #7c3aed 0%, #ec4899 50%, #2563eb 100%),
+    linear-gradient(160deg, color-mix(in srgb, #8b5cf6 7%, var(--surface)) 0%, var(--surface) 55%);
+}
+.catalog-card:nth-child(3n+3) {
+  background-image:
+    linear-gradient(90deg, #06b6d4 0%, #2563eb 55%, #4f46e5 100%),
+    linear-gradient(160deg, color-mix(in srgb, #06b6d4 7%, var(--surface)) 0%, var(--surface) 55%);
+}
+.catalog-card:hover {
+  border-color: color-mix(in srgb, #6366f1 45%, var(--line));
+  box-shadow: 0 14px 30px -14px rgba(79, 70, 229, 0.55);
+  transform: translateY(-2px);
+}
+.catalog-card .cc-cat { font-size: 8.8px; letter-spacing: 0.08em; color: color-mix(in srgb, var(--brand) 65%, var(--muted)); }
+.catalog-card .connector-name { font-size: 12.8px !important; font-weight: 680; gap: 5px; }
+.catalog-card .integration-logo {
+  width: 27px;
+  height: 27px;
+  padding: 4.5px;
+  border-radius: 8px;
+  border: 1px solid color-mix(in srgb, #6366f1 16%, var(--line));
+  background: linear-gradient(145deg, #fff, #eef2ff);
+  box-shadow: 0 4px 10px -7px rgba(79, 70, 229, 0.45);
+}
+.catalog-card .badge { padding: 1px 6px; font-size: 9.3px; }
+.catalog-card .btn-sm { padding: 4px 7px; font-size: 10.8px; border-radius: 7px; }
+.catalog-card .btn-ghost { font-size: 10.5px; padding-left: 2px !important; opacity: 0.72; }
+.catalog-card .btn-ghost:hover { opacity: 1; }
+.catalog-card .btn-soft {
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 18%, transparent), color-mix(in srgb, #7c3aed 14%, transparent));
+  border-color: color-mix(in srgb, #6366f1 26%, transparent);
+  color: color-mix(in srgb, var(--brand) 88%, #fff);
+  font-weight: 680;
+}
+.catalog-card .btn-soft:hover:not(:disabled) {
+  background: linear-gradient(135deg, #2563eb, #4f46e5 55%, #0ea5e9);
+  color: #fff;
+  border-color: transparent;
+}
+.catalog-card .quiet-compact { font-size: 0 !important; }
+@media (max-width: 1180px) { .catalog-grid { grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); } }
+@media (max-width: 760px) {
+  .page { padding: 12px 14px 22px; }
+  .catalog-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .grid-2, .grid-3, .grid-4, .split-main { gap: 8px; }
+}
+@media (max-width: 480px) { .catalog-grid { grid-template-columns: 1fr; } }
