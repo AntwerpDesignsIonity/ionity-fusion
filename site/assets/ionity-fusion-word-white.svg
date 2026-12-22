@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="360" height="96" viewBox="0 0 360 96">
+  <defs>
+    <text id="fw" x="6" y="76" font-family="Arial Black, Segoe UI Black, Arial, sans-serif" font-size="78" font-weight="900" letter-spacing="1.5">FUSION</text>
+    <mask id="inline-cut">
+      <use href="#fw" fill="#ffffff"/>
+    </mask>
+  </defs>
+  <use href="#fw" fill="#ffffff"/>
+  <g mask="url(#inline-cut)">
+    <use href="#fw" fill="none" stroke="#0a2a63" stroke-width="8" stroke-linejoin="round"/>
+  </g>
+</svg>
