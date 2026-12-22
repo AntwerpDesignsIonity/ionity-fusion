@@ -286,6 +286,17 @@ pub fn catalog() -> Vec<McpTemplate> {
         google_workspace_template("google-slides", "Google Slides", "https://slidesmcp.googleapis.com/mcp/v1", 45108, "Read and build Google Slides presentations through Google's official remote MCP server.", "https://developers.google.com/workspace/slides/api/guides/configure-mcp-server"),
         google_workspace_template("google-people", "Google Contacts (People API)", "https://people.googleapis.com/mcp/v1", 45109, "Look up Google Contacts and directory profiles through Google's official remote MCP server.", "https://developers.google.com/people/v1/configure-mcp-server"),
         McpTemplate {
+            id: "ionity-index".into(),
+            name: "Ionity Index — official MCP (critical ML, SEO, guardrails & RAG)".into(),
+            category: "Ionity".into(),
+            description: "Official public Ionity Index MCP server: self-teaching AI/ML curriculum, world-standard guardrails, curated public RAG search, official files and profile lookup. Zero-auth and read-only.".into(),
+            needs_workspace: false,
+            fields: vec![],
+            command_preview: "npx -y mcp-remote https://index.ionity.co.za/mcp".into(),
+            website: "https://index.ionity.co.za".into(),
+            badge: "Official".into(),
+        },
+        McpTemplate {
             id: "remote-mcp".into(),
             name: "Remote MCP link (URL + browser OAuth)".into(),
             category: "Remote".into(),
@@ -361,7 +372,7 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
                 "prompt=consent".into(),
             ]
         }
-        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "canva-remote" | "slack-remote" | "figma-remote" | "atlassian-remote" | "remote-mcp" => {
+        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "canva-remote" | "slack-remote" | "figma-remote" | "atlassian-remote" | "ionity-index" | "remote-mcp" => {
             let url = match template_id {
                 "github-remote" => "https://api.githubcopilot.com/mcp/".to_string(),
                 "notion-remote" => "https://mcp.notion.com/mcp".to_string(),
@@ -373,6 +384,7 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
                 "slack-remote" => "https://mcp.slack.com/mcp".to_string(),
                 "figma-remote" => "https://mcp.figma.com/mcp".to_string(),
                 "atlassian-remote" => "https://mcp.atlassian.com/v1/mcp".to_string(),
+                "ionity-index" => "https://index.ionity.co.za/mcp".to_string(),
                 _ => require("url")?,
             };
             if !url.starts_with("https://") && !(url.starts_with("http://") && (url.contains("127.0.0.1") || url.contains("localhost"))) {

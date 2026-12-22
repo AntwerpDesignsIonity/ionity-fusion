@@ -129,6 +129,9 @@ pub struct Settings {
     /// When true a vault passphrase is required on every launch. Default false = OS device-key
     /// encryption with automatic unlock on this trusted PC.
     pub require_passphrase: bool,
+    /// Optional lock screen on launch. Default false: Fusion lands directly inside the app on this
+    /// trusted PC using the OS device key. Enable it in Settings → Vault & privacy.
+    pub lock_screen_enabled: bool,
     pub legal_version: String,
     pub legal_accepted_at: Option<String>,
     pub theme: String,
@@ -165,6 +168,7 @@ impl Default for Settings {
         Self {
             initialized: false,
             require_passphrase: false,
+            lock_screen_enabled: false,
             legal_version: LEGAL_VERSION.into(),
             legal_accepted_at: None,
             theme: "light".into(),
@@ -723,7 +727,7 @@ pub struct MlExample {
     pub mode: String,
 }
 
-/// On-device online learning state: updated in real time from feedback and exported to the ml/ folder.
+/// On-device online learning state: updated in real time from feedback and exported to the local AEDi/ folder.
 #[derive(Serialize, Deserialize, Clone, Debug, Default)]
 #[serde(default)]
 pub struct MlState {
@@ -816,7 +820,7 @@ pub struct VaultData {
     pub cloud: CloudState,
     /// Extra drive/folder permissions granted to the agent.
     pub path_grants: Vec<PathGrant>,
-    /// Online learning pipeline state (also materialised into <app data>/ml/).
+    /// Online learning pipeline state (also materialised into <app data>/AEDi/).
     pub ml: MlState,
     /// CP-ionity CLI Provider connections (tokens/keys stored encrypted in the vault).
     pub cli_providers: Vec<CliProviderConnection>,
@@ -1403,6 +1407,8 @@ pub struct IonityIndexStatus {
     pub docs: usize,
     pub chunks: usize,
     pub source: String,
+    /// Curated knowledge categories in the current snapshot (ml, seo, mcp, security, legal, scope...).
+    pub categories: Vec<String>,
 }
 
 #[derive(Serialize, Clone, Debug, Default)]

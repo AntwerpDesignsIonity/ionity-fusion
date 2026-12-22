@@ -42,9 +42,27 @@ export function VaultPrivacy({
   const [integrityBusy, setIntegrityBusy] = useState(false);
   const [integrityError, setIntegrityError] = useState("");
   const [lockBusy, setLockBusy] = useState(false);
+  const [lockScreenBusy, setLockScreenBusy] = useState(false);
   const [newPass, setNewPass] = useState("");
   const [newPass2, setNewPass2] = useState("");
   const requirePassphrase = bootstrap.settings.require_passphrase;
+  const lockScreenEnabled = !!bootstrap.settings.lock_screen_enabled;
+  const lockAvailable = lockScreenEnabled || requirePassphrase;
+
+  const toggleLockScreen = async (next: boolean) => {
+    setLockScreenBusy(true);
+    try {
+      await api.updatePreferences({ lock_screen_enabled: next });
+      toast("success", next
+        ? "Lock screen enabled. Fusion will show Unlock Ionity Fusion on launch and when locking the vault."
+        : "Lock screen off. Fusion now lands straight inside the app using this PC's device key.");
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setLockScreenBusy(false);
+    }
+  };
 
   const enablePassphraseLogin = async () => {
     if (newPass.length < 8) { toast("error", "Use a passphrase of at least 8 characters."); return; }
@@ -133,7 +151,7 @@ export function VaultPrivacy({
           <h1 className="page-title" style={{ marginTop: 6 }}>Your data, your PC, your rules</h1>
           <p className="page-sub">Ionity Fusion keeps memory, index, conversations and credentials on this device. Know exactly what is stored, what is sent and when.</p>
         </div>
-        <button type="button" className="btn btn-secondary" onClick={onLock} style={{ flex: "none" }}><Lock size={15} /> Lock vault now</button>
+        <button type="button" className="btn btn-secondary" onClick={onLock} style={{ flex: "none" }} disabled={!lockAvailable} title={lockAvailable ? "Lock the vault now" : "Lock screen is off. Enable it below first."}><Lock size={15} /> Lock vault now</button>
       </div>
 
       <div className="grid-2">
@@ -208,7 +226,15 @@ export function VaultPrivacy({
             <div className="kv"><span className="k">Contents now</span><span className="v">{dashboard.memories} memories · {dashboard.chunks} chunks · {dashboard.chats} chats · {dashboard.mcp_total} connectors</span></div>
           </div>
           <div className="row wrap gap-8">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={onLock}><Lock size={14} /> Lock vault</button>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={onLock} disabled={!lockAvailable} title={lockAvailable ? "Lock the vault now" : "Lock screen is off. Enable it below first."}><Lock size={14} /> Lock vault</button>
+            {!lockAvailable ? <span className="small muted" style={{ alignSelf: "center" }}>Lock screen is off — Fusion lands inside the app itself. Enable it below if you want a lock screen.</span> : null}
+          </div>
+          <div className="toggle-row" style={{ marginTop: 12 }}>
+            <div>
+              <div className="tr-title">Show lock screen on launch <span className="badge badge-blue" style={{ marginLeft: 6 }}>{requirePassphrase ? "Always on with passphrase" : lockScreenEnabled ? "On" : "Optional · default off"}</span></div>
+              <div className="tr-desc">Off by default: Fusion opens straight into the app itself using this PC&apos;s OS-protected device key. Turn it on to show the <b>Unlock Ionity Fusion</b> lock screen on launch and when locking the vault (recommended on shared PCs).</div>
+            </div>
+            <Toggle checked={requirePassphrase || lockScreenEnabled} onChange={(next) => void toggleLockScreen(next)} disabled={lockScreenBusy || requirePassphrase} label="Show lock screen on launch" />
           </div>
           <div className="toggle-row" style={{ marginTop: 12 }}>
             <div>

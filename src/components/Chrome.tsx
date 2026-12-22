@@ -261,7 +261,13 @@ export function Sidebar({
             <IonBrowser size={15} /> In-app Browser
           </button>
         ) : null}
-        <button type="button" className="btn btn-secondary btn-sm btn-block" onClick={() => { onClose(); onLock(); }}>
+        <button
+          type="button"
+          className="btn btn-secondary btn-sm btn-block"
+          onClick={() => { onClose(); onLock(); }}
+          disabled={!bootstrap.settings.lock_screen_enabled && !bootstrap.settings.require_passphrase}
+          title={bootstrap.settings.lock_screen_enabled || bootstrap.settings.require_passphrase ? "Lock the vault now" : "Lock screen is off. Enable it in Settings → Vault & privacy."}
+        >
           <IonLock size={15} /> Lock vault
         </button>
         <div className="foot-meta">

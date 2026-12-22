@@ -188,8 +188,8 @@ function layoutGraph(baseNodes: CanvasNode[], baseEdges: { from: string; to: str
   return { positioned, byId, edgeList: visibleEdges, labelFor, chatCount };
 }
 
-/** Canvas "Files" shows only real project files: raw .ionity.ai notes and generated ML artifacts
- *  stay out of the tree (notes have their own link/citations; the ML folder has its own quick link). */
+/** Canvas "Files" shows only real project files: raw .ionity.ai notes and bulky generated AEDi
+ *  artifacts stay out of the tree (notes have their own link/citations; the AEDi folder has its own quick link). */
 function isMainCanvasFile(file: { name: string; relative_path: string }): boolean {
   return isCleanTreePath(file.relative_path, file.name);
 }

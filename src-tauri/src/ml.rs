@@ -1,10 +1,11 @@
-//! On-device online learning pipeline (ML) for AEDi.
+//! On-device online learning pipeline (local ML) for AEDi.
 //!
 //! User feedback (helpful / not helpful on an assistant reply) becomes a stripped, secret-free
 //! learning example. In real time it tunes retrieval weights (vector / keyword / memory / path / tag
 //! boosts) used by RAG, updates a durable "AEDi learning profile" memory, and materialises artifacts
-//! in `<app data>/ml/` (`dataset.jsonl`, `model.json`, `preferences.json`) so the user can copy,
-//! export or inspect them later. No data leaves the PC for training.
+//! in the local `<app data>/AEDi/` folder (`dataset.jsonl`, `model.json`, `preferences.json`,
+//! `README.md`, `vector`/memory files and `.ionity.ai` breadcrumbs) so the user can copy, export or
+//! inspect them later. This folder is LOCAL to this PC; no data leaves the device for training.
 use crate::models::*;
 use crate::notes::{self, NoteInput};
 use crate::rag;
@@ -19,8 +20,143 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::State;
 
+pub const AEDI_DIR: &str = "AEDi";
+pub const LEGACY_ML_DIR: &str = "ml";
+pub const AEDI_INDEX_FORMAT: &str = "ionity-aedi-folder/1";
+pub const LEGACY_INDEX_FORMAT: &str = "ionity-ml-folder/1";
+
+/// The AEDi folder is local to this PC (`<app data>/AEDi/`). Older builds called it `ml/`; migrate
+/// that generated folder in place the first time it is touched, and drop a stale generated duplicate.
+fn migrate_legacy_dir(parent: &Path) -> PathBuf {
+    let new_dir = parent.join(AEDI_DIR);
+    let old_dir = parent.join(LEGACY_ML_DIR);
+    if !new_dir.exists() && old_dir.is_dir() {
+        let _ = fs::rename(&old_dir, &new_dir);
+    } else if new_dir.is_dir() && old_dir.is_dir() {
+        let generated = fs::read_to_string(old_dir.join("INDEX.json"))
+            .map(|t| t.contains(LEGACY_INDEX_FORMAT) || t.contains(AEDI_INDEX_FORMAT))
+            .unwrap_or(false);
+        if generated {
+            let _ = fs::remove_dir_all(&old_dir);
+        }
+    }
+    new_dir
+}
+
+/// Local AEDi folder in app data (always on this PC — never synced or uploaded).
 pub fn ml_dir(state: &AppState) -> PathBuf {
-    state.dir.join("ml")
+    migrate_legacy_dir(&state.dir)
+}
+
+/// Read every `.ionity.ai` folder note under the workspace and turn its append-only breadcrumbs into
+/// two indexed, human-readable files in the AEDi folder: `BREADCRUMBS.md` and `breadcrumbs.json`.
+/// The original `.ionity.ai` notes remain the source of truth; this is a read-only summary used for
+/// semantic indexing and agent recall.
+fn collect_aedi_breadcrumbs(workspace: Option<&Path>, root: &Path) -> (String, Value, usize) {
+    use walkdir::WalkDir;
+    let mut items: Vec<Value> = Vec::new();
+    let mut md = String::from(
+        "# AEDi — .ionity.ai folder breadcrumbs\n\nRead-only breadcrumbs collected from the append-only `.ionity.ai` notes in the active project. AEDi indexes this file so semantic search and agents can recall what happened in each folder. The original `.ionity.ai` files remain the source of truth.\n",
+    );
+    if let Some(ws) = workspace {
+        let walker = WalkDir::new(ws)
+            .sort_by_file_name()
+            .max_depth(8)
+            .into_iter()
+            .filter_entry(|entry| {
+                if entry.depth() == 0 {
+                    return true;
+                }
+                if entry.file_type().is_dir() {
+                    let name = entry.file_name().to_string_lossy();
+                    if name == AEDI_DIR || name == LEGACY_ML_DIR || crate::util::is_ignored_dir(&name) {
+                        return false;
+                    }
+                }
+                true
+            });
+        for entry in walker.flatten() {
+            if !entry.file_type().is_file() || items.len() >= 150 {
+                continue;
+            }
+            if entry.file_name().to_string_lossy() != ".ionity.ai" {
+                continue;
+            }
+            let path = entry.path();
+            let (state, check) = match notes::load_native(path) {
+                Ok(v) => v,
+                Err(_) => continue,
+            };
+            let folder_rel = path
+                .parent()
+                .and_then(|p| p.strip_prefix(ws).ok())
+                .map(|p| p.to_string_lossy().replace('\\', "/"))
+                .filter(|s| !s.is_empty())
+                .unwrap_or_else(|| ".".into());
+            // Ignore generic "index" entries: every Fusion scan appends one and they would otherwise
+            // make the breadcrumb signature change on every tick even when nothing meaningful changed.
+            let meaningful: Vec<&notes::NoteEntry> = state.entries.iter().filter(|e| e.kind != "index").collect();
+            let last = meaningful.last().copied();
+            let recent: Vec<&notes::NoteEntry> = meaningful.iter().rev().take(5).copied().collect();
+            let headline = format!(
+                "{} entries - last: {}",
+                meaningful.len(),
+                last.map(|e| e.title.as_str()).unwrap_or("no activity yet")
+            );
+            let last_activity_at = last.map(|e| e.timestamp.clone()).unwrap_or_default();
+            let last_activity_title = last.map(|e| e.title.clone()).unwrap_or_default();
+            items.push(json!({
+                "folder": folder_rel,
+                "path": if folder_rel == "." { ".ionity.ai".to_string() } else { format!("{folder_rel}/.ionity.ai") },
+                "entries": meaningful.len(),
+                "chain_valid": check.is_ok(),
+                "headline": headline,
+                "last_activity_at": last_activity_at,
+                "last_activity_title": last_activity_title,
+                "recent": recent.iter().map(|e| json!({
+                    "seq": e.seq,
+                    "timestamp": e.timestamp,
+                    "kind": e.kind,
+                    "title": e.title,
+                    "summary": truncate_chars(&e.summary, 200),
+                    "files": e.files,
+                    "tags": e.tags,
+                })).collect::<Vec<_>>(),
+            }));
+            let label = if folder_rel == "." { "Workspace root".to_string() } else { folder_rel.clone() };
+            md.push_str(&format!(
+                "\n## {label}\n- Path: `{}`\n- Entries: {} · hash chain: {}\n- What is alive: {}\n- Last activity: {} ({})\n",
+                if folder_rel == "." { ".ionity.ai".to_string() } else { format!("{folder_rel}/.ionity.ai") },
+                meaningful.len(),
+                if check.is_ok() { "intact" } else { "needs review" },
+                headline,
+                last_activity_at,
+                last_activity_title,
+            ));
+            for e in recent {
+                md.push_str(&format!(
+                    "- [{}] ({}) {} — {}\n",
+                    e.timestamp,
+                    e.kind,
+                    e.title,
+                    truncate_chars(&e.summary, 180)
+                ));
+            }
+        }
+    }
+    if items.is_empty() {
+        md.push_str("\n_No `.ionity.ai` folder notes were found in the active project yet._\n");
+    }
+    let doc = json!({
+        "format": "ionity-aedi-breadcrumbs/1",
+        "generated_at": now_iso(),
+        "workspace": display_path(root),
+        "count": items.len(),
+        "note": "Breadcrumbs read from .ionity.ai files for AEDi semantic indexing. The original append-only notes remain the source of truth.",
+        "breadcrumbs": items,
+    });
+    let count = items.len();
+    (md, doc, count)
 }
 
 /// Strip secrets and personal identifiers from excerpts before they enter the learning dataset.
@@ -314,7 +450,7 @@ pub async fn get_ml_status(state: State<'_, AppState>) -> Result<MlStatus, Strin
         .map_err(|e| e)
 }
 
-/// Rebuild the ml/ folder from the encrypted vault (e.g. after restoring a backup on a new PC).
+/// Rebuild the AEDi folder from the encrypted vault (e.g. after restoring a backup on a new PC).
 #[tauri::command]
 pub async fn rebuild_ml_artifacts(state: State<'_, AppState>) -> Result<MlStatus, String> {
     state
@@ -325,13 +461,13 @@ pub async fn rebuild_ml_artifacts(state: State<'_, AppState>) -> Result<MlStatus
         .map_err(|e| e)
 }
 
-/// Write and index AEDi's own ML folder (`<workspace>/ml` when a folder is open, otherwise the
-/// app-data `ml/` folder). Contents: dataset/model/preferences, every memory, vector records for all
+/// Write and index AEDi's local folder (`<workspace>/AEDi` when a project is open, otherwise the
+/// app-data `AEDi/` folder). Contents: dataset/model/preferences, every memory, vector records for all
 /// memories + indexed chunks, and segmented "frames" that package the AI's memory, chats and tool
 /// artifacts into readable JSON + Markdown segments. Returns quickly when nothing changed.
 
 // ---------------------------------------------------------------------------
-// AI ML folder insights: user profile, engagement and working ways
+// AEDi folder insights: user profile, engagement and working ways
 // ---------------------------------------------------------------------------
 
 fn date_part(ts: &str) -> Option<String> {
@@ -367,7 +503,7 @@ fn clean_rule_line(line: &str) -> String {
     truncate_chars(trimmed, 180)
 }
 
-/// Build the three living documents kept in `ml/`: user profile, engagement snapshot and working ways.
+/// Build the three living documents kept in `AEDi/`: user profile, engagement snapshot and working ways.
 pub fn build_insights(vault: &VaultData, settings: &Settings, workspace: Option<&Path>, generated_at: &str) -> (Value, Value, Value) {
     let _ = workspace;
     // --- User profile ---------------------------------------------------
@@ -584,7 +720,7 @@ pub fn build_insights(vault: &VaultData, settings: &Settings, workspace: Option<
         next_actions.push("Open Fusion on another day this week or schedule a daily automation to build a streak.".into());
     }
     if do_rules.is_empty() && dont_rules.is_empty() {
-        next_actions.push("Add a memory describing how you like answers (tone, length, rules) to enrich ml/ways.json.".into());
+        next_actions.push("Add a memory describing how you like answers (tone, length, rules) to enrich AEDi/ways.json.".into());
     }
     if next_actions.len() < 2 {
         next_actions.push("Keep using Main AI <-> Agent handoffs; your working ways are synced into every prompt.".into());
@@ -629,7 +765,7 @@ pub fn build_insights(vault: &VaultData, settings: &Settings, workspace: Option<
         _ => "Ask before tool-using agent runs; confirm critical edits, commands and connectors.",
     };
     let mut playbook: Vec<String> = vec![
-        "Plan -> act -> verify -> log the outcome to .ionity.ai and the ml/ folder.".into(),
+        "Plan -> act -> verify -> log the outcome to .ionity.ai and the AEDi/ folder.".into(),
         "Ground answers in workspace files, folder memory and saved memories; cite exact file paths and line numbers.".into(),
         "Main AI orchestrates and hands hands-on work to the Agent with the shared thread, workspace, memory and ML context; Agent hands results back for verification.".into(),
         "Never print secrets; database DSNs reach agents only as env vars.".into(),
@@ -669,9 +805,9 @@ pub fn build_insights(vault: &VaultData, settings: &Settings, workspace: Option<
             "autonomy": permission,
             "approval_rule": approval_rule,
             "orchestration": settings.auto_delegate,
-            "handoff": "Main AI <-> Agent with shared thread, workspace, memory and ML folder",
+            "handoff": "Main AI <-> Agent with shared thread, workspace, memory and AEDi folder",
             "verification": "Cite exact files and line numbers; never claim work without tool proof.",
-            "logging": "Append decisions and run outcomes to .ionity.ai and keep ml/ fresh.",
+            "logging": "Append decisions and run outcomes to .ionity.ai and keep AEDi/ fresh.",
             "automation": format!("{tasks_scheduled} scheduled / {tasks_open} open automation(s)"),
             "embedding_engine": settings.embedding.engine,
         },
@@ -703,7 +839,7 @@ fn profile_markdown(profile: &Value) -> String {
     if do_rules.is_empty() { md.push_str("- (none captured yet - add memories with words like \"always\", \"prefer\", \"must\")\n"); } else { for r in &do_rules { md.push_str(&format!("- {r}\n")); } }
     md.push_str("\n### Don't\n\n");
     if dont_rules.is_empty() { md.push_str("- (none captured yet - add memories with words like \"never\", \"avoid\", \"do not\")\n"); } else { for r in &dont_rules { md.push_str(&format!("- {r}\n")); } }
-    md.push_str("\n---\nAuto-generated by Ionity Fusion from memories and feedback. Mirrored into the encrypted Memory vault as **AI User Profile** (ml/profile.json).\n");
+    md.push_str("\n---\nAuto-generated by Ionity Fusion from memories and feedback. Mirrored into the encrypted Memory vault as **AI User Profile** (AEDi/profile.json).\n");
     md
 }
 
@@ -715,7 +851,7 @@ fn ways_markdown(ways: &Value) -> String {
     for item in &playbook { md.push_str(&format!("- {item}\n")); }
     md.push_str("\n## Agent directives (injected into Main AI, AEDi and Agent prompts)\n\n");
     for item in &directives { md.push_str(&format!("- {item}\n")); }
-    md.push_str("\n---\nAuto-generated by Ionity Fusion; edit memories to change these ways. Mirrored into the Memory vault as **AI Working Ways** (ml/ways.json).\n");
+    md.push_str("\n---\nAuto-generated by Ionity Fusion; edit memories to change these ways. Mirrored into the Memory vault as **AI Working Ways** (AEDi/ways.json).\n");
     md
 }
 
@@ -745,7 +881,7 @@ fn engagement_markdown(eng: &Value) -> String {
     if !topics.is_empty() { md.push_str(&format!("## Top topics\n\n{}\n\n", topics.iter().map(|t| format!("- #{t}")).collect::<Vec<_>>().join("\n"))); }
     md.push_str("## Next best actions\n\n");
     for n in &next { md.push_str(&format!("- {n}\n")); }
-    md.push_str("\n---\nAuto-generated from local usage on this PC (no telemetry leaves the device). Mirrored into the Memory vault as **AI Engagement Snapshot** (ml/engagement.json).\n");
+    md.push_str("\n---\nAuto-generated from local usage on this PC (no telemetry leaves the device). Mirrored into the Memory vault as **AI Engagement Snapshot** (AEDi/engagement.json).\n");
     md
 }
 
@@ -762,14 +898,14 @@ fn auto_memory_content(profile: &Value, engagement: &Value, ways: &Value) -> Vec
     if !preferred.is_empty() { profile_md.push_str(&format!("Preferred sources: {}.\n", preferred.iter().take(6).cloned().collect::<Vec<_>>().join(", "))); }
     if !do_rules.is_empty() { profile_md.push_str(&format!("Do: {}.\n", do_rules.iter().take(5).cloned().collect::<Vec<_>>().join("; "))); }
     if !dont_rules.is_empty() { profile_md.push_str(&format!("Don't: {}.\n", dont_rules.iter().take(5).cloned().collect::<Vec<_>>().join("; "))); }
-    profile_md.push_str("Full files: ml/profile.json and ml/USER_PROFILE.md.");
+    profile_md.push_str("Full files: AEDi/profile.json and AEDi/USER_PROFILE.md.");
 
     let playbook = json_strings(ways, "/playbook");
     let directives = json_strings(ways, "/agent_directives");
     let mut ways_md = String::from("Working ways for Main AI, AEDi and the Agent:\n");
     for d in directives.iter().take(8) { ways_md.push_str(&format!("- {d}\n")); }
     for p in playbook.iter().take(5) { ways_md.push_str(&format!("- {p}\n")); }
-    ways_md.push_str("Full files: ml/ways.json and ml/WAYS.md.");
+    ways_md.push_str("Full files: AEDi/ways.json and AEDi/WAYS.md.");
 
     let next = json_strings(engagement, "/next_best_actions");
     let mut eng_md = format!("Local engagement snapshot (no telemetry leaves this PC).\nScore: {}/100 ({})\nActive days: {} in 7d, {} in 30d - streak {} day(s)\nChats: {} - user turns: {} - tool calls: {} - feedback: {} up / {} down\nMemories: {} - AEDi runs: {} - automations scheduled: {}\n",
@@ -788,12 +924,12 @@ fn auto_memory_content(profile: &Value, engagement: &Value, ways: &Value) -> Vec
         engagement.pointer("/automation/scheduled").and_then(|v| v.as_u64()).unwrap_or(0),
     );
     if !next.is_empty() { eng_md.push_str(&format!("Next best actions: {}.\n", next.iter().take(4).cloned().collect::<Vec<_>>().join("; "))); }
-    eng_md.push_str("Full files: ml/engagement.json and ml/ENGAGEMENT.md.");
+    eng_md.push_str("Full files: AEDi/engagement.json and AEDi/ENGAGEMENT.md.");
 
     vec![
-        ("ionity-ml-profile", "AI User Profile", profile_md, vec!["profile".into(), "auto".into(), "ai-ml".into()], vec!["ml/profile.json".into(), "ml/USER_PROFILE.md".into()]),
-        ("ionity-ml-ways", "AI Working Ways", ways_md, vec!["ways".into(), "preferences".into(), "auto".into(), "ai-ml".into()], vec!["ml/ways.json".into(), "ml/WAYS.md".into()]),
-        ("ionity-ml-engagement", "AI Engagement Snapshot", eng_md, vec!["engagement".into(), "auto".into(), "ai-ml".into()], vec!["ml/engagement.json".into(), "ml/ENGAGEMENT.md".into()]),
+        ("ionity-ml-profile", "AI User Profile", profile_md, vec!["profile".into(), "auto".into(), "ai-ml".into()], vec!["AEDi/profile.json".into(), "AEDi/USER_PROFILE.md".into()]),
+        ("ionity-ml-ways", "AI Working Ways", ways_md, vec!["ways".into(), "preferences".into(), "auto".into(), "ai-ml".into()], vec!["AEDi/ways.json".into(), "AEDi/WAYS.md".into()]),
+        ("ionity-ml-engagement", "AI Engagement Snapshot", eng_md, vec!["engagement".into(), "auto".into(), "ai-ml".into()], vec!["AEDi/engagement.json".into(), "AEDi/ENGAGEMENT.md".into()]),
     ]
 }
 
@@ -851,7 +987,7 @@ pub fn insight_prompt_block(vault: &VaultData, settings: &Settings, workspace: O
     let directives = json_strings(&ways, "/agent_directives");
     let next = json_strings(&engagement, "/next_best_actions");
     format!(
-        "- User profile: {name} - tone {tone} - language {lang} - focus: {}\n- Do rules: {}\n- Don't rules: {}\n- Working ways / directives: {}\n- Engagement: level {} (score {}/100), {} active day(s) in 30d, {} chats, {} memories.\n- Suggested next actions: {}\n- Living files in the ML folder: ml/profile.json, ml/USER_PROFILE.md, ml/engagement.json, ml/ENGAGEMENT.md, ml/ways.json, ml/WAYS.md; synced memories: 'AI User Profile', 'AI Working Ways', 'AI Engagement Snapshot'.\n",
+        "- User profile: {name} - tone {tone} - language {lang} - focus: {}\n- Do rules: {}\n- Don't rules: {}\n- Working ways / directives: {}\n- Engagement: level {} (score {}/100), {} active day(s) in 30d, {} chats, {} memories.\n- Suggested next actions: {}\n- Living files in the AEDi folder: AEDi/profile.json, AEDi/USER_PROFILE.md, AEDi/engagement.json, AEDi/ENGAGEMENT.md, AEDi/ways.json, AEDi/WAYS.md; synced memories: 'AI User Profile', 'AI Working Ways', 'AI Engagement Snapshot'.\n",
         if focus.is_empty() { "none yet".to_string() } else { focus.iter().take(6).cloned().collect::<Vec<_>>().join(", ") },
         if do_rules.is_empty() { "none yet".to_string() } else { do_rules.iter().take(4).cloned().collect::<Vec<_>>().join("; ") },
         if dont_rules.is_empty() { "none yet".to_string() } else { dont_rules.iter().take(4).cloned().collect::<Vec<_>>().join("; ") },
@@ -874,33 +1010,40 @@ pub fn get_ml_insights(state: State<'_, AppState>) -> Result<MlInsights, String>
     Ok(MlInsights { profile, engagement, ways })
 }
 
+/// Content signature for the local AEDi folder. Activity length is intentionally excluded: this sync
+/// appends an activity entry and must still detect "nothing changed" on the next 30-second tick.
+fn publish_signature(state: &AppState, workspace: Option<&Path>, breadcrumb_sig: &str, breadcrumb_count: usize) -> String {
+    let vault = state.vault_read(|v| Ok(v.clone())).unwrap_or_default();
+    let latest_memory = vault.memories.iter().map(|m| m.updated_at.as_str()).max().unwrap_or("");
+    let latest_chat = vault.chats.iter().map(|c| c.updated_at.as_str()).max().unwrap_or("");
+    let latest_task = vault.tasks.iter().map(|t| t.updated_at.as_str()).max().unwrap_or("");
+    let sig_src = format!(
+        "aedi2|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
+        vault.ml.updated_at, vault.ml.version, vault.ml.examples.len(), vault.memories.len(), latest_memory, vault.chats.len(), latest_chat, vault.chunks.len(),
+        vault.tasks.len(), latest_task, vault.aedi_runs.len(), vault.projects.len(), workspace.map(display_path).unwrap_or_default(), breadcrumb_sig, breadcrumb_count
+    );
+    hex::encode(Sha256::digest(sig_src.as_bytes()))
+}
+
 pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, String> {
     let settings = state.load_settings();
     let workspace = state.active_workspace();
     let base_app_ml = ml_dir(state);
     let folder = match &workspace {
-        Some(ws) => ws.join("ml"),
+        Some(ws) => migrate_legacy_dir(ws),
         None => base_app_ml.clone(),
     };
     let frames_dir = folder.join("frames");
     let generated_at = now_iso();
     // Build the living profile / engagement / ways documents and mirror them into the Memory vault
-    // first, so the ML folder, vectors, frames and RAG memory all reflect the same snapshot.
+    // first, so the AEDi folder, vectors, frames and RAG memory all reflect the same snapshot.
     let live_vault = state.vault_read(|v| Ok(v.clone()))?;
     let (profile_doc, engagement_doc, ways_doc) = build_insights(&live_vault, &settings, workspace.as_deref(), &generated_at);
     upsert_auto_memories(state, &settings, &profile_doc, &engagement_doc, &ways_doc).map_err(|e| format!("{e:#}"))?;
     let vault = state.vault_read(|v| Ok(v.clone()))?;
-    let latest_memory = vault.memories.iter().map(|m| m.updated_at.as_str()).max().unwrap_or("");
-    let latest_chat = vault.chats.iter().map(|c| c.updated_at.as_str()).max().unwrap_or("");
-    // Note: activity length is intentionally excluded — this sync appends an activity entry and must
-    // still be able to detect "nothing changed" on the next 30-second reminder tick.
-    let latest_task = vault.tasks.iter().map(|t| t.updated_at.as_str()).max().unwrap_or("");
-    let sig_src = format!(
-        "{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}|{}",
-        vault.ml.updated_at, vault.ml.version, vault.ml.examples.len(), vault.memories.len(), latest_memory, vault.chats.len(), latest_chat, vault.chunks.len(),
-        vault.tasks.len(), latest_task, vault.aedi_runs.len(), vault.projects.len(), workspace.as_ref().map(|p| display_path(p)).unwrap_or_default()
-    );
-    let signature = hex::encode(Sha256::digest(sig_src.as_bytes()));
+    let (breadcrumb_md, breadcrumb_doc, breadcrumb_count) = collect_aedi_breadcrumbs(workspace.as_deref(), workspace.as_deref().unwrap_or(&folder));
+    let breadcrumb_sig = hex::encode(Sha256::digest(breadcrumb_md.as_bytes()));
+    let signature = publish_signature(state, workspace.as_deref(), &breadcrumb_sig, breadcrumb_count);
     let index_path = folder.join("INDEX.json");
     let mut report = MlFolderReport {
         folder: display_path(&folder),
@@ -923,20 +1066,20 @@ pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, Strin
                 report.files = prev.get("files").and_then(|v| v.as_array()).map(|a| a.iter().filter_map(|x| x.as_str().map(String::from)).collect()).unwrap_or_default();
                 report.skipped = true;
                 report.indexed = true;
-                report.message = "AI ML folder is up to date — no new memories, chats or learning examples since the last write.".into();
+                report.message = "AEDi folder is up to date — no new memories, chats or learning examples since the last write.".into();
                 return Ok(report);
             }
         }
     }
 
-    fs::create_dir_all(&folder).map_err(|e| format!("Could not create ML folder: {e}"))?;
-    // 1. Refresh app-data artifacts and copy them into the ML folder (if the folder is elsewhere).
+    fs::create_dir_all(&folder).map_err(|e| format!("Could not create AEDi folder: {e}"))?;
+    // 1. Refresh app-data artifacts and copy them into the AEDi folder (if the folder is elsewhere).
     write_artifacts(state, &vault).map_err(|e| format!("{e:#}"))?;
     if folder != base_app_ml {
         for name in ["dataset.jsonl", "model.json", "preferences.json"] {
             let src = base_app_ml.join(name);
             if src.is_file() {
-                fs::copy(&src, folder.join(name)).map_err(|e| format!("Could not copy {name} into ML folder: {e}"))?;
+                fs::copy(&src, folder.join(name)).map_err(|e| format!("Could not copy {name} into AEDi folder: {e}"))?;
             }
         }
     }
@@ -947,6 +1090,9 @@ pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, Strin
     write_atomic(&folder.join("ENGAGEMENT.md"), engagement_markdown(&engagement_doc).as_bytes()).map_err(|e| format!("{e:#}"))?;
     write_atomic(&folder.join("ways.json"), serde_json::to_vec_pretty(&ways_doc).map_err(|e| format!("{e}"))?.as_slice()).map_err(|e| format!("{e:#}"))?;
     write_atomic(&folder.join("WAYS.md"), ways_markdown(&ways_doc).as_bytes()).map_err(|e| format!("{e:#}"))?;
+    // 1c. Read .ionity.ai folder notes and write their breadcrumbs for semantic indexing.
+    write_atomic(&folder.join("BREADCRUMBS.md"), breadcrumb_md.as_bytes()).map_err(|e| format!("{e:#}"))?;
+    write_atomic(&folder.join("breadcrumbs.json"), serde_json::to_vec_pretty(&breadcrumb_doc).map_err(|e| format!("{e}"))?.as_slice()).map_err(|e| format!("{e:#}"))?;
 
     // 2. All memories as readable JSON.
     let memory_items: Vec<Value> = vault
@@ -1114,7 +1260,7 @@ pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, Strin
 
     // 5. README + INDEX manifest.
     let readme = format!(
-        "# AEDi AI / ML Memory Folder\n\nGenerated by Ionity Fusion (Policy 986 AED). This folder is written and indexed by the AI so its learning state, vector memory, user profile, engagement, working ways and segmented memory frames live with the workspace.\n\n- `dataset.jsonl` - stripped feedback examples\n- `model.json` / `preferences.json` - online retrieval weights and preferences\n- `profile.json` / `USER_PROFILE.md` - living user profile (identity, communication, focus areas, do/don't rules, preferred sources)\n- `engagement.json` / `ENGAGEMENT.md` - local engagement snapshot (score, streak, turns, tools, feedback, automations, next best actions)\n- `ways.json` / `WAYS.md` - working ways, playbook and agent directives injected into prompts\n- `memories.json` - all memories ({memories}), including auto-synced profile/ways/engagement memories\n- `vectors.jsonl` / `vectors.json` - vector records for memories + indexed chunks ({vectors} vectors, dim {dim})\n- `frames/` - segmented AI memory frames ({frames} frames of up to 12 items)\n- `INDEX.json` - manifest, counts and content signature\n\nFusion refreshes this folder when learning/memory/usage changes (and at least every 30 seconds while unlocked). The OpenCode agent may also read and write files in this folder. Personal data stays local; no telemetry leaves the PC.\n",
+        "# AEDi — local AI memory, semantic index & folder breadcrumbs\n\nGenerated by Ionity Fusion (Policy 986 AED). **This folder is LOCAL to this PC** — it is written, indexed and used on-device so AEDi's learning state, vector memory, user profile, engagement, working ways, folder `.ionity.ai` breadcrumbs and segmented memory frames live with the project. Nothing here is telemetry or uploaded.\n\n- `README.md` — this memory guide\n- `BREADCRUMBS.md` / `breadcrumbs.json` — breadcrumbs read from every `.ionity.ai` folder note in the active project for semantic indexing\n- `dataset.jsonl` — stripped feedback examples\n- `model.json` / `preferences.json` — online retrieval weights and preferences\n- `profile.json` / `USER_PROFILE.md` — living user profile (identity, communication, focus areas, do/don't rules, preferred sources)\n- `engagement.json` / `ENGAGEMENT.md` — local engagement snapshot (score, streak, turns, tools, feedback, automations, next best actions)\n- `ways.json` / `WAYS.md` — working ways, playbook and agent directives injected into prompts\n- `memories.json` — all memories ({memories}), including auto-synced profile/ways/engagement memories\n- `vectors.jsonl` / `vectors.json` — vector records for memories + indexed chunks ({vectors} vectors, dim {dim}) — the semantic index\n- `frames/` — segmented AI memory frames ({frames} frames of up to 12 items)\n- `INDEX.json` — manifest, counts and content signature\n\nFusion refreshes this folder when learning, memory, notes or usage changes (and at least every 30 seconds while unlocked). The OpenCode agent may also read and write files in this folder. The workspace RAG index includes this README, the profile/ways/engagement Markdown and `BREADCRUMBS.md`; bulky vector/JSONL dumps stay out of citations. Personal data stays local; no telemetry leaves the PC.\n",
         memories = vault.memories.len(),
         vectors = vector_count,
         dim = vector_dim,
@@ -1127,11 +1273,12 @@ pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, Strin
         "engagement.json".to_string(), "ENGAGEMENT.md".to_string(),
         "ways.json".to_string(), "WAYS.md".to_string(),
         "memories.json".to_string(), "vectors.jsonl".to_string(), "vectors.json".to_string(),
-        "README.md".to_string(), "INDEX.json".to_string(),
+        "README.md".to_string(), "BREADCRUMBS.md".to_string(), "breadcrumbs.json".to_string(), "INDEX.json".to_string(),
     ];
     files.extend(frame_files);
     let index_doc = json!({
-        "format": "ionity-ml-folder/1",
+        "format": AEDI_INDEX_FORMAT,
+        "local": true,
         "signature": signature,
         "generated_at": generated_at,
         "workspace": workspace.as_ref().map(|p| display_path(p)).unwrap_or_default(),
@@ -1144,6 +1291,7 @@ pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, Strin
             "frames": frames,
             "examples": vault.ml.examples.len(),
             "dim": vector_dim,
+            "breadcrumbs": breadcrumb_count,
         },
         "vector_engine": if vector_engine.is_empty() { settings.embedding.engine.clone() } else { vector_engine.clone() },
         "files": files,
@@ -1153,25 +1301,54 @@ pub fn publish_ml_folder_inner(state: &AppState) -> Result<MlFolderReport, Strin
     report.files = files.clone();
     let _ = vectors_summary;
 
-    // 6. Append an AI log entry to the ML folder's own .ionity.ai and the workspace root note.
+    // 6. Append an AI log entry to the AEDi folder's own .ionity.ai and the workspace root note.
     let actor = notes::actor_from_settings(&settings);
     let summary = format!("{vector_count} vectors · {} memories · {frames} segmented frames · {} chunks", vault.memories.len(), vault.chunks.len());
-    let details = format!("ML folder written: {}\nVectors: {vector_count} (dim {vector_dim}, engine {})\nMemories: {}\nChunks indexed: {}\nFrames: {frames} (frames/frame-0001…)\nFiles: {} entries in INDEX.json\n\nThis folder is AI-writable and indexed; the agent can add notes or frames under ml/ and Fusion will re-index them.", display_path(&folder), if vector_engine.is_empty() { settings.embedding.engine.clone() } else { vector_engine.clone() }, vault.memories.len(), vault.chunks.len().min(2500), files.len());
-    let _ = notes::append_entry(&folder, workspace.as_deref().unwrap_or(&folder), &actor, NoteInput::new("ml", "AI ML folder updated", &summary, &details).with_files(vec!["INDEX.json".into(), "vectors.jsonl".into(), "frames/".into()]).with_tags(vec!["ml".into(), "vectors".into(), "frames".into(), "memory".into()]));
+    let details = format!("AEDi folder written: {}\nVectors: {vector_count} (dim {vector_dim}, engine {})\nMemories: {}\nChunks indexed: {}\nFrames: {frames} (frames/frame-0001…)\nFiles: {} entries in INDEX.json\n\nThis folder is AI-writable and indexed; the agent can add notes or frames under AEDi/ and Fusion will re-index them.", display_path(&folder), if vector_engine.is_empty() { settings.embedding.engine.clone() } else { vector_engine.clone() }, vault.memories.len(), vault.chunks.len().min(2500), files.len());
+    let _ = notes::append_entry(&folder, workspace.as_deref().unwrap_or(&folder), &actor, NoteInput::new("aedi", "AEDi folder updated", &summary, &details).with_files(vec!["INDEX.json".into(), "README.md".into(), "BREADCRUMBS.md".into(), "vectors.jsonl".into(), "frames/".into()]).with_tags(vec!["aedi".into(), "vectors".into(), "frames".into(), "memory".into(), "breadcrumbs".into()]));
 
-    // 7. Index the folder when a workspace is open, so the new ML notes/frames are searchable.
+    // 7. Index the folder when a workspace is open, so the new AEDi memory notes/breadcrumbs are searchable.
     if let Some(ws) = &workspace {
         match crate::indexer::index_workspace(state, ws) {
             Ok(report_idx) => {
                 report.indexed = true;
-                report.message = format!("AI ML folder written to {} · {vector_count} vectors · {} memories · {frames} frames · indexed {} files ({} chunks).", display_path(&folder), vault.memories.len(), report_idx.files_scanned, report_idx.chunks);
+                report.message = format!("AEDi folder written to {} · {vector_count} vectors · {} memories · {frames} frames · indexed {} files ({} chunks).", display_path(&folder), vault.memories.len(), report_idx.files_scanned, report_idx.chunks);
             }
             Err(err) => {
-                report.message = format!("AI ML folder written to {} · {vector_count} vectors · {frames} frames, but indexing failed: {err:#}", display_path(&folder));
+                report.message = format!("AEDi folder written to {} · {vector_count} vectors · {frames} frames, but indexing failed: {err:#}", display_path(&folder));
+            }
+        }
+        // Indexing creates folder notes for any new folders and adds the readable AEDi docs to the
+        // vault. Re-read .ionity.ai breadcrumbs afterwards (a scan may have just created folder
+        // notes), refresh BREADCRUMBS.md/breadcrumbs.json and index once more if they changed. Then
+        // re-stamp INDEX.json with the post-index signature so the next 30-second tick skips.
+        let (md2, doc2, count2) = collect_aedi_breadcrumbs(Some(ws), ws);
+        let sig2 = hex::encode(Sha256::digest(md2.as_bytes()));
+        if sig2 != breadcrumb_sig {
+            let _ = write_atomic(&folder.join("BREADCRUMBS.md"), md2.as_bytes());
+            if let Ok(bytes) = serde_json::to_vec_pretty(&doc2) {
+                let _ = write_atomic(&folder.join("breadcrumbs.json"), &bytes);
+            }
+            let _ = crate::indexer::index_workspace(state, ws);
+        }
+        let (md_final, _doc_final, count_final) = collect_aedi_breadcrumbs(Some(ws), ws);
+        let bsig_final = hex::encode(Sha256::digest(md_final.as_bytes()));
+        let final_sig = publish_signature(state, workspace.as_deref(), &bsig_final, count_final);
+        if final_sig != signature {
+            if let Ok(existing_text) = fs::read_to_string(&index_path) {
+                if let Ok(mut updated) = serde_json::from_str::<Value>(&existing_text) {
+                    updated["signature"] = json!(final_sig);
+                    updated["counts"]["breadcrumbs"] = json!(count_final);
+                    if let Ok(chunks_now) = state.vault_read(|v| Ok(v.chunks.len())) {
+                        updated["counts"]["chunks"] = json!(chunks_now);
+                    }
+                    let bytes = serde_json::to_vec_pretty(&updated).unwrap_or_default();
+                    let _ = write_atomic(&index_path, &bytes);
+                }
             }
         }
     } else {
-        report.message = format!("AI ML folder written to {} · {vector_count} vectors · {} memories · {frames} frames. Open a folder to index it in the workspace and .ionity.ai.", display_path(&folder), vault.memories.len());
+        report.message = format!("AEDi folder written to {} · {vector_count} vectors · {} memories · {frames} frames. Open a folder to index it in the workspace and .ionity.ai.", display_path(&folder), vault.memories.len());
     }
     record_ml_activity(state, &summary);
     Ok(report)
@@ -1182,7 +1359,7 @@ fn record_ml_activity(state: &AppState, summary: &str) {
     let _ = state.vault_write(|vault, _| {
         let actor = notes::actor_from_settings(&state.load_settings());
         let ws = state.load_settings().active_workspace;
-        crate::state::push_activity(vault, "ml", "AI ML folder synced", summary, ws.as_deref(), Some(actor));
+        crate::state::push_activity(vault, "aedi", "AEDi folder synced", summary, ws.as_deref(), Some(actor));
         Ok(())
     });
 }
@@ -1236,6 +1413,93 @@ mod tests {
 
 
 #[cfg(test)]
+mod folder_tests {
+    use super::*;
+    use crate::util::{short_id, write_atomic};
+
+    fn setup_workspace() -> (AppState, PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("ionity-fusion-aedi-test-{}", short_id()));
+        let appdata = base.join("appdata");
+        let workspace = base.join("workspace");
+        fs::create_dir_all(workspace.join("src")).unwrap();
+        fs::create_dir_all(&appdata).unwrap();
+        fs::write(workspace.join("src").join("main.rs"), "fn main() { println!(\"hello\"); }\n").unwrap();
+        let resources = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("resources");
+        let state = AppState::new(appdata, resources).unwrap();
+        let (cipher, bytes) = crate::crypto::create_vault(&VaultData::default(), "test-passphrase-123").unwrap();
+        let _ = cipher;
+        write_atomic(&state.vault_path(), &bytes).unwrap();
+        state.unlock_with_password("test-passphrase-123").unwrap();
+        state.update_settings(|s| s.active_workspace = Some(display_path(&workspace))).unwrap();
+        (state, workspace, base)
+    }
+
+    #[test]
+    fn legacy_ml_folder_migrates_to_local_aedi_folder() {
+        let base = std::env::temp_dir().join(format!("ionity-fusion-aedi-migrate-{}", short_id()));
+        let old = base.join("ml");
+        fs::create_dir_all(&old).unwrap();
+        fs::write(old.join("legacy.txt"), "old").unwrap();
+        let migrated = migrate_legacy_dir(&base);
+        assert!(migrated.ends_with("AEDi"));
+        assert!(migrated.join("legacy.txt").is_file());
+        assert!(!base.join("ml").exists());
+        // A leftover generated legacy duplicate is removed; an unrelated user folder is not.
+        let dup = base.join("ml");
+        fs::create_dir_all(&dup).unwrap();
+        fs::write(dup.join("INDEX.json"), r#"{"format":"ionity-ml-folder/1"}"#).unwrap();
+        let _ = migrate_legacy_dir(&base);
+        assert!(!dup.exists());
+        let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn publish_writes_local_aedi_memory_breadcrumbs_and_semantic_index() {
+        let (state, workspace, base) = setup_workspace();
+        let actor = state.actor();
+        // Write a real .ionity.ai folder note with a breadcrumb entry AEDi should read.
+        crate::notes::append_entry(
+            &workspace,
+            &workspace,
+            &actor,
+            crate::notes::NoteInput::new("test", "Workspace note breadcrumb", "A breadcrumb the AEDi folder must read for indexing.", "details"),
+        ).unwrap();
+        let first = publish_ml_folder_inner(&state).unwrap();
+        assert!(!first.skipped);
+        let folder = workspace.join("AEDi");
+        assert_eq!(PathBuf::from(&first.folder), folder);
+        assert!(!workspace.join("ml").exists(), "legacy ml folder should not be created");
+        for name in [
+            "README.md", "BREADCRUMBS.md", "breadcrumbs.json", "INDEX.json", "vectors.json", "vectors.jsonl",
+            "memories.json", "dataset.jsonl", "model.json", "preferences.json", "profile.json", "USER_PROFILE.md",
+            "engagement.json", "ENGAGEMENT.md", "ways.json", "WAYS.md", "frames",
+        ] {
+            assert!(folder.join(name).exists(), "missing {name} in local AEDi folder");
+        }
+        let crumbs = fs::read_to_string(folder.join("BREADCRUMBS.md")).unwrap();
+        assert!(crumbs.contains("Workspace note breadcrumb"), "breadcrumbs must be read from .ionity.ai files");
+        let index: Value = serde_json::from_str(&fs::read_to_string(folder.join("INDEX.json")).unwrap()).unwrap();
+        assert_eq!(index["format"], AEDI_INDEX_FORMAT);
+        assert_eq!(index["local"], true);
+        assert!(index["counts"]["breadcrumbs"].as_u64().unwrap_or(0) >= 1);
+        assert!(index["files"].as_array().unwrap().iter().any(|v| v == "BREADCRUMBS.md"));
+        let readme = fs::read_to_string(folder.join("README.md")).unwrap();
+        assert!(readme.contains("LOCAL") && readme.contains("BREADCRUMBS.md") && readme.contains("semantic"));
+        // Second publish is skipped (signature includes the breadcrumb content).
+        let second = publish_ml_folder_inner(&state).unwrap();
+        assert!(second.skipped);
+        // The RAG index reads the readable AEDi memory docs but skips bulky machine dumps.
+        let report = crate::indexer::index_workspace(&state, &workspace).unwrap();
+        assert!(report.files_scanned >= 2);
+        let files = state.vault_read(|v| Ok(v.files.iter().filter(|f| f.workspace_id == crate::util::workspace_id_for(&workspace)).map(|f| f.rel_path.clone()).collect::<Vec<_>>())).unwrap();
+        assert!(files.iter().any(|p| p == "AEDi/BREADCRUMBS.md"));
+        assert!(files.iter().any(|p| p == "AEDi/README.md"));
+        assert!(!files.iter().any(|p| p == "AEDi/vectors.jsonl" || p == "AEDi/breadcrumbs.json" || p == "AEDi/dataset.jsonl"));
+        let _ = fs::remove_dir_all(&base);
+    }
+}
+
+#[cfg(test)]
 mod insight_tests {
     use super::*;
 
@@ -1265,6 +1529,6 @@ mod insight_tests {
         assert!(engagement["score"].as_u64().unwrap_or(0) > 0);
         assert!(!ways["agent_directives"].as_array().map(|a| a.is_empty()).unwrap_or(true));
         let block = insight_prompt_block(&vault, &settings, None);
-        assert!(block.contains("User profile") && block.contains("ml/ways.json"));
+        assert!(block.contains("User profile") && block.contains("AEDi/ways.json"));
     }
 }

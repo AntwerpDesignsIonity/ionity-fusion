@@ -65,6 +65,7 @@ export interface RecentWorkspace {
 export interface Settings {
   initialized: boolean;
   require_passphrase: boolean;
+  lock_screen_enabled: boolean;
   legal_version: string;
   legal_accepted_at: string | null;
   theme: "light" | "dark" | "system" | string;
@@ -712,6 +713,7 @@ export interface PreferencesInput {
   agent_read_downloads?: boolean;
   auto_delegate?: boolean;
   autopilot?: boolean;
+  lock_screen_enabled?: boolean;
 }
 
 export interface AutoSetupResult {
@@ -900,6 +902,7 @@ export interface IonityIndexStatus {
   docs: number;
   chunks: number;
   source: string;
+  categories: string[];
 }
 
 export interface IndexDoc {

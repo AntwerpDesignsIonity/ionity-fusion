@@ -108,6 +108,19 @@ pub fn index_workspace(state: &AppState, path: &Path) -> Result<IndexReport> {
     let mut deltas: BTreeMap<String, FolderDelta> = BTreeMap::new();
     let mut dirs: Vec<PathBuf> = vec![root.clone()];
     let mut hit_cap = false;
+    // The generated local AEDi folder (and legacy ml/) keeps bulky vectors/JSONL/frames out of the
+    // RAG index, but its readable memory guides — README, BREADCRUMBS (compiled from .ionity.ai
+    // folder notes), profile, ways and engagement Markdown — are indexed so semantic search can
+    // recall them. Machine dumps stay on disk for export/inspection only.
+    let generated_aedi_root = ["AEDi", "ml"]
+        .iter()
+        .map(|name| root.join(name))
+        .find(|dir| {
+            dir.is_dir()
+                && fs::read_to_string(dir.join("INDEX.json"))
+                    .map(|text| text.contains("ionity-aedi-folder/1") || text.contains("ionity-ml-folder/1"))
+                    .unwrap_or(false)
+        });
 
     let walker = WalkDir::new(&root)
         .sort_by_file_name()
@@ -120,16 +133,6 @@ pub fn index_workspace(state: &AppState, path: &Path) -> Result<IndexReport> {
                 let name = entry.file_name().to_string_lossy();
                 if crate::util::is_ignored_dir(&name) || name.starts_with(".ionity-tmp") {
                     return false;
-                }
-                // The generated AI ML folder keeps its own vectors.jsonl/INDEX.json; skip it in the
-                // workspace RAG index so learned weights and JSONL dumps don't pollute file search.
-                if entry.depth() == 1 && name == "ml" {
-                    let marker = entry.path().join("INDEX.json");
-                    if let Ok(text) = fs::read_to_string(&marker) {
-                        if text.contains("ionity-ml-folder/1") {
-                            return false;
-                        }
-                    }
                 }
                 return true;
             }
@@ -149,7 +152,10 @@ pub fn index_workspace(state: &AppState, path: &Path) -> Result<IndexReport> {
         }
         let path = entry.path();
         if entry.file_type().is_dir() {
-            if dirs.len() < MAX_FOLDER_NOTES {
+            // Never create folder notes inside the generated AEDi folder (or legacy ml/) — it is a
+            // local generated memory store, not part of the project's own folder-note tree.
+            let inside_generated = generated_aedi_root.as_ref().map(|aedi| path.starts_with(aedi)).unwrap_or(false);
+            if !inside_generated && dirs.len() < MAX_FOLDER_NOTES {
                 dirs.push(path.to_path_buf());
             }
             continue;
@@ -158,8 +164,22 @@ pub fn index_workspace(state: &AppState, path: &Path) -> Result<IndexReport> {
             continue;
         }
         let name = entry.file_name().to_string_lossy().to_string();
+        let rel_path = path.strip_prefix(&root).unwrap_or(path).to_string_lossy().replace('\\', "/");
         if skip_file_name(&name) {
             continue;
+        }
+        if let Some(aedi_root) = &generated_aedi_root {
+            if path.starts_with(aedi_root) {
+                let lower_rel = rel_path.to_ascii_lowercase();
+                let readable_memory = lower_rel.ends_with("/readme.md")
+                    || lower_rel.ends_with("/breadcrumbs.md")
+                    || lower_rel.ends_with("/user_profile.md")
+                    || lower_rel.ends_with("/ways.md")
+                    || lower_rel.ends_with("/engagement.md");
+                if !readable_memory {
+                    continue;
+                }
+            }
         }
         if !crate::util::is_effectively_text_file(path) {
             continue;
@@ -191,7 +211,6 @@ pub fn index_workspace(state: &AppState, path: &Path) -> Result<IndexReport> {
             continue;
         }
         scanned += 1;
-        let rel_path = path.strip_prefix(&root).unwrap_or(path).to_string_lossy().replace('\\', "/");
         let hash = sha256_hex_bytes(&bytes);
         let size = meta.len();
         let mtime = file_mtime_secs(&meta);

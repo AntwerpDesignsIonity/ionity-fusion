@@ -194,10 +194,12 @@ export function FileTree<T>({
   return <div className={cls("ft-tree", className)} role="tree">{renderNodes(visible, 0)}</div>;
 }
 
-/** Shared filter: project files shown in clean side trees (no raw .ionity.ai notes or generated ML internals). */
-const ML_GENERATED_RE = /^ml\/(dataset\.jsonl|model\.json|preferences\.json|memories\.json|vectors\.json|vectors\.jsonl|INDEX\.json|README\.md|frames\/.*)$/i;
+/** Shared filter: project files shown in clean side trees (no raw .ionity.ai notes or bulky generated
+ *  AEDi internals). The readable AEDi memory files — README.md, BREADCRUMBS.md, INDEX.json, vectors.json
+ *  and profile/engagement/ways — stay visible so the local memory folder is inspectable. */
+const AEDI_BULK_RE = /^(aedi|ml)\/(dataset\.jsonl|model\.json|preferences\.json|memories\.json|vectors\.jsonl|breadcrumbs\.json|frames\/.*)$/i;
 export function isCleanTreePath(relativePath: string, name?: string): boolean {
   const clean = normalizePath(relativePath);
   if (name === ".ionity.ai" || clean.split("/").pop() === ".ionity.ai") return false;
-  return !ML_GENERATED_RE.test(clean);
+  return !AEDI_BULK_RE.test(clean);
 }

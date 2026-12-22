@@ -11,14 +11,18 @@ import {
   CircleAlert,
   Clock,
   Code2,
+  Cpu,
+  FileText,
   FolderOpen,
   FolderPlus,
   GraduationCap,
   HardDrive,
+  KeyRound,
   Network,
   Pencil,
   Play,
   Plus,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Terminal,
@@ -26,7 +30,7 @@ import {
   Workflow,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { AiHubView, AediRun, AediState, Bootstrap, ChatTask, Dashboard, MlFolderReport, MlInsights, MlStatus, PathGrant, SubAgent, SubAgentInput } from "../lib/types";
+import type { AiHubView, AediRun, AediState, Bootstrap, ChatTask, Dashboard, EnvScanResult, MlFolderReport, MlInsights, MlStatus, PathGrant, SubAgent, SubAgentInput, TreeEntry } from "../lib/types";
 import { cls, formatDuration, relativeTime, truncate } from "../lib/format";
 import { EmptyState, Markdown, Modal, Spinner, Toggle, useToast } from "./ui";
 import { Skills } from "./Skills";
@@ -47,7 +51,7 @@ const AUTOMATION_RECIPES = [
   { id: "health", title: "Weekly workspace health check", cadence: "Weekly · Mon 08:00", hour: 8, minute: 0, weekday: 1, recurrence: "weekly", detail: "Review stale files, TODOs, failing test hints and structural risks in the workspace.", prompt: "Run a weekly workspace health check: scan the project for stale or orphaned files, TODO/FIXME items, obvious error-handling gaps and failing-test clues. Return a prioritised report with exact file paths and suggested next steps." },
   { id: "security", title: "Secrets & dependency sweep", cadence: "Weekly · Fri 14:00", hour: 14, minute: 0, weekday: 5, recurrence: "weekly", detail: "Look for accidentally committed secrets, risky configs and outdated dependency hints.", prompt: "Perform a read-only security and dependency sweep of this workspace: flag any committed secrets or tokens (do not print their values), risky configuration, and clearly outdated dependency versions. Report findings with file paths and remediation steps." },
   { id: "backup", title: "Encrypted backup reminder", cadence: "Weekly · Fri 15:30", hour: 15, minute: 30, weekday: 5, recurrence: "weekly", detail: "Remind you to export an encrypted vault backup and verify the latest copy.", prompt: "Remind me to export an encrypted .ionityvault backup from Settings → Vault & privacy and verify that the latest backup file exists in my download folder. Summarise what the backup protects in two lines." },
-  { id: "learning", title: "AI memory & learning review", cadence: "Weekly · Sun 18:00", hour: 18, minute: 0, weekday: 0, recurrence: "weekly", detail: "Review the ml/ learning folder and memories; summarise what was learned and suggest refinements.", prompt: "Review the ml/ AI memory folder (README.md, INDEX.json, model.json, preferences.json and frames/) together with saved memories. Summarise what the AI learned this week and suggest concrete preference or memory refinements." },
+  { id: "learning", title: "AI memory & learning review", cadence: "Weekly · Sun 18:00", hour: 18, minute: 0, weekday: 0, recurrence: "weekly", detail: "Review the AEDi/ learning folder and memories; summarise what was learned and suggest refinements.", prompt: "Review the local AEDi/ folder (README.md, BREADCRUMBS.md, INDEX.json, model.json, preferences.json and frames/) together with saved memories. Summarise what the AI learned this week and suggest concrete preference or memory refinements." },
 ];
 
 function nextDueIso(hour: number, minute: number, weekday: number | null): string {
@@ -90,11 +94,13 @@ export function AediPage({
   dashboard,
   onRefresh,
   onNavigate,
+  onOpenFolder,
 }: {
   bootstrap: Bootstrap;
   dashboard: Dashboard;
   onRefresh: () => Promise<void>;
   onNavigate: (view: "connectors" | "chat" | "workspace") => void;
+  onOpenFolder: () => void;
 }) {
   const toast = useToast();
   const [tab, setTab] = useState<Tab>("agents");
@@ -109,6 +115,10 @@ export function AediPage({
   const [mlFolderBusy, setMlFolderBusy] = useState(false);
   const [insights, setInsights] = useState<MlInsights | null>(null);
   const [insightsBusy, setInsightsBusy] = useState(false);
+  const [locationTree, setLocationTree] = useState<TreeEntry[]>([]);
+  const [locationTreeLoading, setLocationTreeLoading] = useState(false);
+  const [envScan, setEnvScan] = useState<EnvScanResult | null>(null);
+  const [envScanLoading, setEnvScanLoading] = useState(false);
   const [tasks, setTasks] = useState<ChatTask[]>([]);
   const [recipeBusy, setRecipeBusy] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -155,6 +165,37 @@ export function AediPage({
 
   const workspace = dashboard.workspace;
   const runsCount = state?.runs.length ?? 0;
+
+  const loadEnvironment = useCallback(async () => {
+    setEnvScanLoading(true);
+    try {
+      setEnvScan(await api.envScan());
+    } catch {
+      /* environment scan is best-effort */
+    } finally {
+      setEnvScanLoading(false);
+    }
+  }, []);
+
+  // Location: chosen project file structure where the active project files are saved.
+  useEffect(() => {
+    if (tab !== "learning") return;
+    if (!workspace?.path) {
+      setLocationTree([]);
+      return;
+    }
+    let cancelled = false;
+    setLocationTreeLoading(true);
+    api.workspaceTree(workspace.path)
+      .then((entries) => { if (!cancelled) setLocationTree(entries); })
+      .catch(() => { if (!cancelled) setLocationTree([]); })
+      .finally(() => { if (!cancelled) setLocationTreeLoading(false); });
+    return () => { cancelled = true; };
+  }, [tab, workspace?.path, mlFolder?.generated_at, mlFolder?.folder]);
+
+  useEffect(() => {
+    if (tab === "learning") void loadEnvironment();
+  }, [tab, loadEnvironment]);
 
   const runAedi = async (kind: string) => {
     if (!workspace) {
@@ -326,7 +367,7 @@ export function AediPage({
     setMlBusy(true);
     try {
       setMl(await api.rebuildMlArtifacts());
-      toast("success", "ML artifacts rebuilt in the ml/ folder.");
+      toast("success", "AEDi artifacts rebuilt in the local AEDi/ folder.");
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
     } finally {
@@ -363,7 +404,7 @@ export function AediPage({
       const report = await api.publishMlFolder();
       setMlFolder(report);
       await loadInsights(true);
-      if (!quiet) toast("success", report.skipped ? report.message : `ML folder published: ${report.vectors} vectors · ${report.memories} memories · ${report.frames} memory frame(s) in ${report.folder}`);
+      if (!quiet) toast("success", report.skipped ? report.message : `AEDi folder published: ${report.vectors} vectors · ${report.memories} memories · ${report.frames} memory frame(s) · ${report.files.length} files in ${report.folder}`);
     } catch (err) {
       if (!quiet) toast("error", err instanceof Error ? err.message : String(err));
     } finally {
@@ -371,7 +412,7 @@ export function AediPage({
     }
   };
 
-  // The app publishes the AI-owned ML folder every 30s; reflect those updates and refresh when Learning opens.
+  // The app publishes the local AEDi folder every 30s; reflect those updates and refresh when Learning opens.
   useEffect(() => {
     const onPublished = (event: Event) => {
       const detail = (event as CustomEvent<MlFolderReport>).detail;
@@ -586,7 +627,7 @@ export function AediPage({
 
               <section className="card section-card">
                 <div className="section-title"><ArrowRightLeft size={17} /> Orchestration &amp; handoff sync</div>
-                <div className="section-desc">With orchestration ON, Main AI automatically hands hands-on workloads (create, build, fix, run, test, connect…) to the <b>Agent</b> using the AEDi/secondary model. Both share this conversation, the workspace, memory, ML folder and tools, so work carries across handoffs in both directions. Use the <b>Hand off to Agent / Main AI</b> button under any reply to move the thread deliberately.</div>
+                <div className="section-desc">With orchestration ON, Main AI automatically hands hands-on workloads (create, build, fix, run, test, connect…) to the <b>Agent</b> using the AEDi/secondary model. Both share this conversation, the workspace, memory, AEDi folder and tools, so work carries across handoffs in both directions. Use the <b>Hand off to Agent / Main AI</b> button under any reply to move the thread deliberately.</div>
                 <div className="toggle-row">
                   <div>
                     <div className="tr-title">Orchestration — Main AI ↔ Agent handoff <span className={cls("badge", bootstrap.settings.auto_delegate ? "badge-green" : "")} style={{ marginLeft: 6 }}>{bootstrap.settings.auto_delegate ? "Active" : "Off"}</span></div>
@@ -636,7 +677,7 @@ export function AediPage({
                   })}
                 </div>
                 <div className="row wrap gap-8 mt-10" style={{ alignItems: "center" }}>
-                  <span className="small muted">Need a different time or prompt? Add a custom task in Chat → Tasks. Automations share the vault, workspace and ML folder with Main AI and the Agent.</span>
+                  <span className="small muted">Need a different time or prompt? Add a custom task in Chat → Tasks. Automations share the vault, workspace and AEDi folder with Main AI and the Agent.</span>
                   <span className="grow" />
                   <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate("chat")}>Open Chat → Tasks</button>
                 </div>
@@ -654,22 +695,22 @@ export function AediPage({
               <div className="grid-3">
                 <div className="card stat-card"><div className="stat-top"><span>Feedback learned</span><span className="stat-icon green"><GraduationCap size={15} /></span></div><div className="stat-value">{ml?.examples ?? 0}</div><div className="stat-sub">{ml?.feedback_up ?? 0} helpful · {ml?.feedback_down ?? 0} not helpful</div></div>
                 <div className="card stat-card"><div className="stat-top"><span>RAG blend after learning</span><span className="stat-icon"><BrainCircuit size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>{Math.round((ml?.vector_weight ?? 0.62) * 100)}% vectors · {Math.round((ml?.keyword_weight ?? 0.38) * 100)}% keywords</div><div className="stat-sub">Memory boost {(ml?.memory_boost ?? 0.06).toFixed(2)} · updated live per feedback</div></div>
-                <div className="card stat-card"><div className="stat-top"><span>AI ML folder</span><span className="stat-icon violet"><HardDrive size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>{mlFolder ? `${mlFolder.vectors} vectors` : "ml/ folder"}</div><div className="stat-sub">{mlFolder ? `${mlFolder.memories} memories · ${mlFolder.frames} frames · ${mlFolder.indexed ? "indexed" : "not indexed"}` : "dataset.jsonl · model.json · preferences.json"}</div></div>
+                <div className="card stat-card"><div className="stat-top"><span>AEDi folder · local</span><span className="stat-icon violet"><HardDrive size={15} /></span></div><div className="stat-value" style={{ fontSize: 20, paddingTop: 5 }}>{mlFolder ? `${mlFolder.vectors} vectors` : "AEDi/ folder"}</div><div className="stat-sub">{mlFolder ? `${mlFolder.memories} memories · ${mlFolder.frames} frames · ${mlFolder.indexed ? "indexed" : "not indexed"}` : "README.md · BREADCRUMBS.md · semantic index · memory"}</div></div>
               </div>
               <section className="card section-card">
                 <div className="row-between mb-8">
-                  <div className="section-title"><GraduationCap size={17} /> On-device ML pipeline &amp; learning memory</div>
+                  <div className="section-title"><GraduationCap size={17} /> AEDi folder — local ML pipeline, memory &amp; semantic index</div>
                   <div className="row wrap gap-8">
-                    <button type="button" className="btn btn-primary btn-sm" onClick={() => void publishMl(false)} disabled={mlFolderBusy} title="Write vectors.jsonl, memories.json, vectors.json, memory frames, dataset/model/preferences, README and INDEX.json into the ml/ folder and index them"><HardDrive size={14} /> {mlFolderBusy ? "Publishing…" : "Publish ML folder now"}</button>
+                    <button type="button" className="btn btn-primary btn-sm" onClick={() => void publishMl(false)} disabled={mlFolderBusy} title="Write README.md, BREADCRUMBS.md (from .ionity.ai folder notes), memory, vectors/semantic index, frames, dataset/model/preferences and INDEX.json into the local AEDi/ folder and index the readable notes"><HardDrive size={14} /> {mlFolderBusy ? "Publishing…" : "Publish AEDi folder now"}</button>
                     <button type="button" className="btn btn-secondary btn-sm" onClick={() => void rebuildMl()} disabled={mlBusy}>{mlBusy ? <span className="spinner" /> : <Workflow size={14} />} Rebuild artifacts</button>
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { const dir = mlFolder?.folder || ml?.ml_dir; if (dir) openPath(dir).catch((e) => toast("error", String(e))); }}><FolderOpen size={14} /> Open ml/ folder</button>
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { const dir = mlFolder?.folder || ml?.ml_dir; if (dir) openPath(dir).catch((e) => toast("error", String(e))); }}><FolderOpen size={14} /> Open AEDi/ folder</button>
                   </div>
                 </div>
-                <div className="section-desc">Every “Helpful / Not helpful” rating in Chat updates retrieval weights in real time (vector vs keyword balance, memory boost, per-file and per-tag boosts), writes a stripped example, and refreshes a separate <b>AEDi learning profile</b> memory that RAG recalls. Artifacts live in <span className="mono">{ml?.ml_dir || "ml"}</span> for copy/export/inspection. API keys, tokens and emails are stripped before anything is stored. This is lightweight online preference learning — not neural network weight training.</div>
+                <div className="section-desc">Every “Helpful / Not helpful” rating in Chat updates retrieval weights in real time (vector vs keyword balance, memory boost, per-file and per-tag boosts), writes a stripped example, and refreshes a separate <b>AEDi learning profile</b> memory that RAG recalls. Artifacts live in the local <span className="mono">{ml?.ml_dir || "AEDi"}</span> folder for copy/export/inspection. This folder is LOCAL to this PC — never telemetry, never uploaded. API keys, tokens and emails are stripped before anything is stored. This is lightweight online preference learning — not neural network weight training.</div>
                 <div className="banner info mb-12">
                   <HardDrive size={15} />
                   <div>
-                    <b>AI-owned ML folder — refreshed automatically every 30 seconds{mlFolder?.generated_at ? ` · last publish ${relativeTime(mlFolder.generated_at)}` : ""}.</b>
+                    <b>AI-owned AEDi folder — refreshed automatically every 30 seconds{mlFolder?.generated_at ? ` · last publish ${relativeTime(mlFolder.generated_at)}` : ""}.</b>
                     <div className="small" style={{ marginTop: 3 }}>Main AI and the Agent are reminded on every turn that they can read and write <span className="mono">{mlFolder?.folder || ml?.ml_dir || "ml"}</span> — <span className="mono">profile.json + USER_PROFILE.md</span>, <span className="mono">ways.json + WAYS.md</span>, <span className="mono">engagement.json + ENGAGEMENT.md</span>, <span className="mono">vectors.jsonl</span>, <span className="mono">vectors.json</span>, <span className="mono">memories.json</span>, segmented memory <span className="mono">frames/*.json + .md</span>, <span className="mono">dataset.jsonl</span>, <span className="mono">model.json</span>, <span className="mono">preferences.json</span>, <span className="mono">README.md</span> and <span className="mono">INDEX.json</span>. Unchanged content is skipped automatically.</div>
                     {mlFolder?.message ? <div className="small muted" style={{ marginTop: 3 }}>{mlFolder.message}</div> : null}
                   </div>
@@ -688,12 +729,92 @@ export function AediPage({
               </section>
               <section className="card section-card">
                 <div className="row-between mb-8" style={{ alignItems: "center", gap: 10 }}>
+                  <div className="section-title"><FolderOpen size={17} /> Location — chosen project file structure</div>
+                  <div className="row wrap gap-8">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenFolder}><FolderOpen size={14} /> Change location</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate("workspace")}>Open workspace</button>
+                  </div>
+                </div>
+                <div className="section-desc">Where the active project files are saved. The local <span className="mono">AEDi/</span> folder is written inside this chosen project location (or in app data when no project is open) and never leaves this PC.</div>
+                <div className="kv-grid mb-12">
+                  <div className="kv" style={{ gridColumn: "1 / -1" }}><span className="k">Active project location</span><span className="v mono" style={{ fontSize: 11.5, overflowWrap: "anywhere" }}>{workspace?.path || "No workspace open — choose a project folder"}</span></div>
+                  <div className="kv" style={{ gridColumn: "1 / -1" }}><span className="k">AEDi folder · local</span><span className="v mono" style={{ fontSize: 11.5, overflowWrap: "anywhere" }}>{mlFolder?.folder || ml?.ml_dir || "AEDi"}</span></div>
+                  <div className="kv"><span className="k">Project folders</span><span className="v">{locationTree.filter((e) => e.is_dir).length}</span></div>
+                  <div className="kv"><span className="k">Project files</span><span className="v">{locationTree.filter((e) => !e.is_dir).length}</span></div>
+                </div>
+                {!workspace ? (
+                  <div className="banner info"><FolderOpen size={15} /><div className="grow">Open a project folder to select where the active project files are saved.</div><button type="button" className="btn btn-secondary btn-sm" onClick={onOpenFolder}>Open folder</button></div>
+                ) : locationTreeLoading ? (
+                  <div className="row muted small"><Spinner /> Reading the chosen file structure…</div>
+                ) : locationTree.length === 0 ? (
+                  <div className="small muted">No readable files in this location yet. Add project files or re-index the workspace.</div>
+                ) : (
+                  <>
+                    <div className="aedi-tree mono small" role="tree" aria-label="Chosen project file structure">
+                      {locationTree.slice(0, 90).map((entry) => (
+                        <div key={entry.relative_path} className="aedi-tree-row" style={{ paddingLeft: 4 + entry.depth * 14 }} title={entry.relative_path}>
+                          {entry.is_dir ? <FolderOpen size={13} /> : <FileText size={13} />}
+                          <span className={entry.is_dir ? "strong" : ""}>{entry.name}</span>
+                          {entry.is_ionity_note ? <span className="badge badge-blue" style={{ padding: "0 6px", fontSize: 9.5 }}>memory · breadcrumb</span> : null}
+                          {!entry.is_dir && entry.indexed && !entry.is_ionity_note ? <span className="badge badge-green" style={{ padding: "0 6px", fontSize: 9.5 }}>indexed</span> : null}
+                        </div>
+                      ))}
+                    </div>
+                    {locationTree.length > 90 ? <div className="small muted mt-6">…and {locationTree.length - 90} more entries — open Workspace to browse the full tree.</div> : null}
+                  </>
+                )}
+              </section>
+
+              <section className="card section-card">
+                <div className="row-between mb-8" style={{ alignItems: "center", gap: 10 }}>
+                  <div className="section-title"><Cpu size={17} /> Environment — this PC</div>
+                  <div className="row wrap gap-8">
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => void loadEnvironment()} disabled={envScanLoading}>{envScanLoading ? <span className="spinner" /> : <RefreshCw size={14} />} Re-scan</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => onNavigate("connectors")}>Connections → Environment</button>
+                  </div>
+                </div>
+                <div className="section-desc">What this machine gives AEDi: local AI runtimes, developer CLIs, API keys and databases. Secret values are never shown — only variable names and masked hints are stored in the encrypted vault and injected into Agent runs.</div>
+                {envScanLoading && !envScan ? (
+                  <div className="row muted small"><Spinner /> Scanning this PC&apos;s environment…</div>
+                ) : (
+                  <>
+                    <div className="kv-grid mb-12">
+                      <div className="kv"><span className="k">Device</span><span className="v">{bootstrap.settings.device.hostname} · {bootstrap.settings.device.os}</span></div>
+                      <div className="kv"><span className="k">User · timezone</span><span className="v">{bootstrap.settings.device.username} · {bootstrap.settings.device.timezone}</span></div>
+                      <div className="kv"><span className="k">Main AI provider</span><span className="v mono" style={{ fontSize: 11.5 }}>{bootstrap.settings.provider.style} · {bootstrap.settings.provider.model || "not set"}</span></div>
+                      <div className="kv"><span className="k">Embeddings</span><span className="v">{bootstrap.settings.embedding.engine === "ollama" ? `Ollama · ${bootstrap.settings.embedding.ollama_model}` : "Local offline vectors"}</span></div>
+                      <div className="kv"><span className="k">Permission mode</span><span className="v">{bootstrap.settings.agent_permission_mode || "balanced"} · autopilot {bootstrap.settings.autopilot ? "ON" : "OFF"} · auto-index {bootstrap.settings.auto_index ? "ON" : "OFF"}</span></div>
+                      <div className="kv"><span className="k">App data folder</span><span className="v mono" style={{ fontSize: 11.5, overflowWrap: "anywhere" }}>{bootstrap.data_dir}</span></div>
+                    </div>
+                    <div className="row wrap gap-8 mb-8">
+                      <span className="badge badge-blue"><Terminal size={11} /> CLIs on PATH: {(envScan?.cli ?? []).filter((c) => c.found).length} found</span>
+                      <span className="badge badge-blue"><KeyRound size={11} /> Env API keys: {envScan?.env_keys?.length ?? 0} detected</span>
+                      <span className="badge badge-blue"><HardDrive size={11} /> Local AI: {(envScan?.local_ai ?? []).filter((l) => l.online).length} online</span>
+                      <span className="badge badge-blue"><FolderOpen size={11} /> Databases: {envScan?.db_profiles?.length ?? 0} saved</span>
+                    </div>
+                    <div className="col gap-6">
+                      <div className="small"><b>Local AI runtimes:</b>{" "}
+                        {(envScan?.local_ai ?? []).length === 0 ? <span className="muted">none detected yet</span> : (envScan?.local_ai ?? []).map((l) => <span key={l.id} className={cls("tag", l.online && "tag-pos")} style={{ marginRight: 6 }}>{l.name}: {l.online ? `${l.models.length} model${l.models.length === 1 ? "" : "s"}` : "not detected"}</span>)}
+                      </div>
+                      <div className="small"><b>CLIs found:</b>{" "}
+                        {(envScan?.cli ?? []).filter((c) => c.found).length === 0 ? <span className="muted">none from the tracked list yet</span> : (envScan?.cli ?? []).filter((c) => c.found).slice(0, 12).map((c) => <span key={c.name} className={cls("tag", c.authenticated && "tag-pos")} style={{ marginRight: 6 }}>{c.label}{c.authenticated ? "" : " · sign-in needed"}</span>)}
+                      </div>
+                      <div className="small"><b>Environment API keys (names only):</b>{" "}
+                        {(envScan?.env_keys ?? []).length === 0 ? <span className="muted">none detected in this process</span> : (envScan?.env_keys ?? []).map((k) => <span key={k.name} className="tag" style={{ marginRight: 6 }}>{k.name} · {k.masked}</span>)}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </section>
+
+              <section className="card section-card">
+                <div className="row-between mb-8" style={{ alignItems: "center", gap: 10 }}>
                   <div className="section-title"><Sparkles size={17} /> User profile, engagement &amp; ways</div>
                   <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshInsights()} disabled={insightsBusy || mlFolderBusy}>
                     {insightsBusy ? <span className="spinner" /> : <Workflow size={14} />} Refresh insights
                   </button>
                 </div>
-                <div className="section-desc">Living context built from your memories, chats, feedback and automations. It is written to <span className="mono">ml/profile.json</span>, <span className="mono">ml/engagement.json</span> and <span className="mono">ml/ways.json</span> (+ Markdown versions), synced into the encrypted Memory vault as <b>AI User Profile</b>, <b>AI Engagement Snapshot</b> and <b>AI Working Ways</b>, and injected into every Main AI / AEDi / Agent prompt. Personal data stays on this PC.</div>
+                <div className="section-desc">Living context built from your memories, chats, feedback and automations. It is written to <span className="mono">AEDi/profile.json</span>, <span className="mono">AEDi/engagement.json</span> and <span className="mono">AEDi/ways.json</span> (+ Markdown versions), synced into the encrypted Memory vault as <b>AI User Profile</b>, <b>AI Engagement Snapshot</b> and <b>AI Working Ways</b>, and injected into every Main AI / AEDi / Agent prompt. Personal data stays on this PC.</div>
                 {!insights ? (
                   <div className="small muted">Press <b>Refresh insights</b> to build the profile from this vault.</div>
                 ) : (() => {
@@ -712,7 +833,7 @@ export function AediPage({
                   return (
                     <div className="insights-grid">
                       <div className="insight-card">
-                        <div className="insight-head"><span className="badge badge-blue">Profile</span><span className="small muted mono">ml/profile.json</span></div>
+                        <div className="insight-head"><span className="badge badge-blue">Profile</span><span className="small muted mono">AEDi/profile.json</span></div>
                         <div className="insight-name">{profile.identity?.display_name || "User"} <span className="muted">· {profile.identity?.role || "Workspace owner"}</span></div>
                         <div className="row wrap gap-6 mt-6">
                           {profile.communication?.tone ? <span className="badge badge-green">{profile.communication.tone}</span> : null}
@@ -727,7 +848,7 @@ export function AediPage({
                       </div>
 
                       <div className="insight-card">
-                        <div className="insight-head"><span className="badge badge-violet">Ways</span><span className="small muted mono">ml/ways.json</span></div>
+                        <div className="insight-head"><span className="badge badge-violet">Ways</span><span className="small muted mono">AEDi/ways.json</span></div>
                         <div className="insight-summary">{ways.summary || "Concise, practical and evidence-first."}</div>
                         {directives.length ? <div className="insight-row"><b>Agent directives</b><ul className="insight-list">{directives.slice(0, 6).map((d) => <li key={d}>{d}</li>)}</ul></div> : null}
                         {playbook.length ? <div className="insight-row"><b>Playbook</b><ul className="insight-list">{playbook.slice(0, 5).map((d) => <li key={d}>{d}</li>)}</ul></div> : null}
@@ -735,7 +856,7 @@ export function AediPage({
                       </div>
 
                       <div className="insight-card insight-wide">
-                        <div className="insight-head"><span className="badge badge-green">Engagement</span><span className="small muted mono">ml/engagement.json</span></div>
+                        <div className="insight-head"><span className="badge badge-green">Engagement</span><span className="small muted mono">AEDi/engagement.json</span></div>
                         <div className="insight-eng-top">
                           <div>
                             <div className="insight-score">{score}<span>/100</span></div>

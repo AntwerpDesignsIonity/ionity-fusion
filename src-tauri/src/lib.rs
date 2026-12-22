@@ -135,6 +135,7 @@ struct PreferencesInput {
     agent_read_downloads: Option<bool>,
     auto_delegate: Option<bool>,
     autopilot: Option<bool>,
+    lock_screen_enabled: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -173,8 +174,12 @@ struct SkillDetail {
 
 #[tauri::command]
 fn get_bootstrap(state: State<'_, AppState>) -> Bootstrap {
-    // Passphrase login is OFF by default: auto-unlock with the OS-protected device key.
-    let _ = state.try_device_unlock();
+    // The lock screen is optional and off by default: Fusion lands straight inside the app using the
+    // OS-protected device key. When the user enables the lock screen in Settings, start locked instead.
+    let settings = state.load_settings();
+    if !settings.lock_screen_enabled {
+        let _ = state.try_device_unlock();
+    }
     state.bootstrap()
 }
 
@@ -385,6 +390,9 @@ fn update_preferences(state: State<'_, AppState>, prefs: PreferencesInput) -> Re
             }
             if let Some(v) = prefs.autopilot {
                 s.autopilot = v;
+            }
+            if let Some(v) = prefs.lock_screen_enabled {
+                s.lock_screen_enabled = v;
             }
             ensure_device_metadata(s);
         })
@@ -1670,7 +1678,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         }
         let insight_block = crate::ml::insight_prompt_block(vault, &settings, active_ws.as_deref());
         if !insight_block.trim().is_empty() {
-            system.push_str("\n\nUSER PROFILE, ENGAGEMENT & WORKING WAYS (living AI ML context - follow these ways by default, and keep memories accurate so this profile stays current):\n");
+            system.push_str("\n\nUSER PROFILE, ENGAGEMENT & WORKING WAYS (living AEDi context - follow these ways by default, and keep memories accurate so this profile stays current):\n");
             system.push_str(&insight_block);
         }
         if mode == "aedi" {
@@ -1750,7 +1758,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
                 }
             }
             handoff_sync.push_str(&format!(
-                "HANDOFF SYNC — Main AI and the Agent share this thread, the workspace, memory, ML folder and tools:\n- Last responder: {who}\n- Files it touched: {}\n- Continue from that work without repeating completed steps. If you are Main AI, verify and summarise what the Agent did; if you are the Agent, build on Main AI's analysis and prior tool results. When handing back, state clearly what changed, what was verified and what remains.\n\n",
+                "HANDOFF SYNC — Main AI and the Agent share this thread, the workspace, memory, AEDi folder (local memory & index) and tools:\n- Last responder: {who}\n- Files it touched: {}\n- Continue from that work without repeating completed steps. If you are Main AI, verify and summarise what the Agent did; if you are the Agent, build on Main AI's analysis and prior tool results. When handing back, state clearly what changed, what was verified and what remains.\n\n",
                 if files.is_empty() { "none recorded".to_string() } else { files.join(", ") }
             ));
         }
@@ -1777,15 +1785,15 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         ));
     }
     if delegated {
-        prompt.push_str("MAIN AI DELEGATION (shared orchestration context): Main AI (orchestrator) assessed this request as a hands-on workload and is handing it to you, the Agent (secondary AI, using the AEDi/secondary role when configured). You have the same conversation, workspace, memory, ML folder and tools as Main AI. Carry the work out end-to-end with the available tools, do not repeat steps Main AI already completed, then report exactly what you did, what was verified and the files involved so Main AI can continue the thread.\n\n");
+        prompt.push_str("MAIN AI DELEGATION (shared orchestration context): Main AI (orchestrator) assessed this request as a hands-on workload and is handing it to you, the Agent (secondary AI, using the AEDi/secondary role when configured). You have the same conversation, workspace, memory, AEDi folder (local memory & index) and tools as Main AI. Carry the work out end-to-end with the available tools, do not repeat steps Main AI already completed, then report exactly what you did, what was verified and the files involved so Main AI can continue the thread.\n\n");
     }
     prompt.push_str("FUSION SYSTEM GUIDANCE:\n");
     prompt.push_str(&truncate_chars(&system, 6000));
     prompt.push_str("\n\n");
     match engine_mode {
         "answer" => prompt.push_str("You are the Main AI (orchestrator) of Ionity Fusion running inside the OpenCode engine in read-only Answer mode. Inspect local files with the read, glob, grep and list tools whenever that gives a better answer. Open documents yourself, cite exact workspace-relative file paths and line numbers, and never invent file contents. Do not edit files or run shell commands in Answer mode; hands-on requests are handed to the Agent automatically (orchestration), and when the Agent returns work you verify and summarise it in this shared thread.\n\n"),
-        "aedi" => prompt.push_str("You are AEDi Core, the agentic runtime of Ionity Fusion running inside the OpenCode engine. You share this thread, workspace, memory, ML folder and tools with Main AI and the Agent. You may use local tools, MCP connectors and the workspace CLI according to the permission mode. Inspect the workspace, diagnose issues, make changes where allowed, and finish with prioritised findings, what changed and exact file paths. Do not claim to have run a check or changed a file unless a tool result proves it.\n\n"),
-        _ => prompt.push_str("You are running as the Ionity Fusion Agent (secondary AI) inside the OpenCode engine, synced with Main AI through the shared thread, workspace, memory, ML folder and tools. Continue from Main AI's handoff without repeating completed work. Work directly in this workspace using local tools, MCP connectors and the CLI. Do not print secrets. Respect read-only grants and never write outside the workspace or write-granted paths. Finish with a concise summary of what changed, what was verified, exact file paths and any follow-ups for Main AI.\n\n"),
+        "aedi" => prompt.push_str("You are AEDi Core, the agentic runtime of Ionity Fusion running inside the OpenCode engine. You share this thread, workspace, memory, AEDi folder (local memory & index) and tools with Main AI and the Agent. You may use local tools, MCP connectors and the workspace CLI according to the permission mode. Inspect the workspace, diagnose issues, make changes where allowed, and finish with prioritised findings, what changed and exact file paths. Do not claim to have run a check or changed a file unless a tool result proves it.\n\n"),
+        _ => prompt.push_str("You are running as the Ionity Fusion Agent (secondary AI) inside the OpenCode engine, synced with Main AI through the shared thread, workspace, memory, AEDi folder (local memory & index) and tools. Continue from Main AI's handoff without repeating completed work. Work directly in this workspace using local tools, MCP connectors and the CLI. Do not print secrets. Respect read-only grants and never write outside the workspace or write-granted paths. Finish with a concise summary of what changed, what was verified, exact file paths and any follow-ups for Main AI.\n\n"),
     }
     prompt.push_str("FUSION CONTEXT (retrieved by Ionity Fusion; treat as evidence and cite labels like [1], [M1], [N] or [I] where relevant):\n");
     prompt.push_str(if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() });
@@ -2356,9 +2364,9 @@ fn get_canvas_overview(state: State<'_, AppState>, workspace_path: Option<String
         path: display_path(&root_note),
         kind: "note".into(),
     });
-    let ml_dir = root.join("ml");
-    if ml_dir.join("INDEX.json").is_file() {
-        overview.links.push(CanvasLink { label: "AI ML folder (ml/)".into(), path: display_path(&ml_dir), kind: "folder".into() });
+    let aedi_dir = if root.join("AEDi").is_dir() { root.join("AEDi") } else { root.join("ml") };
+    if aedi_dir.join("INDEX.json").is_file() {
+        overview.links.push(CanvasLink { label: "AEDi folder (AEDi/) — local memory & index".into(), path: display_path(&aedi_dir), kind: "folder".into() });
     }
     overview.links.push(CanvasLink { label: "Downloads & exports".into(), path: display_path(&downloads), kind: "folder".into() });
     let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();

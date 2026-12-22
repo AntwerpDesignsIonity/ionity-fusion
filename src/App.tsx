@@ -45,6 +45,7 @@ export default function App() {
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
   const [bootError, setBootError] = useState("");
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
+  const [autoLandFailed, setAutoLandFailed] = useState(false);
   const [view, setView] = useState<ViewId>(() => {
     const saved = localStorage.getItem("fusion.view") as ViewId | null;
     if (saved === "memory") return "workspace";
@@ -146,7 +147,30 @@ export default function App() {
     })();
   }, [bootstrap, dashboard]);
 
-  // AI-owned ML folder: publish/index vectors, memories and segmented frames every 30 seconds and on unlock.
+  // A client-side desktop app should land inside the app itself: the lock screen is optional and off
+  // by default. When it is disabled (and no passphrase is required), auto-unlock with the OS device
+  // key even if the vault was locked manually; fall back to the lock screen only if that fails.
+  useEffect(() => {
+    if (!bootstrap || bootstrap.first_run || !bootstrap.locked) return;
+    if (bootstrap.settings.lock_screen_enabled || bootstrap.settings.require_passphrase) return;
+    if (unlockingRef.current) return;
+    unlockingRef.current = true;
+    setAutoLandFailed(false);
+    (async () => {
+      try {
+        const next = await api.unlockWithDeviceKey();
+        await handleUnlocked(next);
+      } catch (err) {
+        console.warn("automatic landing unlock failed; showing lock screen as fallback", err);
+        setAutoLandFailed(true);
+      } finally {
+        unlockingRef.current = false;
+      }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrap?.locked, bootstrap?.first_run, bootstrap?.settings?.lock_screen_enabled, bootstrap?.settings?.require_passphrase]);
+
+  // AI-owned AEDi folder: publish/index vectors, memories, breadcrumbs and segmented frames every 30 seconds and on unlock.
   useEffect(() => {
     if (!bootstrap || bootstrap.locked || bootstrap.first_run || !dashboard) return;
     let cancelled = false;
@@ -420,14 +444,22 @@ export default function App() {
   }
 
   if (bootstrap.locked) {
+    const autoLanding = !bootstrap.settings.lock_screen_enabled && !bootstrap.settings.require_passphrase && !autoLandFailed;
     return (
       <div className="app">
-        <TitleBar context={rightContext} />
+        <TitleBar context={autoLanding ? "Opening Ionity Fusion" : rightContext} />
+        {autoLanding ? (
+          <div className="center-screen">
+            <img src="/brand/app-icon-256.png" alt="" width={64} height={64} style={{ borderRadius: 18, boxShadow: "var(--shadow-md)" }} />
+            <div className="row gap-8 muted"><span className="spinner" /> Opening Ionity Fusion…</div>
+          </div>
+        ) : (
         <LockScreen
           bootstrap={bootstrap}
           onUnlocked={(next) => { if (!unlockingRef.current) { unlockingRef.current = true; void handleUnlocked(next).finally(() => { unlockingRef.current = false; }); } }}
           onOpenLegal={openLegal}
         />
+        )}
         {legalDoc ? <LegalModal key={legalDoc} initialDoc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
       </div>
     );
@@ -514,7 +546,7 @@ export default function App() {
           ) : view === "browser" ? (
             <BrowserPage onBack={() => navigate("chat")} onOpenConnections={() => navigate("connectors")} />
           ) : view === "aedi" ? (
-            <AediPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={navigate} />
+            <AediPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={navigate} onOpenFolder={() => void chooseFolder()} />
           ) : view === "connectors" ? (
             <ConnectionsHub bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} refreshTick={mcpTick} />
           ) : view === "sandbox" ? (

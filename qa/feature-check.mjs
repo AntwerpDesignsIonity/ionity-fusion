@@ -63,16 +63,19 @@ await step("ML folder publish writes vectors/memories/frames/INDEX and skips unc
   await invoke("save_memory", { input: { title: "QA ML refresh trigger", content: `Unique ML refresh trigger created at ${new Date().toISOString()}`, tags: ["qa"], related_paths: [] } });
   const first = await invoke("publish_ml_folder");
   mlFolder = first.folder;
-  if (!first.folder || !fs.existsSync(first.folder)) throw new Error(`ML folder missing: ${first.folder}`);
-  for (const name of ["vectors.jsonl", "vectors.json", "memories.json", "frames", "INDEX.json", "README.md", "dataset.jsonl", "model.json", "preferences.json", "profile.json", "USER_PROFILE.md", "engagement.json", "ENGAGEMENT.md", "ways.json", "WAYS.md"]) {
+  if (!first.folder || !fs.existsSync(first.folder)) throw new Error(`AEDi folder missing: ${first.folder}`);
+  if (!/[\\/]AEDi$/.test(first.folder)) throw new Error(`expected local top-level AEDi folder, got: ${first.folder}`);
+  if (fs.existsSync(path.join(path.dirname(first.folder), "ml"))) throw new Error("legacy ml folder should not remain");
+  for (const name of ["vectors.jsonl", "vectors.json", "memories.json", "frames", "INDEX.json", "README.md", "BREADCRUMBS.md", "breadcrumbs.json", "dataset.jsonl", "model.json", "preferences.json", "profile.json", "USER_PROFILE.md", "engagement.json", "ENGAGEMENT.md", "ways.json", "WAYS.md"]) {
     if (!fs.existsSync(path.join(first.folder, name))) throw new Error(`${name} missing from ${first.folder}`);
   }
-  if (first.skipped) throw new Error("first ML publish should not be skipped after change or fresh state");
+  if (first.skipped) throw new Error("first AEDi publish should not be skipped after change or fresh state");
   const second = await invoke("publish_ml_folder");
-  if (!second.skipped) throw new Error("unchanged ML folder should be skipped on the second publish");
-  if (!second.indexed) throw new Error("skipped ML folder report should still show indexed=true");
+  if (!second.skipped) throw new Error("unchanged AEDi folder should be skipped on the second publish");
+  if (!second.indexed) throw new Error("skipped AEDi folder report should still show indexed=true");
   const index = JSON.parse(fs.readFileSync(path.join(first.folder, "INDEX.json"), "utf8"));
   if (!index || typeof index !== "object") throw new Error("INDEX.json is not valid JSON");
+  if (index.format !== "ionity-aedi-folder/1" || index.local !== true) throw new Error("INDEX.json should mark the local AEDi folder");
   const profileDoc = JSON.parse(fs.readFileSync(path.join(first.folder, "profile.json"), "utf8"));
   const waysDoc = JSON.parse(fs.readFileSync(path.join(first.folder, "ways.json"), "utf8"));
   const engDoc = JSON.parse(fs.readFileSync(path.join(first.folder, "engagement.json"), "utf8"));

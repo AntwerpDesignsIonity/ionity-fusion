@@ -1114,7 +1114,7 @@ export function IonityIndexPanel() {
     try {
       const result = await api.syncIonityIndex();
       setStatus(result);
-      toast("success", `Ionity Index synced: ${result.docs} documents (~${result.chunks} chunks) cached in your encrypted vault.`);
+      toast("success", `Ionity Index curated knowledge synced: ${result.docs} documents (~${result.chunks} chunks) cached locally in your encrypted vault.`);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
     } finally {
@@ -1140,9 +1140,9 @@ export function IonityIndexPanel() {
     <div className="page narrow fade-in">
       <div className="page-head">
         <div>
-          <div className="eyebrow"><Globe2 size={13} /> Ionity Index · official knowledge gateway</div>
-          <h1 className="page-title" style={{ marginTop: 6 }}>The brand, assets, ecosystem and legal source — built in</h1>
-          <p className="page-sub">Fusion syncs the public <span className="mono">index.ionity.co.za</span> corpus into your encrypted vault so AEDi can answer Ionity questions accurately, with the required attribution preserved. The Index site itself is never embedded and no memories are sent to it.</p>
+          <div className="eyebrow"><Globe2 size={13} /> Ionity Index · critical knowledge for this client app</div>
+          <h1 className="page-title" style={{ marginTop: 6 }}>ML, SEO/AEO, MCP, security, legal &amp; Scope — only what helps, built in</h1>
+          <p className="page-sub">Fusion pulls a curated critical subset through the official <span className="mono">index.ionity.co.za</span> MCP server and public feeds into your encrypted local vault — not the full personal/business corpus. It helps AEDi answer Ionity, ML, SEO/AEO, MCP, legal and reverse-engineering questions accurately, with attribution preserved. The Index site is never embedded and no memories are sent to it.</p>
         </div>
         <button type="button" className="btn btn-secondary" onClick={() => openUrl("https://index.ionity.co.za").catch(() => {})} style={{ flex: "none" }}><ExternalLink size={15} /> Open index.ionity.co.za</button>
       </div>
@@ -1155,16 +1155,24 @@ export function IonityIndexPanel() {
             <div className="section-title"><BookOpen size={17} /> Knowledge snapshot</div>
             <span className={cls("badge", status?.docs ? "badge-green" : "badge-amber")}>{status?.docs ? `${status.docs} documents` : "Not synced yet"}</span>
           </div>
-          <div className="section-desc">Pulls <span className="mono">/llms.txt</span>, <span className="mono">/api/sites</span>, <span className="mono">/api/socials</span>, <span className="mono">/api/assets</span> and <span className="mono">/api/repos</span> into the encrypted vault. AEDi automatically cites it as [I] when questions touch Ionity, Policy 986 AED, Licence AED 900, brand, assets, sites or socials.</div>
+          <div className="section-desc">Pulls <b>critical data only</b> into the encrypted vault: the <span className="mono">teach_ai_curriculum_module</span> ML curriculum (stages 00–09) and curated <span className="mono">search_public_rag</span> hints via the Index <b>MCP</b> server (ML, SEO/AEO, MCP, guardrails, RAG, legal), plus <span className="mono">/api/licenses</span>, <span className="mono">/api/sites</span>, <span className="mono">/api/security</span>, an excerpt of <span className="mono">/llms.txt</span>, <span className="mono">ionity.co.za/llms.txt</span>, <span className="mono">seo.ionity.co.za/llms.txt</span> and <span className="mono">scope.ionity.co.za</span> public agent search for reverse engineering. Repositories, socials, gallery, profile data and full LLM dossiers are deliberately excluded. AEDi cites it as [I] for Ionity, ML, SEO, Scope or legal questions.</div>
           <div className="kv-grid mb-12">
             <div className="kv"><span className="k">Last synced</span><span className="v">{status?.synced_at ? formatDate(status.synced_at) : "Never"}</span></div>
             <div className="kv"><span className="k">~Chunks available</span><span className="v">{status?.chunks ?? 0}</span></div>
             <div className="kv"><span className="k">Source</span><span className="v mono">{status?.source ?? "https://index.ionity.co.za"}</span></div>
-            <div className="kv"><span className="k">Access</span><span className="v">Public, zero-auth, read-only</span></div>
+            <div className="kv"><span className="k">Access</span><span className="v">Public, zero-auth, read-only · curated client subset</span></div>
           </div>
-          <button type="button" className="btn btn-primary" onClick={() => void sync()} disabled={syncing}>
-            {syncing ? <span className="spinner" /> : <RefreshCw size={15} />} {syncing ? "Syncing from index.ionity.co.za…" : status?.docs ? "Sync snapshot again" : "Sync Ionity Index now"}
-          </button>
+          {(status?.categories?.length ?? 0) > 0 ? (
+            <div className="row wrap gap-6 mb-12">
+              {(status?.categories ?? []).map((cat) => <span key={cat} className="badge badge-blue">{cat}</span>)}
+            </div>
+          ) : null}
+          <div className="row wrap gap-8">
+            <button type="button" className="btn btn-primary" onClick={() => void sync()} disabled={syncing}>
+              {syncing ? <span className="spinner" /> : <RefreshCw size={15} />} {syncing ? "Syncing critical data via MCP & public feeds…" : status?.docs ? "Sync critical knowledge again" : "Sync critical Ionity knowledge"}
+            </button>
+            <button type="button" className="btn btn-secondary" onClick={() => openUrl("https://scope.ionity.co.za").catch(() => {})}><ExternalLink size={15} /> Open Scope (reverse engineering)</button>
+          </div>
         </section>
 
         <section className="card section-card">
@@ -1175,7 +1183,7 @@ export function IonityIndexPanel() {
             <CopyButton value="Source: Johan Wilhelm van Antwerp / Ionity Global (Pty) Ltd (https://index.ionity.co.za · Policy 986 AED)" />
           </div>
           <div className="col gap-8 mt-12">
-            <div className="info-tile"><Globe2 size={15} /><span><b>Brand use.</b> Fusion's wordmark, icons, installer art and note icons are aligned with the official Ionity asset catalogue; the Index asset feed is the reference for future refreshes.</span></div>
+            <div className="info-tile"><Globe2 size={15} /><span><b>Client-side by design.</b> Only critical hints (ML, SEO/AEO, MCP, security, legal, Scope) are pulled into this client — not every private repository, social profile or personal record. Secrets, memories and the snapshot stay in the local encrypted vault.</span></div>
             <div className="info-tile"><ShieldCheck size={15} /><span><b>Policy 986 AED · Licence AED 900.</b> Index publishes v7.3.1; the bundled v8.0 official PDF remains the newer instrument. Both are readable under Legal &amp; licences in Settings.</span></div>
             <div className="info-tile"><CircleAlert size={15} /><span><b>Unaffiliated.</b> Ionity Global (Pty) Ltd is independent of the European EV-charging network IONITY GmbH (ionity.com).</span></div>
           </div>
@@ -1186,7 +1194,7 @@ export function IonityIndexPanel() {
         <div className="card-head">
           <div>
             <div className="card-title"><Search size={16} /> Ask Ionity Index live</div>
-            <div className="card-sub">Queries the official <span className="mono">/api/rag</span> endpoint directly. AEDi also uses your synced snapshot automatically in chat.</div>
+            <div className="card-sub">Queries the official <span className="mono">/api/rag</span> endpoint directly. AEDi also uses your curated synced snapshot automatically in chat (ML, SEO/AEO, MCP, security, legal, Scope).</div>
           </div>
         </div>
         <form className="retrieval-box" onSubmit={search}>

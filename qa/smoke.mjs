@@ -492,21 +492,21 @@ await step("ML online learning from chat feedback", async () => {
   await wait(700);
   await nav("AEDi");
   await page.locator(".hub-tabs").getByRole("button", { name: /Learning/i }).click();
-  await page.getByText("On-device ML pipeline").waitFor({ timeout: 10000 });
-  await page.getByText("AI-owned ML folder").waitFor({ timeout: 10000 });
+  await page.getByText("AEDi folder — local ML pipeline").waitFor({ timeout: 10000 });
+  await page.getByText("AEDi folder (local, on this PC)").waitFor({ timeout: 10000 });
   await page.getByText("User profile, engagement & ways").waitFor({ timeout: 10000 });
   await wait(700);
   await shot("24-aedi-learning.png");
   const mlText = await page.locator("main").innerText();
   if (!mlText.includes("dataset.jsonl")) throw new Error("ML dataset path not shown");
   if (!/Helpful/i.test(mlText)) throw new Error("learning example missing");
-  await page.getByRole("button", { name: /Publish ML folder now/i }).click();
-  await page.locator(".toast.success", { hasText: /ML folder published|up to date|unchanged/i }).last().waitFor({ timeout: 20000 });
+  await page.getByRole("button", { name: /Publish AEDi folder now/i }).click();
+  await page.locator(".toast.success", { hasText: /AEDi folder published|up to date|unchanged/i }).last().waitFor({ timeout: 20000 });
   const mlReport = await invoke("publish_ml_folder");
   if (!mlReport.folder || !fs.existsSync(path.join(mlReport.folder, "INDEX.json"))) throw new Error(`ML folder INDEX.json missing at ${mlReport.folder}`);
   if (!fs.existsSync(path.join(mlReport.folder, "vectors.jsonl"))) throw new Error("vectors.jsonl missing from ML folder");
   if (!fs.existsSync(path.join(mlReport.folder, "memories.json"))) throw new Error("memories.json missing from ML folder");
-  for (const name of ["profile.json", "USER_PROFILE.md", "engagement.json", "ENGAGEMENT.md", "ways.json", "WAYS.md"]) {
+  for (const name of ["profile.json", "USER_PROFILE.md", "engagement.json", "ENGAGEMENT.md", "ways.json", "WAYS.md", "README.md", "BREADCRUMBS.md", "breadcrumbs.json"]) {
     if (!fs.existsSync(path.join(mlReport.folder, name))) throw new Error(`${name} missing from ML folder`);
   }
   const profileDoc = JSON.parse(fs.readFileSync(path.join(mlReport.folder, "profile.json"), "utf8"));
@@ -581,9 +581,11 @@ await step("encrypted export/import and wrong passphrase rejection", async () =>
 
 // 10. Lock/unlock + dark theme
 await step("lock, wrong passphrase rejection, device-key unlock and dark theme", async () => {
-  await page.locator(".side-edge-tab").click();
-  await page.locator(".sidebar.open").getByRole("button", { name: /Lock vault/i }).click();
-  await page.getByText("Unlock Ionity Fusion").waitFor({ timeout: 10000 });
+  // Lock screen is optional and off by default; enable it for this check, then reload so the app
+  // starts at the optional lock screen instead of landing straight inside the app.
+  await invoke("update_preferences", { prefs: { lock_screen_enabled: true } });
+  await page.reload({ waitUntil: "load" });
+  await page.getByText("Unlock Ionity Fusion").waitFor({ timeout: 15000 });
   await wait(400);
   await shot("28-lock-screen.png");
   await page.getByRole("button", { name: /Use a passphrase instead/i }).click();
@@ -594,6 +596,8 @@ await step("lock, wrong passphrase rejection, device-key unlock and dark theme",
   await page.getByText(/Good (morning|afternoon|evening)/).waitFor({ timeout: 25000 });
   await wait(1400);
   await shot("29-home-after-unlock.png");
+  // Turn the optional lock screen back off so the app lands in the app itself again.
+  await invoke("update_preferences", { prefs: { lock_screen_enabled: false } });
   await nav("Settings");
   await page.locator(".section-card", { hasText: "Appearance" }).getByRole("button", { name: "Dark", exact: true }).click();
   await wait(700);
