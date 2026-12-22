@@ -89,6 +89,7 @@ export interface Settings {
   aedi_runs_per_hour: number;
   agent_permission_mode: "strict" | "balanced" | "speedy" | string;
   agent_read_downloads: boolean;
+  aedi_sight_enabled: boolean;
 }
 
 export interface Bootstrap {
@@ -714,6 +715,7 @@ export interface PreferencesInput {
   auto_delegate?: boolean;
   autopilot?: boolean;
   lock_screen_enabled?: boolean;
+  aedi_sight_enabled?: boolean;
 }
 
 export interface AutoSetupResult {

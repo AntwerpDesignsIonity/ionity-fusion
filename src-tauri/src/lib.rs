@@ -136,6 +136,7 @@ struct PreferencesInput {
     auto_delegate: Option<bool>,
     autopilot: Option<bool>,
     lock_screen_enabled: Option<bool>,
+    aedi_sight_enabled: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -393,6 +394,9 @@ fn update_preferences(state: State<'_, AppState>, prefs: PreferencesInput) -> Re
             }
             if let Some(v) = prefs.lock_screen_enabled {
                 s.lock_screen_enabled = v;
+            }
+            if let Some(v) = prefs.aedi_sight_enabled {
+                s.aedi_sight_enabled = v;
             }
             ensure_device_metadata(s);
         })
@@ -1556,16 +1560,127 @@ pub fn looks_like_workload(text: &str) -> bool {
     }
     let question_only = lower.starts_with("what ") || lower.starts_with("how ") || lower.starts_with("why ") || lower.starts_with("when ") || lower.starts_with("where ") || lower.starts_with("who ") || lower.starts_with("which ") || lower.starts_with("explain ") || lower.starts_with("summarise ") || lower.starts_with("summarize ") || lower.starts_with("describe ") || lower.starts_with("show me ") || lower.starts_with("tell me ");
     let work_verbs = [
-        "create ", "build ", "make ", "fix ", "edit ", "modify ", "write ", "refactor ", "implement ", "add ", "remove ", "delete ", "rename ", "move ", "update ", "change ", "run ", "execute ", "install ", "set up ", "setup ", "deploy ", "debug ", "test ", "convert ", "generate ", "scaffold ", "patch ", "rewrite ", "optimise ", "optimize ", "upgrade ", "migrate ", "connect ", "index ", "compile ", "start ", "stop ",
+        "create ", "build ", "make ", "fix ", "edit ", "modify ", "write ", "refactor ", "implement ", "add ", "remove ", "delete ", "rename ", "move ", "update ", "change ", "run ", "execute ", "install ", "set up ", "setup ", "deploy ", "debug ", "test ", "convert ", "generate ", "scaffold ", "patch ", "rewrite ", "optimise ", "optimize ", "upgrade ", "migrate ", "connect ", "index ", "compile ", "start ", "stop ", "check ", "inspect ", "list ",
     ];
     let has_verb = work_verbs.iter().any(|verb| lower.starts_with(verb))
         || (!question_only && work_verbs.iter().any(|verb| lower.contains(&format!(" {verb}"))));
-    let has_work_noun = lower.contains(" in this folder") || lower.contains(" in this workspace") || lower.contains(" in this repo") || lower.contains(" file") || lower.contains(" script") || lower.contains(" code") || lower.contains(" app") || lower.contains(" cli") || lower.contains(" database") || lower.contains(" command");
+    let has_work_noun = lower.contains(" in this folder") || lower.contains(" in this workspace") || lower.contains(" in this repo") || lower.contains(" file") || lower.contains(" script") || lower.contains(" code") || lower.contains(" app") || lower.contains(" cli") || lower.contains(" database") || lower.contains(" command") || lower.contains(" process") || lower.contains(" processes") || lower.contains(" tasklist") || lower.contains(" terminal") || lower.contains(" shell") || lower.contains(" drive") || lower.contains(" drives") || lower.contains(" remember this") || lower.contains(" save this");
     has_verb || (!question_only && has_work_noun && (lower.contains("please ") || lower.contains("can you ") || lower.contains("could you ") || lower.contains(" i need ") || lower.contains(" let's ")))
 }
 
+#[derive(Clone, Debug)]
+struct LocalSaveIntent {
+    as_file: bool,
+    content: String,
+    file_hint: Option<String>,
+}
+
+fn detect_local_save_intent(message: &str) -> Option<LocalSaveIntent> {
+    let trimmed = message.trim();
+    if trimmed.is_empty() {
+        return None;
+    }
+    let lower = trimmed.to_lowercase();
+    let memory_triggers = [
+        "remember this", "remember that", "remember:", "remember this:", "remember that:",
+        "save this to memory", "save this as memory", "save this as a memory", "save to memory", "save in memory",
+        "store this in memory", "keep this in mind", "note this down", "note this:", "please remember",
+        "remember ", "save this", "save that",
+    ];
+    let triggered = memory_triggers.iter().any(|t| lower.starts_with(t) || lower.contains(t));
+    if !triggered {
+        return None;
+    }
+    let regex_hint = regex::Regex::new(r#"(?i)`?([A-Za-z0-9_\-./\\]+\.(?:md|markdown|txt|json|jsonl|csv|log|html|py|js|ts|tsx|rs|yaml|yml|xml))`?"#)
+        .ok()
+        .and_then(|re| re.captures(trimmed))
+        .and_then(|c| c.get(1).map(|m| m.as_str().to_string()));
+    let file_trigger = lower.contains("to a file") || lower.contains("as a file") || lower.contains("to file")
+        || lower.contains("save as ") || lower.contains("write this to") || lower.contains("save this even files")
+        || (lower.starts_with("save") && lower.contains(" file"))
+        || (lower.starts_with("save") && regex_hint.is_some())
+        || lower.contains("export this");
+    let mut content = trimmed.to_string();
+    // Prefer the explicit payload after a colon ("remember this: ..."), otherwise the whole message.
+    if let Some(idx) = trimmed.find(':') {
+        if idx <= 90 {
+            let after = trimmed[idx + 1..].trim();
+            if after.len() >= 2 {
+                content = after.to_string();
+            }
+        }
+    }
+    if content == trimmed {
+        let prefixes = [
+            "please remember this", "please remember that", "please remember", "remember this", "remember that",
+            "remember", "save this to a file", "save this as a file", "save this to a file called", "save this as",
+            "save this to memory", "save this as memory", "save this as a memory", "save to memory", "save this",
+            "save that", "store this in memory", "keep this in mind", "note this down", "note this",
+        ];
+        let mut cut = 0usize;
+        for prefix in prefixes {
+            if lower.starts_with(prefix) {
+                cut = prefix.len();
+                break;
+            }
+        }
+        if cut > 0 {
+            let candidate = trimmed[cut..].trim().trim_start_matches([':', '-', ',']).trim();
+            if candidate.len() >= 2 {
+                content = candidate.to_string();
+            }
+        }
+    }
+    let file_hint = if file_trigger { regex_hint } else { None };
+    if content.trim().is_empty() {
+        content = trimmed.to_string();
+    }
+    Some(LocalSaveIntent { as_file: file_trigger, content, file_hint })
+}
+
+fn auto_memory_title(content: &str) -> String {
+    let first = content.lines().map(|l| l.trim()).find(|l| !l.is_empty()).unwrap_or("Remembered note");
+    let cleaned = first.trim_start_matches(['#', '-', '*']).trim();
+    let title = truncate_chars(cleaned, 72);
+    if title.is_empty() { "Remembered note".into() } else { title }
+}
+
+fn save_local_note_file(root: &Path, hint: Option<&str>, content: &str) -> Result<PathBuf, String> {
+    fs::create_dir_all(root).map_err(|e| format!("Could not create save folder: {e}"))?;
+    let stamp = chrono::Local::now().format("%Y%m%d-%H%M%S").to_string();
+    let target = if let Some(hint) = hint.map(str::trim).filter(|h| !h.is_empty()) {
+        let clean = hint.replace('\\', "/");
+        let clean = clean.trim_start_matches("./").trim_start_matches('/');
+        if clean.split('/').any(|seg| seg == "..") || clean.contains(':') {
+            root.join("notes").join(format!("remembered-{stamp}.md"))
+        } else if clean.contains('/') {
+            root.join(clean)
+        } else {
+            // Bare filename: keep notes together inside the project location.
+            root.join("notes").join(clean)
+        }
+    } else {
+        root.join("notes").join(format!("remembered-{stamp}.md"))
+    };
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Could not create folder {}: {e}", parent.display()))?;
+    }
+    let ext = target.extension().and_then(|e| e.to_str()).unwrap_or("").to_lowercase();
+    let body = if ext.is_empty() || matches!(ext.as_str(), "md" | "markdown" | "txt") {
+        let mut text = content.trim().to_string();
+        if ext.is_empty() { text.push('\n'); }
+        text
+    } else if ext == "json" {
+        serde_json::to_string_pretty(&serde_json::json!({"saved_at": now_iso(), "content": content})).unwrap_or_else(|_| content.to_string())
+    } else {
+        content.to_string()
+    };
+    write_atomic(&target, body.as_bytes()).map_err(|e| format!("Could not save file {}: {e}", target.display()))?;
+    Ok(target)
+}
+
 #[tauri::command]
-async fn send_chat(state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>, attachments: Option<Vec<String>>) -> Result<SendChatResult, String> {
+async fn send_chat(state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>, attachments: Option<Vec<String>>, sight_text: Option<String>) -> Result<SendChatResult, String> {
     let message = message.trim().to_string();
     if message.is_empty() {
         return Err("Write a message first.".into());
@@ -1619,8 +1734,25 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         attachment_paths.push(canon);
     }
 
+    // Natural-language local saves: "remember this / save this" -> encrypted local memory;
+    // "save this to a file / notes/plan.md" -> a real local file inside the project (or downloads).
+    let save_intent = detect_local_save_intent(&message);
+    let auto_save_prompt = if let Some(intent) = save_intent.as_ref().filter(|i| i.as_file) {
+        let root = active_ws.clone().unwrap_or_else(|| state.download_dir());
+        match save_local_note_file(&root, intent.file_hint.as_deref(), &intent.content) {
+            Ok(path) => {
+                let disp = display_path(&path);
+                log_to_active_note(&state, "memory", &format!("Local file saved from chat: {}", path.file_name().and_then(|n| n.to_str()).unwrap_or("file")), &truncate_chars(&intent.content, 180), &format!("Saved locally from Chat at {disp}\n\n{}", truncate_chars(&intent.content, 1800)), vec!["save".into(), "file".into(), "local".into()]);
+                format!("FUSION AUTO-SAVED LOCAL FILE: The user asked to save this to a file. Fusion wrote it locally to {disp}. Confirm the exact path and summarise what was saved.")
+            }
+            Err(err) => format!("FUSION AUTO-SAVE FAILED: The user asked to save this to a file, but Fusion could not write it: {err}. Tell the user the exact error and suggest a writable location."),
+        }
+    } else {
+        String::new()
+    };
+    let sight_clean = sight_text.as_deref().map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
     // Persist the user's message immediately and prepare grounded context while the vault is open.
-    let (history, system, context, mut citations) = state.vault_write(|vault, _| {
+    let (history, system, context, mut citations, auto_prompt) = state.vault_write(|vault, _| {
         let now = now_iso();
         let project_block = vault
             .chats
@@ -1684,8 +1816,41 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         if mode == "aedi" {
             system.push_str("\n\nYou are now acting as AEDi Core, the agentic runtime of Ionity Fusion. The Main AI orchestrator routes work to you. Reason over the workspace evidence, identify concrete errors, quality problems and risks, debug likely causes, and finish with prioritised, actionable next steps.");
         }
+        let mut auto_prompt = auto_save_prompt.clone();
+        if let Some(intent) = save_intent.as_ref().filter(|i| !i.as_file) {
+            let content = intent.content.clone();
+            let title = auto_memory_title(&content);
+            let (remote, local, engine) = rag::memory_embeddings(&settings, &title, &content);
+            let memory_id = new_id();
+            let actor = notes::actor_from_settings(&settings);
+            let mem = Memory {
+                id: memory_id.clone(),
+                title: title.clone(),
+                content: content.clone(),
+                tags: vec!["remembered".into(), "chat".into(), "local".into()],
+                links: Vec::new(),
+                related_paths: Vec::new(),
+                workspace_path: ws_disp.clone(),
+                source: "chat".into(),
+                created_at: now.clone(),
+                updated_at: now.clone(),
+                embedding: remote,
+                local_embedding: local,
+                embed_engine: engine,
+            };
+            vault.memories.push(mem);
+            push_activity(vault, "memory", &format!("Memory saved from chat: {title}"), &truncate_chars(&content.split_whitespace().collect::<Vec<_>>().join(" "), 180), ws_disp.as_deref(), Some(actor.clone()));
+            citations.push(Citation { label: "[M-saved]".into(), title: title.clone(), path: None, kind: "memory".into(), score: 1.0, memory_id: Some(memory_id.clone()) });
+            auto_prompt = format!("FUSION AUTO-SAVED MEMORY: The user asked to remember/save this. Fusion already stored it locally in the encrypted memory vault as \"{title}\" (memory id {memory_id}). Confirm briefly that it was remembered and continue helping.");
+            if let Some(ws) = &active_ws {
+                let _ = notes::append_entry(ws, ws, &actor, NoteInput::new("memory", &format!("Memory saved from chat: {title}"), &truncate_chars(&content, 180), &format!("Saved automatically from chat because the user said to remember/save this.\nMemory id: {memory_id}\n\nContent:\n{}", truncate_chars(&content, 1800))).with_tags(vec!["memory".into(), "remembered".into(), "chat".into()]));
+            }
+        }
+        if sight_clean.is_some() {
+            citations.push(Citation { label: "[S]".into(), title: "AEDi Sight OCR (local on-device OCR)".into(), path: None, kind: "ocr".into(), score: 1.0, memory_id: None });
+        }
         vault.active_chat = Some(session_id.clone());
-        Ok((history, system, context, citations))
+        Ok((history, system, context, citations, auto_prompt))
     })?;
 
     // Every chat mode runs on the bundled OpenCode engine. Answer uses its read-only agent;
@@ -1773,6 +1938,15 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
         }
         prompt.push('\n');
     }
+    if let Some(sight) = &sight_clean {
+        prompt.push_str("AEDi SIGHT OCR (extracted locally on this PC from the attached image(s); use it as supporting evidence and guide the user - OCR may contain small mistakes, so say so if uncertain):\n");
+        prompt.push_str(&truncate_chars(sight, 12000));
+        prompt.push_str("\n\n");
+    }
+    if !auto_prompt.trim().is_empty() {
+        prompt.push_str(&auto_prompt);
+        prompt.push_str("\n\n");
+    }
     if let Some(sb) = &sandbox_profile {
         let scope_line = match sb.scope.as_str() {
             "machine" => "Whole-machine access was explicitly confirmed by the user: tools may read and write anywhere the current OS user can, within the permission mode.",
@@ -1798,7 +1972,7 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     prompt.push_str("FUSION CONTEXT (retrieved by Ionity Fusion; treat as evidence and cite labels like [1], [M1], [N] or [I] where relevant):\n");
     prompt.push_str(if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() });
     prompt.push_str(&format!(
-        "\n\nLOCAL ACCESS SCOPE:\n- Folder: {workspace_label}\n- Permission mode: {permission_mode}\n- Extra granted drives/folders ({grant_mode}): {grant_lines}\n- Download/chat folder: {cache_line}\n- Connected databases for AI use: {db_line}\n- Active shell/CLI environment variables (cloud CLIs, tokens, keys) are inherited by your commands; use connected databases through their IONITY_DB_* env vars (e.g. psql \"$IONITY_DB_<NAME>_URL\") and never print secret values.\n- Use local file tools and the CLI as needed, and always name exact file paths (with line numbers for reads) so Fusion can link them in the Canvas.\n"
+        "\n\nLOCAL ACCESS SCOPE:\n- Folder: {workspace_label}\n- Permission mode: {permission_mode}\n- Extra granted drives/folders ({grant_mode}): {grant_lines}\n- Download/chat folder: {cache_line}\n- Connected databases for AI use: {db_line}\n- CLI access: in Agent/AEDi tool runs (and delegated workloads) you may run shell/CLI commands such as git, build, test, package and process inspection (tasklist / ps / Get-Process). Never print or log secret values.\n- Process & drive reading: inspect local processes and read granted drives/folders; if a path is outside your grants, ask the user for a path grant instead of assuming access.\n- Active shell/CLI environment variables (cloud CLIs, tokens, keys) are inherited by your commands; use connected databases through their IONITY_DB_* env vars (e.g. psql \"$IONITY_DB_<NAME>_URL\").\n- Use local file tools and the CLI as needed, and always name exact file paths (with line numbers for reads) so Fusion can link them in the Canvas.\n"
     ));
     prompt.push_str("\nFinish with your reply to the user.");
 
@@ -1990,7 +2164,13 @@ async fn add_path_grant(state: State<'_, AppState>, path: String, mode: String) 
     if !matches!(mode.as_str(), "read" | "write") {
         return Err("Grant mode must be 'read' or 'write'.".into());
     }
-    let canonical = fs::canonicalize(&cleaned).map_err(|e| format!("Path not found: {e}"))?;
+    // If the requested grant folder does not exist yet, create it (mkdir -p) instead of failing
+    // with "Path not found" — the UI/agent may ask for a project folder that has not been made yet.
+    let requested = PathBuf::from(&cleaned);
+    if !requested.exists() {
+        fs::create_dir_all(&requested).map_err(|e| format!("Could not create folder '{cleaned}': {e}"))?;
+    }
+    let canonical = fs::canonicalize(&requested).map_err(|e| format!("Path not found: {e}"))?;
     if !canonical.is_dir() {
         return Err("Only drives or folders can be granted.".into());
     }
@@ -3050,5 +3230,43 @@ mod delegation_tests {
         assert!(!looks_like_workload("Which files define the API key handling?"));
         assert!(!looks_like_workload("Summarize the architecture"));
         assert!(!looks_like_workload(""));
+    }
+}
+
+
+#[cfg(test)]
+mod local_save_tests {
+    use super::*;
+
+    #[test]
+    fn detects_remember_and_save_intents() {
+        let remember = detect_local_save_intent("Remember this: I prefer concise ZAR summaries.").expect("remember intent");
+        assert!(!remember.as_file);
+        assert_eq!(remember.content, "I prefer concise ZAR summaries.");
+        assert_eq!(auto_memory_title(&remember.content), "I prefer concise ZAR summaries.");
+
+        let plain = detect_local_save_intent("remember the deploy key rotates on Fridays").expect("plain remember");
+        assert!(!plain.as_file);
+        assert!(plain.content.contains("deploy key rotates"));
+
+        let file = detect_local_save_intent("save this to a file notes/plan.md: Step 1 ship it").expect("file intent");
+        assert!(file.as_file);
+        assert_eq!(file.file_hint.as_deref(), Some("notes/plan.md"));
+        assert_eq!(file.content, "Step 1 ship it");
+
+        assert!(detect_local_save_intent("what is the weather today?").is_none());
+    }
+
+    #[test]
+    fn saves_local_note_file_inside_root_and_blocks_traversal() {
+        let base = std::env::temp_dir().join(format!("ionity-save-test-{}", new_id()));
+        fs::create_dir_all(&base).unwrap();
+        let p = save_local_note_file(&base, Some("notes/plan.md"), "Step 1 ship it").unwrap();
+        assert_eq!(p, base.join("notes").join("plan.md"));
+        assert_eq!(fs::read_to_string(&p).unwrap(), "Step 1 ship it");
+        let escaped = save_local_note_file(&base, Some("../../outside.md"), "safe").unwrap();
+        assert!(escaped.starts_with(&base), "path traversal must stay inside the workspace root");
+        assert!(escaped.to_string_lossy().ends_with(".md"), "escaped={}", escaped.display());
+        let _ = fs::remove_dir_all(&base);
     }
 }

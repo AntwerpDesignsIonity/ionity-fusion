@@ -5,6 +5,7 @@ import { api } from "./lib/api";
 import type { Bootstrap, Dashboard, IndexReport, ViewId } from "./lib/types";
 import { basename, truncate } from "./lib/format";
 import { LockScreen, Onboarding } from "./components/Auth";
+import { StartGate } from "./components/StartGate";
 import { Sidebar, TitleBar } from "./components/Chrome";
 import { IonMenu } from "./components/icons";
 import { Dashboard as DashboardPage } from "./components/Dashboard";
@@ -46,6 +47,7 @@ export default function App() {
   const [bootError, setBootError] = useState("");
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [autoLandFailed, setAutoLandFailed] = useState(false);
+  const [gate, setGate] = useState<"checking" | "show" | "done">("checking");
   const [view, setView] = useState<ViewId>(() => {
     const saved = localStorage.getItem("fusion.view") as ViewId | null;
     if (saved === "memory") return "workspace";
@@ -107,6 +109,22 @@ export default function App() {
       return () => media.removeEventListener("change", apply);
     }
   }, [bootstrap]);
+
+  // First landing screen: Google/Firebase sign-in gate. Once signed in (or skipped for this
+  // session), Fusion lands inside the app. The vault itself is already unlocked with the device key.
+  useEffect(() => {
+    if (!bootstrap || bootstrap.first_run || bootstrap.locked || !dashboard) return;
+    try {
+      if (sessionStorage.getItem("fusion.gate.skip") === "1") { setGate("done"); return; }
+    } catch { /* sessionStorage unavailable */ }
+    let cancelled = false;
+    setGate("checking");
+    api.getCloudStatus()
+      .then((s) => { if (!cancelled) setGate(s.signed_in ? "done" : "show"); })
+      .catch(() => { if (!cancelled) setGate("show"); });
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bootstrap?.locked, bootstrap?.first_run, dashboard ? 1 : 0]);
 
   const refreshAll = useCallback(async () => {
     try {
@@ -461,6 +479,41 @@ export default function App() {
         />
         )}
         {legalDoc ? <LegalModal key={legalDoc} initialDoc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
+      </div>
+    );
+  }
+
+  if (gate !== "done") {
+    return (
+      <div className="app">
+        <TitleBar context={gate === "show" ? "Sign in" : "Opening Ionity Fusion"} />
+        {gate === "show" ? (
+          <StartGate
+            onDone={() => setGate("done")}
+            onSkip={() => {
+              try { sessionStorage.setItem("fusion.gate.skip", "1"); } catch { /* ignore */ }
+              setGate("done");
+            }}
+            onConfigure={() => {
+              try { sessionStorage.setItem("fusion.gate.skip", "1"); } catch { /* ignore */ }
+              setGate("done");
+              navigate("settings");
+            }}
+          />
+        ) : (
+          <div className="start-gate checking">
+            <div className="start-gate-glow" aria-hidden="true" />
+            <div className="start-gate-card">
+              <div className="start-gate-lock" aria-hidden="true">
+                <svg viewBox="0 0 120 136" width="108" height="122">
+                  <path d="M34 58V42a26 26 0 0 1 52 0v16" fill="none" stroke="currentColor" strokeWidth="10" strokeLinecap="round" />
+                  <rect x="20" y="56" width="80" height="66" rx="16" fill="currentColor" />
+                </svg>
+              </div>
+              <div className="row gap-8 muted" style={{ justifyContent: "center", marginTop: 14 }}><span className="spinner" /> Preparing your workspace…</div>
+            </div>
+          </div>
+        )}
       </div>
     );
   }

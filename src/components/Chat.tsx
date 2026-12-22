@@ -38,6 +38,7 @@ import {
 import { api } from "../lib/api";
 import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity } from "../lib/types";
 import { basename, cls, formatTime, relativeTime, truncate } from "../lib/format";
+import { aediSightOcr, isImagePath } from "../lib/ocr";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
 import { IonAedi, IonAgent, IonSandbox, IonSpark } from "./icons";
 import { Markdown, Modal, Spinner, useToast } from "./ui";
@@ -663,7 +664,30 @@ export function Chat({
       messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode: modeNow, tools: [], attachments: outgoingAttachments }],
     } : c));
     try {
-      const result = await api.sendChat(activeId, text, modeNow, useRag, approved, outgoingAttachments);
+      // AEDi Sight: optional, off by default. When enabled, small on-device OCR reads attached
+      // images locally and passes the text to the AI as supporting evidence. Nothing is uploaded.
+      let sightText: string | null = null;
+      if (bootstrap.settings.aedi_sight_enabled) {
+        const imagePaths = outgoingAttachments.filter(isImagePath);
+        if (imagePaths.length) {
+          toast("info", `AEDi Sight is reading ${imagePaths.length} image${imagePaths.length === 1 ? "" : "s"} locally (OCR) to guide the AI…`);
+          const parts: string[] = [];
+          for (const imagePath of imagePaths) {
+            try {
+              const view = await api.readLocalFile(imagePath);
+              if (view.data_url) {
+                const extracted = await aediSightOcr(view.data_url);
+                if (extracted.trim()) parts.push(`--- ${basename(imagePath)} ---\n${extracted.trim()}`);
+              }
+            } catch (sightErr) {
+              console.warn("AEDi Sight OCR failed for", imagePath, sightErr);
+            }
+          }
+          if (parts.length) sightText = parts.join("\n\n");
+          else toast("info", "AEDi Sight finished but found no readable text in the image(s).");
+        }
+      }
+      const result = await api.sendChat(activeId, text, modeNow, useRag, approved, outgoingAttachments, sightText);
       setChats((prev) => sortChats([result.session, ...prev.filter((c) => c.id !== result.session.id)]));
       if (result.delegated) {
         toast("info", "Main AI handed this workload to the Agent (secondary AI) with the shared thread context.");
@@ -1183,6 +1207,7 @@ export function Chat({
                 <button type="button" className="tool-toggle" onClick={() => void attachFiles()} disabled={sending || loading} title="Attach local files for this turn (passed to the OpenCode engine with --file; workspace, granted folders and downloads only)">
                   <Paperclip size={13} /> Attach{attachments.length ? ` (${attachments.length})` : ""}
                 </button>
+                {bootstrap.settings.aedi_sight_enabled ? <span className="badge badge-blue" title="AEDi Sight local OCR is on: attached images are read on this PC to guide the AI">AEDi Sight OCR on</span> : null}
                 {mode !== "answer" && bootstrap.settings.auto_approve_agent ? <span className="badge badge-amber">Tools auto-approved</span> : null}
                 <span className="grow" />
                 <button type="button" className="btn btn-primary btn-sm" onClick={() => void send()} disabled={sending || !message.trim() || loading}>

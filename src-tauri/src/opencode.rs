@@ -866,6 +866,20 @@ fn append_permission_rules(config: &mut Value, roots: &[(String, bool)]) {
     }
 }
 
+/// Allow the local shell/CLI tool for an approved Agent/AEDi turn, including process inspection
+/// commands. The prompt still forbids printing secrets; Strict mode never receives these rules.
+fn append_shell_rules(config: &mut Value) {
+    let rules = vec![
+        json!({"action": "bash", "resource": "*", "effect": "allow"}),
+        json!({"action": "shell", "resource": "*", "effect": "allow"}),
+    ];
+    if let Some(arr) = config.get_mut("permissions").and_then(|v| v.as_array_mut()) {
+        arr.extend(rules);
+    } else if let Value::Object(map) = config {
+        map.insert("permissions".into(), Value::Array(rules));
+    }
+}
+
 /// Whole-machine scope (explicitly confirmed by the user): allow external directory access and
 /// tool use anywhere the current OS user can reach. Still governed by the permission mode/--auto.
 fn append_machine_rules(config: &mut Value) {
@@ -985,6 +999,12 @@ pub fn run_chat(
         perm_roots.push((perm_root_string(&dl), !read_only));
     }
     append_permission_rules(&mut config, &perm_roots);
+    if !read_only && auto_approve {
+        // Approved Agent/AEDi turns (Balanced/Speedy or delegated workloads) may use the local
+        // shell/CLI, git/build/test tools and process inspection (tasklist/ps). Strict turns keep
+        // the default ask rules.
+        append_shell_rules(&mut config);
+    }
     if crate::sandbox::machine_scope_active(state) {
         append_machine_rules(&mut config);
     }

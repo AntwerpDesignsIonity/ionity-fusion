@@ -79,6 +79,17 @@ await step("onboarding and vault creation", async () => {
   }
   await page.check("#accept-legal");
   await page.getByRole("button", { name: /Create vault & enter Fusion/i }).click();
+  await wait(1000);
+  // First landing gate: lock + Google button. In QA (no Google/Firebase credentials configured)
+  // click Google to reveal the offline fallback, then continue without Google.
+  const gateGoogle = page.locator(".start-gate-google");
+  if (await gateGoogle.count()) {
+    await gateGoogle.click();
+    await wait(500);
+    const offline = page.getByRole("button", { name: /Continue without Google/i });
+    if (await offline.count()) await offline.click();
+    await wait(1200);
+  }
   await page.getByText(/Good (morning|afternoon|evening)/).waitFor({ timeout: 30000 });
   await wait(900);
   await shot("02-home-new.png");

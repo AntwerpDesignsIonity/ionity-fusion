@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: LicenseRef-CP-ionity
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
   Check,
   CircleAlert,
@@ -25,6 +26,7 @@ import { IonSandbox } from "./icons";
 
 const COPY_GROUPS = [
   { id: "os_env", label: "Operating system environment", detail: "All environment variables from this PC (secret values included, encrypted)." },
+  { id: "security", label: "Security & signing credentials", detail: "Additional token, secret, password, certificate, signing and encryption variables not covered by the groups below (encrypted, never shown raw)." },
   { id: "cli_providers", label: "CLI Providers", detail: "Validated CLI Provider credentials (GH_TOKEN, CLOUDFLARE_API_TOKEN, GODADDY_*, …)." },
   { id: "databases", label: "Database profiles", detail: "DSNs from Environment · Databases, injected as IONITY_DB_<NAME>_URL." },
   { id: "ai_providers", label: "AI provider keys", detail: "API keys from Connections · AI Providers for Agent runs." },
@@ -138,6 +140,26 @@ export function SandboxPage({
 
   const toggleGroup = (id: string) => {
     setEditor((prev) => prev ? { ...prev, copyGroups: prev.copyGroups.includes(id) ? prev.copyGroups.filter((g) => g !== id) : [...prev.copyGroups, id] } : prev);
+  };
+
+  const browseRoot = async () => {
+    if (!editor) return;
+    try {
+      const picked = await open({ title: "Choose sandbox root folder", directory: true, multiple: false, defaultPath: editor.rootPath.trim() || undefined });
+      if (typeof picked === "string" && picked) setEditor({ ...editor, rootPath: picked });
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const browseExtraFolder = async (idx: number) => {
+    if (!editor) return;
+    try {
+      const picked = await open({ title: "Choose an extra folder for this sandbox", directory: true, multiple: false, defaultPath: editor.extraFolders[idx]?.path || undefined });
+      if (typeof picked === "string" && picked) updateFolder(idx, { path: picked });
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
   };
 
   const updateFolder = (idx: number, patch: Partial<SandboxFolderGrant>) => {
@@ -307,7 +329,7 @@ export function SandboxPage({
         <div className="card card-pad sb-empty">
           <div className="sb-empty-icon"><IonSandbox size={26} /></div>
           <b>No sandbox yet</b>
-          <p className="small muted">A sandbox gives the Agent a clean folder with a copied environment (OS vars, CLI Providers, databases, AI keys) and an access scope you control. Start from a template, then activate it from Chat.</p>
+          <p className="small muted">A sandbox gives the Agent a clean folder with a copied environment (OS vars, Security & signing credentials, CLI Providers, databases, AI keys) and an access scope you control. Start from a template, then activate it from Chat.</p>
           <button type="button" className="btn btn-primary" onClick={openNew}><Plus size={15} /> Create your first sandbox</button>
         </div>
       ) : null}
@@ -378,7 +400,7 @@ export function SandboxPage({
 
       <div className="banner info mt-14">
         <ShieldCheck size={16} />
-        <span><b>Permissions &amp; privacy.</b> Copying all environments includes secret values — they are stored encrypted in your AES-256-GCM vault, shown only as variable names, and injected into Agent/CLI child processes as environment variables. Whole-machine scope requires explicit confirmation every time it is turned on and is recorded in your activity log. Files on disk are kept when a sandbox profile is deleted.</span>
+        <span><b>Permissions &amp; privacy.</b> Copying all environments (including the Security & signing credentials group) includes secret values — they are stored encrypted in your AES-256-GCM vault, shown only as variable names, and injected into Agent/CLI child processes as environment variables. Missing root folders are created automatically (mkdir) on save/activate, and the always-on WIPO + GDPR/POPIA guardrails apply to every Agent run. Whole-machine scope requires explicit confirmation every time it is turned on and is recorded in your activity log. Files on disk are kept when a sandbox profile is deleted.</span>
       </div>
 
       {editor ? (
@@ -406,7 +428,11 @@ export function SandboxPage({
               </div>
               <div className="field">
                 <label className="field-label" htmlFor="sb-root">Root folder <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></label>
-                <input id="sb-root" className="input mono" style={{ fontSize: 12 }} value={editor.rootPath} onChange={(e) => setEditor({ ...editor, rootPath: e.target.value })} placeholder="Default: <app data>/sandboxes/<name>" disabled={saving} />
+                <div className="row gap-6">
+                  <input id="sb-root" className="input mono grow" style={{ fontSize: 12 }} value={editor.rootPath} onChange={(e) => setEditor({ ...editor, rootPath: e.target.value })} placeholder="Default: <app data>/sandboxes/<name>" disabled={saving} />
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={() => void browseRoot()} disabled={saving} title="Browse for a folder"><FolderOpen size={14} /> Browse…</button>
+                </div>
+                <div className="field-hint">Choose any folder as the sandbox root, or leave empty for the default. Missing folders are created automatically (mkdir) when you save or activate.</div>
               </div>
             </div>
 
@@ -469,6 +495,7 @@ export function SandboxPage({
                   {editor.extraFolders.map((folder, idx) => (
                     <div className="row gap-6 mt-6" key={idx}>
                       <input className="input mono grow" style={{ fontSize: 12 }} value={folder.path} onChange={(e) => updateFolder(idx, { path: e.target.value })} placeholder="C:\Projects\client-a or /home/me/project" disabled={saving} />
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => void browseExtraFolder(idx)} disabled={saving} title="Browse for a folder"><FolderOpen size={13} /> Browse…</button>
                       <select className="select" style={{ width: 130 }} value={folder.mode} onChange={(e) => updateFolder(idx, { mode: e.target.value })} disabled={saving}>
                         <option value="read">Read only</option>
                         <option value="write">Read + write</option>

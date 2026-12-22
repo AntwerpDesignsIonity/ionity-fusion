@@ -161,6 +161,9 @@ pub struct Settings {
     pub agent_permission_mode: String,
     /// Allow agent runs read-only visibility of the download/cache folder (logged for safety).
     pub agent_read_downloads: bool,
+    /// AEDi Sight: optional lightweight on-device OCR (Tesseract, ~17 MB, English) that reads
+    /// attached/pasted images locally and guides Main AI. Off by default; nothing leaves this PC.
+    pub aedi_sight_enabled: bool,
 }
 
 impl Default for Settings {
@@ -192,6 +195,7 @@ impl Default for Settings {
             aedi_runs_per_hour: 6,
             agent_permission_mode: "balanced".into(),
             agent_read_downloads: true,
+            aedi_sight_enabled: false,
         }
     }
 }

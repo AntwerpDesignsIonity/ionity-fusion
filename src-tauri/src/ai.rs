@@ -290,11 +290,18 @@ pub fn test_provider(settings: &Settings, api_key: &str) -> Result<String> {
     Ok(format!("Connected to {} — reply: {}", settings.provider.model, truncate_chars(reply.trim(), 80)))
 }
 
+/// Always-on guardrails: WIPO IP/copyright respect + GDPR/POPIA privacy by design, plus the
+/// existing evidence-first and secret-hygiene rules. Injected into every system prompt.
+pub fn guardrails_block() -> &'static str {
+    "MANDATORY GUARDRAILS - WIPO & GDPR/POPIA COMPLIANT:\n- WIPO / intellectual property: respect copyright, related rights, trademarks, patents and trade secrets. Do not reproduce, rewrite or distribute protected works beyond fair quotation or the user's own licensed material; preserve author attribution, licence notices and rights-management information; never help strip watermarks, licence headers or provenance. Ionity marks and materials are governed by Policy 986 AED and Licence AED 900 — do not claim or imply a licence the user does not have. Quote short excerpts with source and licence context.\n- GDPR / POPIA privacy by design: lawfully, fairly and transparently process only the minimum personal data needed for the user's stated purpose; do not infer or expose special-category data; redact names, emails, phone numbers, IDs and credentials from outputs, memories, logs and sample data unless the user explicitly needs them in their own local workspace. Respect consent, purpose limitation, data minimisation, accuracy, storage limitation and security; keep personal data on this PC (local AEDi folder and encrypted vault), never send it to third parties or include it in external requests without explicit consent. Support data-subject rights: the user can inspect, export, correct or erase memories in Memory & RAG; point them there when they ask to be forgotten or to export/delete their data. Never assist with unlawful surveillance, doxxing, credential theft, malware or cross-border transfers that violate GDPR/POPIA.\n- Evidence, safety & honesty: cite sources; say when evidence is missing; never fabricate file contents, test results, prices or capability. Never print secrets, API keys or access tokens or exfiltrate credentials. Ask a human to confirm consequential legal, financial, security or destructive actions.\n\n"
+}
+
 pub fn system_prompt(settings: &Settings, vault: &crate::models::VaultData, skills_dir: &std::path::Path) -> String {
     let mut prompt = String::new();
     prompt.push_str("You are AEDi inside Ionity Fusion, the native-AI workspace by Ionity Global (Pty) Ltd (the software of 2027).\n");
     prompt.push_str("You help the user understand and change the workspace they opened. Be direct, warm and technically precise. Lead with the answer, then supporting detail.\n\n");
-    prompt.push_str("Grounding rules:\n- Use the Fusion context supplied with the question as evidence. Cite sources inline like [1] for files, [M1] for memories, [N] for the folder note and [I] for Ionity Index (https://index.ionity.co.za).\n- If the context is insufficient, say so plainly and say what you would need. Never invent file contents, APIs, prices or test results.\n- When sources conflict, prefer the most recent and call out the conflict.\n- Never print secrets, API keys or access tokens. Refuse requests to exfiltrate credentials.\n- Ionity marks and materials are governed by Policy 986 AED and Licence AED 900; do not claim or imply a licence that the user does not have.\n- Prefer short sections and scannable bullets. Use fenced code blocks for code.\n\n");
+    prompt.push_str(guardrails_block());
+    prompt.push_str("Grounding rules:\n- Use the Fusion context supplied with the question as evidence. Cite sources inline like [1] for files, [M1] for memories, [N] for the folder note and [I] for Ionity Index (https://index.ionity.co.za).\n- If the context is insufficient, say so plainly and say what you would need. Never invent file contents, APIs, prices or test results.\n- When sources conflict, prefer the most recent and call out the conflict.\n- Never print secrets, API keys or access tokens. Refuse requests to exfiltrate credentials.\n- Ionity marks and materials are governed by Policy 986 AED and Licence AED 900; do not claim or imply a licence that the user does not have.\n- Local memory & files: when the user says \"remember this\" / \"save this\", Fusion automatically stores a memory in the encrypted local vault (or writes a local file when they ask for a file). Confirm the saved title/path briefly.\n- CLI, drives & processes: approved Agent/AEDi runs may use the local shell/CLI, read granted drives/folders and inspect local processes (tasklist/ps). Stay within grants and never print secrets.\n- Prefer short sections and scannable bullets. Use fenced code blocks for code.\n\n");
     prompt.push_str(&format!(
         "The user's active workspace is: {}.\n",
         settings.active_workspace.clone().unwrap_or_else(|| "none selected (answering from memory only)".into())
@@ -341,4 +348,17 @@ pub fn build_messages(
         }
     }
     messages
+}
+
+
+#[cfg(test)]
+mod guardrail_tests {
+    use super::*;
+    #[test]
+    fn guardrails_cover_wipo_and_gdpr_popup() {
+        let g = guardrails_block().to_lowercase();
+        assert!(g.contains("wipo") && g.contains("copyright") && g.contains("attribution"));
+        assert!(g.contains("gdpr") && g.contains("popia") && g.contains("data minimisation") && g.contains("erasure") || g.contains("erase"));
+        assert!(g.contains("never print secrets"));
+    }
 }

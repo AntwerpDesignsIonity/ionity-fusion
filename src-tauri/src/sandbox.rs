@@ -12,7 +12,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::State;
 
-pub const COPY_GROUPS: &[&str] = &["os_env", "cli_providers", "databases", "ai_providers"];
+pub const COPY_GROUPS: &[&str] = &["os_env", "security", "cli_providers", "databases", "ai_providers"];
 const SKIP_OS_ENV: &[&str] = &["OPENCODE_PASSWORD", "OPENCODE_CONFIG_CONTENT", "OPENCODE_CLIENT", "WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS"];
 
 fn slugify(name: &str) -> String {
@@ -141,9 +141,29 @@ fn ai_env_for_provider(provider_id: &str) -> Option<&'static str> {
     }
 }
 
+fn looks_like_security_env(name: &str) -> bool {
+    let upper = name.to_ascii_uppercase();
+    ["TOKEN", "SECRET", "PASSWORD", "PASSWD", "CERT", "PRIVATE_KEY", "SIGNING", "CREDENTIAL", "API_KEY", "ACCESS_KEY", "ENCRYPTION"]
+        .iter()
+        .any(|needle| upper.contains(needle))
+}
+
 fn capture_environment(state: &AppState, groups: &[String]) -> Result<BTreeMap<String, String>, String> {
     let mut env: BTreeMap<String, String> = BTreeMap::new();
     let has = |g: &str| groups.iter().any(|x| x == g);
+    if has("security") {
+        // Security & signing credentials: secret-like process variables (tokens, passwords,
+        // certificates, signing/encryption keys, credentials) beyond the specific CLI/AI/database
+        // groups. Values are encrypted in the vault snapshot and never printed.
+        for (k, v) in std::env::vars() {
+            if SKIP_OS_ENV.iter().any(|s| k.eq_ignore_ascii_case(s)) {
+                continue;
+            }
+            if looks_like_security_env(&k) && !env.contains_key(&k) {
+                env.insert(k, v);
+            }
+        }
+    }
     if has("os_env") {
         for (k, v) in std::env::vars() {
             if SKIP_OS_ENV.iter().any(|s| k.eq_ignore_ascii_case(s)) {
@@ -194,6 +214,8 @@ fn group_counts(copy_groups: &[String], env: &BTreeMap<String, String>) -> BTree
             *counts.entry("cli_providers".into()).or_default() += 1;
         } else if ai_keys.contains(&key.as_str()) {
             *counts.entry("ai_providers".into()).or_default() += 1;
+        } else if looks_like_security_env(key) {
+            *counts.entry("security".into()).or_default() += 1;
         } else if copy_groups.iter().any(|g| g == "os_env") {
             *counts.entry("os_env".into()).or_default() += 1;
         }
@@ -235,6 +257,15 @@ pub fn sandbox_view(profile: &SandboxProfile, active_id: Option<&str>) -> Sandbo
         _ => ("green", "Sandbox folder only - isolated from the rest of the machine"),
     };
     lines.push(SandboxStatusLine { label: "Access scope".into(), state: scope_state.into(), detail: scope_detail.into() });
+    lines.push(SandboxStatusLine {
+        label: "Security & guardrails".into(),
+        state: if scope == "machine" { "orange".into() } else { "green".into() },
+        detail: if scope == "machine" {
+            "Encrypted environment snapshot - WIPO & GDPR/POPIA guardrails active - whole-machine access confirmed".into()
+        } else {
+            "AES-256-GCM encrypted snapshot - WIPO & GDPR/POPIA guardrails active - explicit folder grants only".into()
+        },
+    });
     lines.push(SandboxStatusLine {
         label: "Activation".into(),
         state: if active { "green".into() } else { "orange".into() },
@@ -528,5 +559,31 @@ mod tests {
         let scope_line = view.status_lines.iter().find(|l| l.label == "Access scope").unwrap();
         assert_eq!(scope_line.state, "red");
         assert!(scope_line.detail.contains("Whole-machine"));
+    }
+}
+
+
+#[cfg(test)]
+mod security_group_tests {
+    use super::*;
+    #[test]
+    fn security_group_is_known_and_secret_like_vars_classified() {
+        assert!(COPY_GROUPS.contains(&"security"));
+        assert!(looks_like_security_env("MY_SIGNING_KEY"));
+        assert!(looks_like_security_env("SERVICE_SECRET"));
+        assert!(looks_like_security_env("TLS_CERT_PEM"));
+        assert!(!looks_like_security_env("PATH"));
+        let mut env = BTreeMap::new();
+        env.insert("MY_SIGNING_KEY".to_string(), "x".to_string());
+        env.insert("GH_TOKEN".to_string(), "x".to_string());
+        env.insert("OPENAI_API_KEY".to_string(), "x".to_string());
+        env.insert("IONITY_DB_MAIN_URL".to_string(), "x".to_string());
+        env.insert("SOME_PLAIN_VAR".to_string(), "x".to_string());
+        let counts = group_counts(&["os_env".into(), "security".into(), "cli_providers".into(), "databases".into(), "ai_providers".into()], &env);
+        assert_eq!(counts.get("security").copied().unwrap_or(0), 1);
+        assert_eq!(counts.get("cli_providers").copied().unwrap_or(0), 1);
+        assert_eq!(counts.get("ai_providers").copied().unwrap_or(0), 1);
+        assert_eq!(counts.get("databases").copied().unwrap_or(0), 1);
+        assert_eq!(counts.get("os_env").copied().unwrap_or(0), 1);
     }
 }

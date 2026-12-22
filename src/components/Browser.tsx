@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
   CheckCircle2,
+  CircleAlert,
   Cookie,
   ExternalLink,
   Globe,
@@ -81,6 +82,9 @@ export function BrowserPage({
   const [credApp, setCredApp] = useState<BrowserApp | null>(null);
   const [credValues, setCredValues] = useState<Record<string, string>>({});
   const [credBusy, setCredBusy] = useState(false);
+  const [batchBusy, setBatchBusy] = useState(false);
+  const [batchLog, setBatchLog] = useState<{ name: string; state: "pending" | "working" | "online" | "signin" | "needs_keys" | "needs_signin" | "failed"; note?: string }[]>([]);
+  const allApps = useMemo(() => APP_GROUPS.flatMap((g) => g.apps), []);
 
   const loadMcp = useCallback(async () => {
     try {
@@ -193,6 +197,75 @@ export function BrowserPage({
     }
   };
 
+  /** Automated connect-all: opens each platform in Fusion, creates/starts its MCP connector one by one,
+   *  and handles the OAuth/sign-in window for each. Platforms that need Google OAuth client keys are
+   *  flagged so you can add them once in MCP Tools. */
+  const connectAll = async () => {
+    if (batchBusy) return;
+    setBatchBusy(true);
+    setError("");
+    const sleep = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
+    const initial = allApps.map((app) => ({ name: app.name, state: "pending" as const }));
+    setBatchLog(initial);
+    const update = (name: string, patch: Partial<{ state: "pending" | "working" | "online" | "signin" | "needs_keys" | "needs_signin" | "failed"; note: string }>) => {
+      setBatchLog((prev) => prev.map((item) => item.name === name ? { ...item, ...patch } : item));
+    };
+    for (const app of allApps) {
+      const template = templateFor(app);
+      if (!template) {
+        update(app.name, { state: "failed", note: `MCP template '${app.mcp}' missing from catalog` });
+        continue;
+      }
+      update(app.name, { state: "working", note: "Starting connector and sign-in window…" });
+      setAiBusy(app.name);
+      try {
+        let instance = instancesFor(app)[0];
+        const alreadyOnline = instance?.status === "online";
+        if (!instance) {
+          if (template.fields.length > 0) {
+            // Google Workspace remote servers need a one-time Google OAuth Web client; open the
+            // platform so the user can sign in while Fusion marks what is still needed.
+            await api.openAppBrowser(app.url, `${app.name} — sign in`).catch(() => null);
+            update(app.name, { state: "needs_keys", note: "Add Google OAuth client ID/secret in Browser tile or MCP Tools, then reconnect" });
+            await sleep(550);
+            continue;
+          }
+          instance = await api.addMcpConnector(app.mcp, {}, null);
+        }
+        await api.mcpTestConnection(instance.id).catch(() => null);
+        let connected: McpInstance | null = null;
+        try {
+          connected = await api.mcpConnect(instance.id);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          await api.openAppBrowser(app.url, `${app.name} — sign in`).catch(() => null);
+          update(app.name, { state: "needs_signin", note: `Connector saved; finish OAuth/sign-in — ${msg.slice(0, 110)}` });
+          await loadMcp();
+          await sleep(550);
+          setAiBusy("");
+          continue;
+        }
+        await api.openAppBrowser(app.url, `${app.name} — sign in for AI`).catch(() => null);
+        setLastOpened({ name: app.name, url: app.url });
+        setUrl(app.url);
+        if (connected?.status === "online") {
+          update(app.name, { state: "online", note: alreadyOnline ? "Already connected — sign-in window opened" : "MCP online — sign in once in its Fusion window" });
+        } else {
+          update(app.name, { state: "needs_signin", note: `${connected?.status || "saved"} — complete OAuth/sign-in${connected?.last_error ? ` (${connected.last_error.slice(0, 80)})` : ""}` });
+        }
+        await loadMcp();
+      } catch (err) {
+        update(app.name, { state: "failed", note: err instanceof Error ? err.message.slice(0, 140) : String(err).slice(0, 140) });
+      } finally {
+        setAiBusy("");
+      }
+      await sleep(650);
+    }
+    await loadMcp();
+    setBatchBusy(false);
+    toast("success", "Connect-all finished. Sign in once in each Fusion sign-in window that opened — connectors and OAuth callbacks are handled automatically and saved in your vault.");
+  };
+
   const saveCredAndConnect = async (event: FormEvent) => {
     event.preventDefault();
     if (!credApp || credBusy) return;
@@ -228,9 +301,14 @@ export function BrowserPage({
         <div className="grow">
           <div className="eyebrow"><Globe size={13} /> Web inside Fusion</div>
           <h1 className="page-title" style={{ marginTop: 5 }}>In-app Browser</h1>
-          <p className="page-sub">Open Canva, Google Drive, Gmail, GitHub and the rest of your platforms inside Ionity Fusion. Press <b>Connect for AI</b> on a tile to add and start its MCP connector, trigger OAuth/keys automatically and open a sign-in window for that platform — once connected, the AI can use it.</p>
+          <p className="page-sub">Open Canva, Google Drive, Gmail, GitHub and the rest of your platforms inside Ionity Fusion. Press <b>Connect for AI</b> on a tile, or <b>Connect all platforms</b> to open every sign-in window and start every connector automatically — OAuth/device codes are copied both ways between the browser and Fusion. Once connected, the AI can use it.</p>
         </div>
-        <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenConnections}><Plug size={14} /> Connectors</button>
+        <div className="row wrap gap-8" style={{ flex: "none" }}>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => void connectAll()} disabled={batchBusy}>
+            {batchBusy ? <span className="spinner" /> : <Zap size={14} />} {batchBusy ? "Connecting all…" : "Connect all platforms"}
+          </button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenConnections}><Plug size={14} /> Connectors</button>
+        </div>
       </div>
 
       <div className="card browser-launch-card">
@@ -262,6 +340,26 @@ export function BrowserPage({
           </div>
         ) : null}
       </div>
+
+      {batchLog.length > 0 ? (
+        <div className="card browser-batch-card mb-14">
+          <div className="row-between mb-8">
+            <div className="card-title"><Zap size={16} /> Connect-all progress {batchBusy ? <span className="spinner" /> : null}</div>
+            <span className="small muted">Sign in once in each Fusion window as it opens — Chrome-style OAuth callbacks return automatically to the connector.</span>
+          </div>
+          <div className="browser-batch-grid">
+            {batchLog.map((item) => (
+              <div key={item.name} className="browser-batch-row">
+                <span className={cls("badge", item.state === "online" ? "badge-green" : item.state === "failed" ? "badge-red" : item.state === "working" ? "badge-blue" : "badge-amber")}>
+                  {item.state === "pending" ? "Queued" : item.state === "working" ? "Connecting…" : item.state === "online" ? "Online" : item.state === "needs_keys" ? "Needs OAuth keys" : item.state === "failed" ? "Failed" : "Sign in needed"}
+                </span>
+                <span className="strong">{item.name}</span>
+                <span className="small muted grow">{item.note || ""}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      ) : null}
 
       {APP_GROUPS.map((group) => (
         <section key={group.label} className="browser-group">

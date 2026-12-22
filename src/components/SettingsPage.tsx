@@ -5,6 +5,7 @@ import {
   CircleAlert,
   Cloud,
   Download,
+  Eye,
   FolderOpen,
   Globe2,
   HardDrive,
@@ -253,6 +254,34 @@ function GeneralSettings({
             <Toggle checked={settings.auto_delegate} onChange={(v) => void updatePref("auto_delegate", { auto_delegate: v })} disabled={prefBusy === "auto_delegate"} label="Main AI delegation to Agent" />
           </div>
           {settings.agent_permission_mode === "speedy" ? <div className="banner warn mt-12"><CircleAlert size={15} /><span><b>Speedy mode is on.</b> Agent runs auto-approve tools and roads without asking. Switch to Balanced or Strict in AEDi → Automation for critical-action prompts.</span></div> : null}
+        </section>
+
+        <section className="card section-card">
+          <div className="row-between mb-8">
+            <div className="section-title"><Eye size={17} /> AEDi Sight - optional local OCR</div>
+            <span className={settings.aedi_sight_enabled ? "badge badge-green" : "badge"}>{settings.aedi_sight_enabled ? "On" : "Off - default"}</span>
+          </div>
+          <div className="section-desc">Small built-in OCR engine (Tesseract WASM, English, ~18 MB, bundled - no big vision model). When on, pasted or attached images are read locally on this PC and the extracted text is passed to the AI as supporting evidence. Off by default; nothing leaves the device.</div>
+          <div className="toggle-row">
+            <div>
+              <div className="tr-title">Enable AEDi Sight OCR for attached images</div>
+              <div className="tr-desc">Runs entirely on this PC. Images stay local; only the extracted text (along with the image attachment you already chose to send) is given to your selected AI. OCR can make mistakes - verify important text.</div>
+            </div>
+            <Toggle checked={settings.aedi_sight_enabled} onChange={(v) => void updatePref("aedi_sight", { aedi_sight_enabled: v }, v ? "AEDi Sight OCR is on - attached images are read locally to guide the AI." : "AEDi Sight OCR is off.")} disabled={prefBusy === "aedi_sight"} label="AEDi Sight local OCR" />
+          </div>
+        </section>
+
+        <section className="card section-card">
+          <div className="row-between mb-8">
+            <div className="section-title"><ShieldCheck size={17} /> Guardrails - WIPO &amp; GDPR/POPIA compliant</div>
+            <span className="badge badge-green">Always on</span>
+          </div>
+          <div className="section-desc">Built into every Main AI, AEDi and Agent prompt, and applied by default across Chat, memory and automation.</div>
+          <div className="col gap-8">
+            <div className="info-tile"><Scale size={15} /><span><b>WIPO &amp; intellectual property.</b> Copyright, related rights, trademarks and trade secrets are respected. No reproduction or distribution of protected works beyond fair quotation or your own licensed material; author attribution, licence notices and rights-management information are preserved - watermarks or provenance are never stripped.</span></div>
+            <div className="info-tile"><ShieldCheck size={15} /><span><b>GDPR &amp; POPIA privacy by design.</b> Data minimisation, purpose limitation, consent, accuracy, storage limitation and security. Personal and special-category data stays on this PC in the encrypted vault/AEDi folder; secrets and PII are redacted from outputs, memories and logs unless you explicitly need them locally.</span></div>
+            <div className="info-tile"><Globe2 size={15} /><span><b>Your data-subject rights.</b> Inspect, export, correct or erase memories in Workspace → Memory &amp; RAG; export or back up the vault from Vault &amp; privacy. Consequential legal, financial, security or destructive actions require human confirmation.</span></div>
+          </div>
         </section>
 
         <section className="card section-card">
