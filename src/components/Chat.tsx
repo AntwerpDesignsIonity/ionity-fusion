@@ -44,6 +44,10 @@ import { IonAedi, IonAgent, IonSandbox, IonSpark } from "./icons";
 import { Markdown, Modal, Spinner, useToast } from "./ui";
 
 const MODE_LABEL: Record<string, string> = { answer: "Main AI", aedi: "AEDi", agent: "Agent" };
+// Tracks chat turns actually in flight in this app runtime, so navigating away and back keeps the
+// "still working" state for the real request only (and old unanswered messages from a previous app
+// session are not mistaken for live work).
+const inflightChats = new Map<string, number>();
 
 function formatTaskDue(iso: string | null): { text: string; overdue: boolean } {
   if (!iso) return { text: "No due time", overdue: false };
@@ -152,6 +156,7 @@ export function Chat({
   onDraftConsumed,
   onOpenSettings,
   onOpenFolder,
+  onOpenWorkspace,
   onOpenBrowser,
   onRefresh,
 }: {
@@ -161,6 +166,7 @@ export function Chat({
   onDraftConsumed: () => void;
   onOpenSettings: () => void;
   onOpenFolder: () => void;
+  onOpenWorkspace: (path: string) => void;
   onOpenBrowser: () => void;
   onRefresh: () => Promise<void>;
 }) {
@@ -209,6 +215,12 @@ export function Chat({
   const engineReady = dashboard.engine.available;
   const agentAvailable = engineReady;
   const orchestrationOn = !!bootstrap.settings.auto_delegate;
+  const lastActiveMessage = active?.messages.length ? active.messages[active.messages.length - 1] : null;
+  // If a turn is genuinely still running in the backend while the user navigated away and back,
+  // recover the pending state by polling the vault until the assistant reply lands.
+  const lastMessageAgeMs = lastActiveMessage ? Date.now() - new Date(lastActiveMessage.created_at).getTime() : 0;
+  const awaitingBackground = !!(!sending && !error && active && lastActiveMessage?.role === "user" && inflightChats.has(active.id));
+  const staleUnanswered = !!(!sending && !error && active && lastActiveMessage?.role === "user" && !inflightChats.has(active.id) && lastMessageAgeMs > 90 * 1000);
 
   const sortChats = (list: ChatSession[]) => [...list].sort((a, b) => b.updated_at.localeCompare(a.updated_at));
   const projectIdFor = (filter: string) => (filter !== "all" && filter !== "none" ? filter : null);
@@ -268,8 +280,29 @@ export function Chat({
   }, [draft, onDraftConsumed]);
 
   useEffect(() => {
+    if (!awaitingBackground) return;
+    let cancelled = false;
+    const tick = async () => {
+      try {
+        const list = sortChats(await api.listChats());
+        if (!cancelled) setChats(list);
+      } catch { /* best-effort recovery poll */ }
+    };
+    const timer = window.setInterval(() => void tick(), 2500);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [awaitingBackground, activeId]);
+
+  useEffect(() => {
+    const onSettled = () => {
+      api.listChats().then((list) => setChats(sortChats(list))).catch(() => {});
+    };
+    window.addEventListener("fusion-chat-settled", onSettled);
+    return () => window.removeEventListener("fusion-chat-settled", onSettled);
+  }, []);
+
+  useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [active?.messages.length, sending, activeId]);
+  }, [active?.messages.length, sending, awaitingBackground, activeId]);
 
   useEffect(() => {
     if (mode === "agent" && !agentAvailable) setMode("answer");
@@ -687,6 +720,7 @@ export function Chat({
           else toast("info", "AEDi Sight finished but found no readable text in the image(s).");
         }
       }
+      inflightChats.set(activeId, Date.now());
       const result = await api.sendChat(activeId, text, modeNow, useRag, approved, outgoingAttachments, sightText);
       setChats((prev) => sortChats([result.session, ...prev.filter((c) => c.id !== result.session.id)]));
       if (result.delegated) {
@@ -708,6 +742,8 @@ export function Chat({
         /* keep optimistic state if reload fails */
       }
     } finally {
+      inflightChats.delete(activeId);
+      window.dispatchEvent(new CustomEvent("fusion-chat-settled", { detail: activeId }));
       setSending(false);
     }
   };
@@ -1122,6 +1158,34 @@ export function Chat({
                 </div>
               </div>
             ) : null}
+            {awaitingBackground ? (
+              <div className="cm-row assistant">
+                <div className="cm-avatar"><img src="/brand/app-icon-256.png" alt="AEDi" /></div>
+                <div className="cm-main">
+                  <div className="cm-bubble">
+                    <div className="typing">
+                      <span className="typing-dots"><i /><i /><i /></span>
+                      Still working in the background &mdash; this chat updates automatically when the reply arrives.
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
+            {staleUnanswered ? (
+              <div className="cm-row assistant">
+                <div className="cm-avatar"><img src="/brand/app-icon-256.png" alt="AEDi" /></div>
+                <div className="cm-main">
+                  <div className="cm-bubble chat-stale-note">
+                    <div className="row wrap gap-8" style={{ alignItems: "center" }}>
+                      <span>No reply was recorded for this message. It may have been interrupted when the app restarted.</span>
+                      <button type="button" className="btn btn-secondary btn-sm" onClick={() => void send(lastActiveMessage?.content || "")} disabled={sending}>
+                        Send again
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            ) : null}
             <div ref={endRef} />
           </div>
         </div>
@@ -1190,6 +1254,27 @@ export function Chat({
                 aria-label="Message AEDi"
               />
               <div className="composer-tools">
+                <label className="composer-folder-picker" title={workspace ? `Project folder location: ${workspace.path}` : "Choose the project folder location"}>
+                  <FolderOpen size={13} />
+                  <select
+                    className="composer-folder-select"
+                    aria-label="Project folder location"
+                    value={workspace?.path || "__browse__"}
+                    onChange={(e) => {
+                      const next = e.target.value;
+                      if (next === "__browse__") { onOpenFolder(); return; }
+                      if (next && next !== workspace?.path) onOpenWorkspace(next);
+                    }}
+                    disabled={sending || loading}
+                  >
+                    {workspace ? <option value={workspace.path}>{workspace.name}</option> : <option value="__browse__">Choose folder location…</option>}
+                    {(bootstrap.settings.recent_workspaces ?? []).filter((r) => r.path !== workspace?.path).slice(0, 8).map((r) => (
+                      <option key={r.path} value={r.path}>{r.name}</option>
+                    ))}
+                    {workspace ? <option value="__browse__">Browse for folder…</option> : null}
+                  </select>
+                  <ChevronDown size={11} className="composer-folder-chev" />
+                </label>
                 <div className="segmented" title="Answer = Main AI (read-only; delegates hands-on work to the Agent when enabled); AEDi = agent runtime; Agent = full workspace agent.">
                   <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — answers with workspace files, Fusion context and folder memory; hands-on workloads are delegated to the Agent (secondary AI)">
                     <IonSpark size={14} /> Answer
@@ -1216,8 +1301,8 @@ export function Chat({
               </div>
             </div>
             <div className="composer-hint">
-              <span>Enter to send · Shift+Enter for a new line · Paste text or images straight in · Attach up to 8 local files{canvasOpen ? " · click file chips to open them in the Canvas" : ""}</span>
-              <span>AI can be wrong — verify important details.</span>
+              <span>Enter to send &middot; Shift+Enter for a new line &middot; Attach or paste up to 8 files</span>
+              <span>AI can make mistakes &mdash; verify important details.</span>
             </div>
           </div>
         </div>

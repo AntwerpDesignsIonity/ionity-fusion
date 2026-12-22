@@ -2009,7 +2009,18 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     ));
     prompt.push_str("\nFinish with your reply to the user.");
 
-    let output = opencode::run_chat(&state, Some(&resolved), engine_mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths).map_err(|e| format!("{e:#}"))?;
+    let run_result = opencode::run_chat(&state, Some(&resolved), engine_mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths);
+    // Keep the workspace memory and RAG context current after every tool-using turn (even if the
+    // engine errored or timed out after creating files): this creates .ionity.ai notes for any new
+    // folders and indexes new/changed files so the next turn can recall them.
+    if tool_use_mode {
+        if let Some(ws) = active_ws.as_deref() {
+            if let Err(err) = crate::indexer::index_workspace(&state, ws) {
+                eprintln!("[ionity-fusion] post-chat index refresh failed: {err:#}");
+            }
+        }
+    }
+    let output = run_result.map_err(|e| format!("{e:#}"))?;
     let answer = output.text.clone();
     let tools = output.tools.clone();
     let engine_label = if delegated {

@@ -153,18 +153,32 @@ pub(crate) fn run_capture(
     let pid = child.id();
     let stdout = child.stdout.take().ok_or_else(|| anyhow!("stdout unavailable"))?;
     let stderr = child.stderr.take().ok_or_else(|| anyhow!("stderr unavailable"))?;
-    let out_handle = thread::spawn(move || {
-        let mut buf = Vec::new();
-        let mut reader = stdout;
-        let _ = reader.read_to_end(&mut buf);
-        String::from_utf8_lossy(&buf).to_string()
-    });
-    let err_handle = thread::spawn(move || {
-        let mut buf = Vec::new();
-        let mut reader = stderr;
-        let _ = reader.read_to_end(&mut buf);
-        String::from_utf8_lossy(&buf).to_string()
-    });
+    // Read pipes into shared buffers incrementally. We never join the reader threads after the
+    // direct child exits: a grandchild (for example an OpenCode tool process) can inherit the pipe
+    // handle and keep it open, which would otherwise make `read_to_end().join()` hang forever even
+    // though the agent already finished.
+    let out_buf = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+    let err_buf = std::sync::Arc::new(std::sync::Mutex::new(Vec::<u8>::new()));
+    let (done_tx, done_rx) = std::sync::mpsc::channel::<()>();
+    let spawn_reader = |mut reader: Box<dyn Read + Send>, buf: std::sync::Arc<std::sync::Mutex<Vec<u8>>>| {
+        let tx = done_tx.clone();
+        thread::spawn(move || {
+            let mut chunk = [0u8; 8192];
+            loop {
+                match reader.read(&mut chunk) {
+                    Ok(0) | Err(_) => break,
+                    Ok(n) => {
+                        if let Ok(mut guard) = buf.lock() {
+                            guard.extend_from_slice(&chunk[..n]);
+                        }
+                    }
+                }
+            }
+            let _ = tx.send(());
+        });
+    };
+    spawn_reader(Box::new(stdout), out_buf.clone());
+    spawn_reader(Box::new(stderr), err_buf.clone());
     let deadline = Instant::now() + timeout;
     let status = loop {
         match child.try_wait() {
@@ -181,8 +195,19 @@ pub(crate) fn run_capture(
             Err(_) => break None,
         }
     };
-    let stdout_text = out_handle.join().unwrap_or_default();
-    let stderr_text = err_handle.join().unwrap_or_default();
+    // Give the readers a short moment to drain the final bytes, then return what we captured even
+    // if a grandchild is still holding the write end of a pipe open.
+    let drain_until = Instant::now() + Duration::from_millis(600);
+    let mut readers_done = 0;
+    while readers_done < 2 {
+        let remaining = drain_until.saturating_duration_since(Instant::now());
+        if remaining.is_zero() || done_rx.recv_timeout(remaining).is_err() {
+            break;
+        }
+        readers_done += 1;
+    }
+    let stdout_text = String::from_utf8_lossy(&out_buf.lock().map(|g| g.clone()).unwrap_or_default()).to_string();
+    let stderr_text = String::from_utf8_lossy(&err_buf.lock().map(|g| g.clone()).unwrap_or_default()).to_string();
     match status {
         Some(status) => Ok((status.code().unwrap_or(-1), stdout_text, stderr_text)),
         None => Err(anyhow!("Process timed out after {}s. Output so far: {}", timeout.as_secs(), truncate_chars(&strip_ansi(&stderr_text), 500))),

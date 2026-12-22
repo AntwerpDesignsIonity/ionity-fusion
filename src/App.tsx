@@ -620,6 +620,7 @@ export default function App() {
               onDraftConsumed={consumeDraft}
               onOpenSettings={() => navigate("connectors")}
               onOpenFolder={() => void chooseFolder()}
+              onOpenWorkspace={(path) => void openWorkspacePath(path)}
               onOpenBrowser={() => navigate("browser")}
               onRefresh={refreshAll}
             />

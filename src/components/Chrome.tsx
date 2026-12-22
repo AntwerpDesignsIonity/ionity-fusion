@@ -167,8 +167,10 @@ export function Sidebar({
       {open ? <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" /> : null}
       <aside className={cls("sidebar drawer", open && "open")} aria-hidden={!open} aria-label="Navigation drawer">
       <div className="side-brand">
-        <img className="wordmark" src="/brand/ionity-wordmark.png" alt="Ionity" draggable={false} />
-        <span className="fusion-pill">FUSION</span>
+        <img className="wordmark brand-light-only" src="/brand/ionity-wordmark.png" alt="Ionity" draggable={false} />
+        <img className="wordmark brand-dark-only" src="/brand/ionity-wordmark-white.png" alt="Ionity" draggable={false} />
+        <img className="fusion-word brand-light-only" src="/brand/ionity-fusion-word.png" alt="FUSION" draggable={false} />
+        <img className="fusion-word brand-dark-only" src="/brand/ionity-fusion-word-white.png" alt="FUSION" draggable={false} />
         <span className="grow" />
         <button type="button" className="icon-btn side-close" onClick={onClose} aria-label="Close navigation" title="Close navigation">
           <PanelLeftClose size={16} />
