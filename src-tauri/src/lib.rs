@@ -525,6 +525,39 @@ async fn get_engine_info(state: State<'_, AppState>) -> Result<opencode::EngineI
     Ok(opencode::engine_info(&state))
 }
 
+/// Open an http(s) URL in the user's default browser. This is more reliable than the WebView
+/// opener plugin on some Windows/WebView2 installations (the scope/reverse-engineering buttons).
+#[tauri::command]
+fn open_external_url(url: String) -> Result<(), String> {
+    let trimmed = url.trim();
+    if !(trimmed.starts_with("https://") || trimmed.starts_with("http://")) {
+        return Err("Only http(s) links can be opened.".into());
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        std::process::Command::new("cmd")
+            .args(["/C", "start", "", trimmed])
+            .creation_flags(0x08000000)
+            .stdin(std::process::Stdio::null())
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .spawn()
+            .map_err(|e| format!("Could not open the browser: {e}"))?;
+        Ok(())
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open").arg(trimmed).spawn().map_err(|e| format!("Could not open the browser: {e}"))?;
+        Ok(())
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open").arg(trimmed).spawn().map_err(|e| format!("Could not open the browser: {e}"))?;
+        Ok(())
+    }
+}
+
 #[tauri::command]
 fn sync_opencode_config(state: State<'_, AppState>) -> Result<String, String> {
     let path = opencode::sync_config(&state).map_err(|e| format!("{e:#}"))?;
@@ -3090,6 +3123,7 @@ pub fn run() {
             set_opencode_path,
             get_engine_info,
             sync_opencode_config,
+            open_external_url,
             get_legal_documents,
             read_legal_document,
             get_dashboard,

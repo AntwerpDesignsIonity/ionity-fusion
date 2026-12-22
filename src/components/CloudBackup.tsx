@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { openPath } from "@tauri-apps/plugin-opener";
 import {
   BookOpen,
   Check,
@@ -186,7 +186,7 @@ export function CloudBackupPanel({ bootstrap, onRefresh }: { bootstrap: Bootstra
         </div>
         <div className="row gap-8" style={{ flex: "none" }}>
           <button type="button" className="btn btn-ghost" onClick={() => setGuideOpen(true)}><BookOpen size={15} /> Setup steps</button>
-          <button type="button" className="btn btn-secondary" onClick={() => openUrl("https://console.firebase.google.com").catch(() => {})}><ExternalLink size={15} /> Firebase console</button>
+          <button type="button" className="btn btn-secondary" onClick={() => api.openExternal("https://console.firebase.google.com").catch(() => {})}><ExternalLink size={15} /> Firebase console</button>
         </div>
       </div>
 

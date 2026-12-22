@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: LicenseRef-CP-ionity
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   Check,
   CircleAlert,
@@ -132,7 +131,7 @@ export function CliProvidersPanel() {
       setLogin(view);
       setProviders((prev) => prev.map((p) => p.id === active.id ? { ...p, login_running: true } : p));
       if (view.url) {
-        openUrl(view.url).catch(() => {});
+        api.openExternal(view.url).catch(() => {});
       }
       toast("info", `${active.name} login started — complete the HTTPS sign-in in your browser.`);
     } catch (err) {
@@ -314,7 +313,7 @@ export function CliProvidersPanel() {
                       </button>
                     ) : null}
                     <span className="grow" />
-                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => openUrl(p.docs_url).catch(() => toast("error", "Could not open the documentation page."))} title="Open provider CLI documentation">
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => api.openExternal(p.docs_url).catch(() => toast("error", "Could not open the documentation page."))} title="Open provider CLI documentation">
                       <ExternalLink size={13} /> Docs
                     </button>
                   </div>
@@ -354,7 +353,7 @@ export function CliProvidersPanel() {
                   <div className="row wrap gap-8" style={{ alignItems: "center" }}>
                     <span className="row gap-6 small"><span className="spinner" style={{ width: 12, height: 12, borderWidth: 1.5 }} /> {login.message}</span>
                     <span className="grow" />
-                    {login.url ? <button type="button" className="btn btn-primary btn-sm" onClick={() => openUrl(login.url!).catch(() => {})}><ExternalLink size={13} /> Open sign-in page</button> : null}
+                    {login.url ? <button type="button" className="btn btn-primary btn-sm" onClick={() => api.openExternal(login.url!).catch(() => {})}><ExternalLink size={13} /> Open sign-in page</button> : null}
                   </div>
                   {login.code ? (
                     <div className="cp-code-box"><span className="small muted">Device code</span><b className="mono">{login.code}</b><CopyValue value={login.code} label="Device code" /></div>
@@ -407,7 +406,7 @@ export function CliProvidersPanel() {
             <div className="cp-auth-block">
               <div className="cp-auth-title"><Terminal size={14} /> Vendor CLI sign-in</div>
               <p className="small muted">{active.cli_installed ? `Sign in with ${active.cli_names[0]} in a terminal (for example "docker login" or "aws configure sso"), then press Refresh status. Fusion detects the active session automatically.` : `${active.name} CLI was not found on PATH. Install it from the documentation, sign in, then press Refresh status.`}</p>
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => openUrl(active.docs_url).catch(() => {})}><ExternalLink size={13} /> Open CLI documentation</button>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => api.openExternal(active.docs_url).catch(() => {})}><ExternalLink size={13} /> Open CLI documentation</button>
             </div>
           ) : null}
 

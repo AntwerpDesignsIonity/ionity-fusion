@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { FolderOpen, FileText, Minus, PanelLeftClose, Square, X } from "lucide-react";
+import { FolderOpen, FileText, LogOut, Minus, PanelLeftClose, Square, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, TreeEntry, ViewId } from "../lib/types";
 import { cls, truncate } from "../lib/format";
@@ -104,6 +104,7 @@ export function Sidebar({
   onOpenFolder,
   onOpenRootNote,
   onLock,
+  onLogout,
   opening,
   open,
   onClose,
@@ -116,6 +117,7 @@ export function Sidebar({
   onOpenFolder: () => void;
   onOpenRootNote: () => void;
   onLock: () => void;
+  onLogout: () => void;
   opening: boolean;
   open: boolean;
   onClose: () => void;
@@ -269,6 +271,9 @@ export function Sidebar({
           title={bootstrap.settings.lock_screen_enabled || bootstrap.settings.require_passphrase ? "Lock the vault now" : "Lock screen is off. Enable it in Settings → Vault & privacy."}
         >
           <IonLock size={15} /> Lock vault
+        </button>
+        <button type="button" className="btn btn-ghost btn-sm btn-block" onClick={() => { onClose(); onLogout(); }} title="Log out to the profile picker">
+          <LogOut size={15} /> Log out
         </button>
         <div className="foot-meta">
           <span>v{bootstrap.app_version}</span>

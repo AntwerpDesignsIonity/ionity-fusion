@@ -4032,3 +4032,140 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 @media (max-width: 620px) {
   .setup-step { flex-wrap: wrap; align-items: flex-start; }
 }
+
+/* Quiet UI — collapse verbose helper copy into a small hoverable info dot */
+.quiet-compact {
+  font-size: 0 !important;
+  line-height: 0 !important;
+  letter-spacing: 0 !important;
+  color: transparent !important;
+  position: relative;
+  max-width: none !important;
+  min-height: 0 !important;
+  height: auto;
+}
+.quiet-compact > * { display: none !important; }
+.quiet-compact::after {
+  content: "i";
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1px solid var(--muted-2, #94a3b8);
+  color: var(--muted-2, #94a3b8);
+  font-family: var(--font, Inter, system-ui, sans-serif);
+  font-size: 9.5px;
+  font-weight: 700;
+  font-style: normal;
+  line-height: 1;
+  letter-spacing: 0;
+  cursor: help;
+  opacity: 0.72;
+  vertical-align: middle;
+  transition: color 0.14s ease, border-color 0.14s ease, opacity 0.14s ease, background 0.14s ease;
+}
+.quiet-compact:hover::after, .quiet-compact:focus::after {
+  opacity: 1;
+  color: var(--brand, #2563eb);
+  border-color: var(--brand, #2563eb);
+  background: color-mix(in srgb, var(--brand, #2563eb) 9%, transparent);
+}
+.quiet-compact::before {
+  content: attr(data-tip);
+  position: absolute;
+  left: 0;
+  top: calc(100% + 7px);
+  bottom: auto;
+  transform: translateY(4px);
+  width: max-content;
+  max-width: min(330px, 70vw);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #0f172a;
+  color: #f8fafc;
+  font-family: var(--font, Inter, system-ui, sans-serif);
+  font-size: 11.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: 0;
+  white-space: normal;
+  text-align: left;
+  box-shadow: 0 14px 32px -10px rgba(2, 6, 23, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.12s ease, transform 0.12s ease;
+  z-index: 9999;
+}
+.quiet-compact:hover::before, .quiet-compact:focus::before {
+  opacity: 1;
+  transform: translateY(0);
+}
+.quiet-compact.page-sub { margin: 5px 0 0; min-height: 16px; }
+.quiet-compact.section-desc, .quiet-compact.field-hint { margin: 3px 0 0; }
+.quiet-compact.card-sub { margin-top: 2px; }
+.quiet-compact.tr-desc { margin-top: 3px; }
+.quiet-compact.stat-sub { margin-top: 3px; }
+.quiet-compact.banner.info {
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: flex-start;
+  align-self: flex-start;
+  width: auto !important;
+  max-width: 100%;
+  min-height: 0 !important;
+  height: 18px;
+  padding: 0 !important;
+  margin: 4px 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: transparent !important;
+  overflow: visible;
+}
+.quiet-compact.banner.info > * { display: none !important; }
+
+.quiet-compact.info-tile, .quiet-compact.local-ai-empty {
+  display: inline-flex !important;
+  align-items: center;
+  align-self: flex-start;
+  width: auto !important;
+  min-height: 0 !important;
+  height: 18px;
+  padding: 0 !important;
+  margin: 3px 0 !important;
+  border: 0 !important;
+  border-radius: 0;
+  background: transparent !important;
+  box-shadow: none !important;
+  color: transparent !important;
+}
+.quiet-compact.info-tile > *, .quiet-compact.local-ai-empty > * { display: none !important; }
+.browser-note-card p.quiet-compact { margin-top: 4px; }
+
+/* Clean gradient accents (Muse / Antigravity-inspired polish) */
+.btn-primary {
+  background: linear-gradient(135deg, #2563eb 0%, #4f46e5 55%, #0ea5e9 100%) !important;
+  border-color: transparent !important;
+  box-shadow: 0 10px 22px -12px rgba(79, 70, 229, 0.65) !important;
+}
+.btn-primary:hover:not(:disabled) {
+  background: linear-gradient(135deg, #3b82f6 0%, #6366f1 55%, #38bdf8 100%) !important;
+}
+.nav-item.active {
+  background: linear-gradient(90deg, color-mix(in srgb, #4f46e5 18%, transparent), color-mix(in srgb, #0ea5e9 8%, transparent)) !important;
+}
+.hub-tabs button.active {
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 18%, transparent), color-mix(in srgb, #7c3aed 12%, transparent)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #4f46e5 24%, transparent);
+}
+.page-title {
+  background: linear-gradient(120deg, var(--ink) 25%, color-mix(in srgb, var(--ink) 58%, #6366f1) 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  width: fit-content;
+  max-width: 100%;
+}

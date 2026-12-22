@@ -234,6 +234,7 @@ pub fn sync_index_inner(state: &AppState) -> Result<IonityIndexStatus> {
         ("/api/licenses", "Ionity Index — Policy 986 AED, Licence AED 900 & official licences", "legal"),
         ("/api/sites", "Ionity Index — official websites, portals & apps (incl. scope.ionity.co.za, ionity.co.za)", "sites"),
         ("/api/security", "Ionity Index — security, zero-trust & MCP capabilities", "security"),
+        ("/api/relations", "Ionity Index — company & ecosystem relations (Ionity Global, AEDi, Antwerp Designs)", "company"),
     ] {
         match fetch_text(path) {
             Ok(raw) => docs.push(compact_feed(title, category, path, &raw)),
@@ -410,7 +411,7 @@ pub fn context_for(vault: &VaultData, query: &str) -> Option<(String, Citation)>
     let trigger_terms = [
         "ionity", "index.ionity", "aedi", "policy 986", "986", "licence 900", "license 900", "aed 900", "antwerp", "brand", "template", "ecosystem", "social", "github", "assets", "sites", "contact", "johan", "ionity global", "ionity.today", "ionity.co.za",
         "reverse engineering", "reverse-engineer", "reverse engineer", "forensic", "forensics", "scope.ionity", "scope ", "ghidra", "firmware analysis", "malware analysis",
-        "seo", "aeo", "answer engine", "llms.txt", "zero-mutation", "guardrail", "curriculum", "ml training", "q lora", "qlora", "mcp server",
+        "seo", "aeo", "answer engine", "llms.txt", "zero-mutation", "guardrail", "curriculum", "ml training", "q lora", "qlora", "mcp server", "company", "ionity global (pty)", "aedi framework",
     ];
     let triggered = trigger_terms.iter().any(|t| q.contains(t));
     let mut scored: Vec<(&IndexDoc, f32)> = docs
@@ -575,7 +576,7 @@ mod tests {
         let docs = state.vault_read(|v| Ok(v.ionity_index.docs.clone())).unwrap();
         for d in &docs { eprintln!(" doc {} | {} | {} chars", d.id, d.category, d.content.len()); }
         assert!(status.docs >= 6, "expected curated docs, got {}", status.docs);
-        for cat in ["ml", "seo", "mcp", "reverse-engineering", "legal", "sites", "security", "index"] {
+        for cat in ["ml", "seo", "mcp", "reverse-engineering", "legal", "sites", "security", "company", "index"] {
             assert!(status.categories.iter().any(|c| c == cat), "missing category {cat}");
         }
         assert!(!status.categories.iter().any(|c| c == "repos" || c == "socials"), "full private corpus must not be pulled");

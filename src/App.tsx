@@ -7,6 +7,7 @@ import { basename, truncate } from "./lib/format";
 import { LockScreen, Onboarding } from "./components/Auth";
 import { StartGate } from "./components/StartGate";
 import { SetupAssistant } from "./components/SetupAssistant";
+import { useQuietUi } from "./lib/quiet";
 import { Sidebar, TitleBar } from "./components/Chrome";
 import { IonMenu } from "./components/icons";
 import { Dashboard as DashboardPage } from "./components/Dashboard";
@@ -43,6 +44,7 @@ function viewAccent(view: ViewId): string {
 }
 
 export default function App() {
+  useQuietUi();
   const toast = useToast();
   const [bootstrap, setBootstrap] = useState<Bootstrap | null>(null);
   const [bootError, setBootError] = useState("");
@@ -301,6 +303,18 @@ export default function App() {
     }
   }, [indexing, toast]);
 
+  const logout = useCallback(async () => {
+    try { await api.cloudSignOut(); } catch { /* Google may not be connected */ }
+    try {
+      localStorage.removeItem("fusion.profile");
+      sessionStorage.removeItem("fusion.gate.skip");
+    } catch { /* storage unavailable */ }
+    setSetupAssistant(false);
+    setGate("show");
+    navigate("home");
+    toast("info", "Logged out — choose a profile or continue with Google on the start screen.");
+  }, [navigate, toast]);
+
   // Opt-in AEDi pipeline: enrich folder notes and/or review changed files after indexing.
   const triggerAutoAedi = useCallback(async (wsPath: string) => {
     const prefs = bootstrap?.settings;
@@ -548,6 +562,7 @@ export default function App() {
           onOpenFolder={() => void chooseFolder()}
           onOpenRootNote={() => { if (dashboard?.workspace?.note_path) setNotePath(dashboard.workspace.note_path); }}
           onLock={() => void lock()}
+          onLogout={() => void logout()}
           opening={opening}
           open={sidebarOpen}
           onClose={() => setSidebarOpen(false)}

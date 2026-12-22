@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { openPath, openUrl } from "@tauri-apps/plugin-opener";
+import { openPath } from "@tauri-apps/plugin-opener";
 import {
   CircleAlert,
   Cloud,
@@ -323,7 +323,7 @@ function GeneralSettings({
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => openPath(bootstrap.data_dir).catch((e) => toast("error", String(e)))}><FolderOpen size={14} /> Open data folder</button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenLegal("ionity-index")}><Globe2 size={14} /> Ionity Index sources</button>
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => onOpenLegal("summary")}><Scale size={14} /> Open legal pack</button>
-            <button type="button" className="btn btn-ghost btn-sm" onClick={() => openUrl("https://www.ionity.co.za").catch(() => {})}><Globe2 size={14} /> ionity.co.za</button>
+            <button type="button" className="btn btn-ghost btn-sm" onClick={() => api.openExternal("https://www.ionity.co.za").catch(() => {})}><Globe2 size={14} /> ionity.co.za</button>
           </div>
           <div className="auth-foot" style={{ marginTop: 16 }}>
             <ShieldCheck size={14} />

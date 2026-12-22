@@ -131,6 +131,7 @@ export const api = {
   setOpencodePath: (path: string | null) => call<EngineInfo>("set_opencode_path", { path }),
   getEngineInfo: () => call<EngineInfo>("get_engine_info"),
   syncOpencodeConfig: () => call<string>("sync_opencode_config"),
+  openExternal: (url: string) => call<void>("open_external_url", { url }),
 
   getLegalDocuments: () => call<LegalDocMeta[]>("get_legal_documents"),
   readLegalDocument: (id: string) => call<LegalDocContent>("read_legal_document", { id }),

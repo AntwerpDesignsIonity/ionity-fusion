@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   BookOpen,
   CircleAlert,
@@ -350,7 +349,7 @@ export function Connectors({
               const connecting = busy && inst.status !== "online";
               const status = busy ? (inst.status === "online" ? "online" : "connecting") : inst.status;
               return (
-                <article className="card connector-card" key={inst.id}>
+                <article className="card connector-card" key={inst.id} title={inst.command.join(" ")}>
                   <div className="connector-head">
                     {LOGO_BY_TEMPLATE[inst.template_id] ? (
                       <IntegrationLogo templateId={inst.template_id} className="connector-row-logo" />
@@ -371,7 +370,6 @@ export function Connectors({
                       {status === "online" ? "Online" : status === "error" ? "Failed" : status === "connecting" ? "Connecting" : "Offline"}
                     </span>
                   </div>
-                  <div className="connector-cmd" title={inst.command.join(" ")}>{inst.command.join(" ")}</div>
                   {status === "online" && inst.tools.length > 0 ? (
                     <div className="tool-chips">
                       {inst.tools.slice(0, 6).map((tool) => <span className="tool-chip" key={tool.name} title={tool.description}>{tool.name}</span>)}
@@ -433,19 +431,25 @@ export function Connectors({
             const installed = instances.filter((i) => i.template_id === template.id).length;
             const blocked = template.needs_workspace && !workspace;
             return (
-              <article className="card catalog-card" key={template.id}>
+              <article className="card catalog-card" key={template.id} title={`${template.name} — ${template.description}`}>
                 <div className="row-between">
                   <span className="cc-cat">{template.category}</span>
-                  <span className="badge badge-blue">{template.badge}</span>
+                  <span className="row gap-6" style={{ alignItems: "center" }}>
+                    <span
+                      className="quiet-compact cc-info"
+                      data-tip={`${template.description} — ${template.command_preview}`}
+                      title={`${template.description} — ${template.command_preview}`}
+                      aria-label={template.description}
+                    />
+                    <span className="badge badge-blue">{template.badge}</span>
+                  </span>
                 </div>
                 <div className="row gap-10" style={{ alignItems: "center" }}>
                   <IntegrationLogo templateId={template.id} />
                   <div className="connector-name grow" style={{ fontSize: 15 }}>{template.name}{installed ? <span className="badge badge-green">{installed} installed</span> : null}</div>
                 </div>
-                <div className="cc-desc">{template.description}</div>
-                <div className="connector-cmd">{template.command_preview}</div>
                 <div className="row-between mt-4">
-                  <button type="button" className="btn btn-ghost btn-sm" style={{ paddingLeft: 4 }} onClick={() => openUrl(template.website).catch(() => {})}>
+                  <button type="button" className="btn btn-ghost btn-sm" style={{ paddingLeft: 4 }} onClick={() => api.openExternal(template.website).catch(() => {})}>
                     <ExternalLink size={13} /> Docs
                   </button>
                   <button type="button" className="btn btn-soft btn-sm" onClick={() => onAddClick(template)} disabled={!!busyId || busyAll || blocked} title={blocked ? "Open a workspace first" : "Install and connect"}>

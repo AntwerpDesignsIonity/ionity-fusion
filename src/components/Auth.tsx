@@ -1,5 +1,4 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import { ArrowRight, Eye, EyeOff, KeyRound, MapPin, ShieldCheck, Sparkles } from "lucide-react";
 import { IonAedi, IonBrowser, IonLock, IonNote } from "./icons";
 import { api } from "../lib/api";
@@ -84,7 +83,7 @@ function AuthArt({ mode, workspaceName }: { mode: "onboard" | "lock"; workspaceN
               ["GitHub", "https://github.com/AntwerpDesignsIonity"],
               ["LinkedIn", "https://www.linkedin.com/in/ionity"],
             ].map(([label, url]) => (
-              <button key={url} type="button" className="auth-relation" onClick={() => openUrl(url).catch(() => {})} title={url}>
+              <button key={url} type="button" className="auth-relation" onClick={() => api.openExternal(url).catch(() => {})} title={url}>
                 <IonBrowser size={12} /> {label}
               </button>
             ))}
