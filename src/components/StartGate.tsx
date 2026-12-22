@@ -3,9 +3,9 @@ import { api } from "../lib/api";
 import type { CloudStatus } from "../lib/types";
 import { cls } from "../lib/format";
 
-function GoogleMark() {
+function GoogleMark({ size = 18 }: { size?: number }) {
   return (
-    <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+    <svg viewBox="0 0 24 24" width={size} height={size} aria-hidden="true" focusable="false">
       <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92a5.06 5.06 0 0 1-2.2 3.32v2.76h3.56c2.08-1.92 3.28-4.74 3.28-8.09z" />
       <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.56-2.76c-.98.66-2.24 1.06-3.72 1.06-2.86 0-5.29-1.93-6.15-4.53H2.18v2.84A11 11 0 0 0 12 23z" />
       <path fill="#FBBC05" d="M5.85 14.11a6.6 6.6 0 0 1 0-4.22V7.05H2.18a11 11 0 0 0 0 9.9l3.67-2.84z" />
@@ -36,7 +36,7 @@ function playUnlockChime(audio: AudioContext | null) {
     });
     window.setTimeout(() => { if (!audio) void ctx.close().catch(() => {}); }, 1800);
   } catch {
-    /* sound is a nice-to-have; never block sign-in */
+    /* sound is a nice-to-have; never block entry */
   }
 }
 
@@ -57,22 +57,74 @@ const CONFETTI = [
   { left: "57%", top: "8%", rotate: 32, delay: 0.9, color: "#7dd3fc" },
 ];
 
-/** First landing screen: official Ionity branding, clean TaxPilot-style light backdrop, one lock,
- *  one Google button and compact in-place Google/Firebase configuration when needed. */
+type LocalProfile = { name: string; createdAt: string; lastUsedAt: string };
+const PROFILES_KEY = "fusion.profiles";
+const CURRENT_PROFILE_KEY = "fusion.profile";
+
+function loadProfiles(): LocalProfile[] {
+  try {
+    const raw = localStorage.getItem(PROFILES_KEY);
+    const parsed = raw ? JSON.parse(raw) : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter((p) => p && typeof p.name === "string" && p.name.trim()).map((p) => ({
+      name: String(p.name).trim(),
+      createdAt: typeof p.createdAt === "string" ? p.createdAt : new Date().toISOString(),
+      lastUsedAt: typeof p.lastUsedAt === "string" ? p.lastUsedAt : new Date().toISOString(),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalProfile(name: string): LocalProfile[] {
+  const clean = name.trim().slice(0, 60);
+  if (!clean) return loadProfiles();
+  const now = new Date().toISOString();
+  const list = loadProfiles();
+  const existing = list.find((p) => p.name.toLowerCase() === clean.toLowerCase());
+  if (existing) {
+    existing.lastUsedAt = now;
+  } else {
+    list.push({ name: clean, createdAt: now, lastUsedAt: now });
+  }
+  list.sort((a, b) => b.lastUsedAt.localeCompare(a.lastUsedAt));
+  try {
+    localStorage.setItem(PROFILES_KEY, JSON.stringify(list.slice(0, 12)));
+    localStorage.setItem(CURRENT_PROFILE_KEY, existing ? existing.name : clean);
+  } catch { /* storage unavailable */ }
+  return list.slice(0, 12);
+}
+
+function initials(name: string): string {
+  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || "").join("") || "?";
+}
+
+/** First landing screen: asks for a name (local profiles are remembered), then a small setup step
+ *  ("help me set up everything" or "skip"). Google sign-in remains available as a secondary option
+ *  and remembers the profile via the signed-in Google/Firebase account. */
 export function StartGate({
   onDone,
   onSkip,
   onConfigure,
+  onSetup,
 }: {
-  onDone: () => void;
+  onDone: (profileName?: string) => void;
   onSkip: () => void;
   onConfigure: () => void;
+  onSetup: (profileName: string) => void;
 }) {
+  const saved = loadProfiles();
+  const lastProfile = (() => { try { return localStorage.getItem(CURRENT_PROFILE_KEY) || ""; } catch { return ""; } })();
+  const [step, setStep] = useState<"name" | "setup">("name");
+  const [profiles, setProfiles] = useState<LocalProfile[]>(saved);
+  const [name, setName] = useState(lastProfile || saved[0]?.name || "");
+  const [profileName, setProfileName] = useState("");
+  const [nameError, setNameError] = useState("");
   const [busy, setBusy] = useState(false);
   const [opening, setOpening] = useState(false);
   const [error, setError] = useState("");
+  const [googleOpen, setGoogleOpen] = useState(false);
   const [status, setStatus] = useState<CloudStatus | null>(null);
-  const [userName, setUserName] = useState("");
   const [configOpen, setConfigOpen] = useState(false);
   const [savingConfig, setSavingConfig] = useState(false);
   const [clientId, setClientId] = useState("");
@@ -89,6 +141,16 @@ export function StartGate({
       setStatus(s);
       setClientId(s.client_id || "");
       setProjectId(s.project_id || "");
+      // If Google already remembers a signed-in profile, offer it quietly as a saved profile.
+      if (s.signed_in) {
+        const label = (s.name || (s.email ? s.email.split("@")[0] : "") || "").trim();
+        if (label) {
+          setProfiles((prev) => {
+            if (prev.some((p) => p.name.toLowerCase() === label.toLowerCase())) return prev;
+            return [{ name: label, createdAt: s.uid || new Date().toISOString(), lastUsedAt: new Date().toISOString() }, ...prev].slice(0, 12);
+          });
+        }
+      }
     }).catch(() => {});
     return () => {
       cancelled = true;
@@ -96,17 +158,58 @@ export function StartGate({
     };
   }, []);
 
+  const primeAudio = () => {
+    try {
+      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      if (!audioRef.current) audioRef.current = new Ctx();
+      if (audioRef.current.state === "suspended") void audioRef.current.resume();
+    } catch { /* ignore */ }
+  };
+
+  const chooseName = (raw: string) => {
+    const clean = raw.trim().slice(0, 60);
+    if (!clean) {
+      setNameError("Please enter your name first.");
+      return;
+    }
+    const list = saveLocalProfile(clean);
+    setProfiles(list);
+    setName(clean);
+    setProfileName(clean);
+    setNameError("");
+    setError("");
+    setGoogleOpen(false);
+    setConfigOpen(false);
+    primeAudio();
+    setStep("setup");
+  };
+
+  const finishWithProfile = (mode: "setup" | "skip") => {
+    if (opening) return;
+    setOpening(true);
+    primeAudio();
+    playUnlockChime(audioRef.current);
+    openTimer.current = window.setTimeout(() => {
+      if (mode === "setup") onSetup(profileName);
+      else onDone(profileName);
+    }, 950);
+  };
+
   const runGoogleSignIn = async () => {
     setBusy(true);
     setError("");
     try {
       const s = await api.googleSignIn();
-      const label = (s.name || s.email || "there").split(/[ @]/)[0];
-      setUserName(label);
+      const label = (s.name || (s.email ? s.email.split("@")[0] : "") || "there").trim();
+      const list = saveLocalProfile(label);
+      setProfiles(list);
+      setProfileName(label);
       setStatus(s);
+      setGoogleOpen(false);
+      setConfigOpen(false);
       setOpening(true);
       playUnlockChime(audioRef.current);
-      openTimer.current = window.setTimeout(() => onDone(), 1650);
+      openTimer.current = window.setTimeout(() => onDone(label), 1650);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       setError(message.toLowerCase().includes("configure") ? "Google sign-in is not configured yet." : message);
@@ -116,15 +219,11 @@ export function StartGate({
     }
   };
 
-  const begin = async () => {
+  const beginGoogle = async () => {
     if (busy || opening) return;
+    primeAudio();
     setError("");
-    // Create/resume the audio context synchronously inside the click so the chime is allowed.
-    try {
-      const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (!audioRef.current) audioRef.current = new Ctx();
-      if (audioRef.current.state === "suspended") void audioRef.current.resume();
-    } catch { /* ignore */ }
+    setGoogleOpen(true);
     if (status && !status.configured) {
       setError("Google sign-in is not configured yet.");
       setConfigOpen(true);
@@ -147,21 +246,17 @@ export function StartGate({
     }
     setSavingConfig(true);
     try {
-      const saved = await api.saveCloudConfig({
+      const savedStatus = await api.saveCloudConfig({
         client_id: clientId.trim(),
         client_secret: clientSecret.trim() || null,
         firebase_api_key: firebaseKey.trim() || null,
         project_id: projectId.trim(),
       });
-      setStatus(saved);
+      setStatus(savedStatus);
       setClientSecret("");
       setFirebaseKey("");
       setConfigOpen(false);
-      try {
-        const Ctx = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-        if (!audioRef.current) audioRef.current = new Ctx();
-        if (audioRef.current.state === "suspended") void audioRef.current.resume();
-      } catch { /* ignore */ }
+      primeAudio();
       await runGoogleSignIn();
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -171,7 +266,7 @@ export function StartGate({
   };
 
   return (
-    <div className={cls("start-gate", opening && "open", (error || configOpen) && "has-panel")}>
+    <div className={cls("start-gate", opening && "open", (error || configOpen || googleOpen) && "has-panel")}>
       <div className="start-gate-confetti" aria-hidden="true">
         {CONFETTI.map((c, i) => (
           <i
@@ -190,11 +285,11 @@ export function StartGate({
 
       <header className="start-gate-top">
         <div className="start-gate-lockup">
-          <img className="start-gate-wordmark" src="/brand/ionity-wordmark.png" alt="Ionity" />
-          <div className="start-gate-lockup-sub">
-            <img src="/brand/ionity-fusion-word.png" alt="Fusion" />
-            <span>WITH AEDi</span>
+          <div className="start-gate-lockup-row">
+            <img className="start-gate-wordmark" src="/brand/ionity-wordmark.png" alt="Ionity" />
+            <img className="start-gate-fusion-word" src="/brand/ionity-fusion-word.png" alt="Fusion" />
           </div>
+          <span className="start-gate-lockup-sub">WITH AEDi</span>
         </div>
       </header>
 
@@ -212,40 +307,84 @@ export function StartGate({
 
         {opening ? (
           <div className="start-gate-welcome">
-            <h1>Welcome{userName ? `, ${userName}` : ""}.</h1>
-            <p>Signed in with Google — opening Ionity Fusion.</p>
+            <h1>Welcome{profileName ? `, ${profileName}` : ""}.</h1>
+            <p>Opening Ionity Fusion…</p>
           </div>
-        ) : (
+        ) : step === "name" ? (
           <>
-            <h1 className="start-gate-headline">Your workspace, <span>unlocked.</span></h1>
-            <p className="start-gate-subline">Sign in with Google to open Ionity Fusion.</p>
+            <h1 className="start-gate-headline">What&apos;s your <span>name?</span></h1>
+            <p className="start-gate-subline">We&apos;ll keep a local profile on this PC so your workspace remembers you.</p>
 
-            <div className="start-gate-chips" aria-hidden="true">
-              <span>Local encrypted vault</span>
-              <span>Policy 986 AED</span>
-              <span>Licence AED 900</span>
-            </div>
+            <form className="start-gate-nameform" onSubmit={(e) => { e.preventDefault(); chooseName(name); }}>
+              <input
+                className="start-gate-nameinput"
+                value={name}
+                onChange={(e) => { setName(e.target.value); setNameError(""); }}
+                placeholder="Your name"
+                aria-label="Your name"
+                autoFocus
+                maxLength={60}
+                disabled={busy || opening}
+              />
+              <button type="submit" className="start-gate-save start-gate-namego" disabled={busy || opening || !name.trim()}>
+                Continue
+              </button>
+            </form>
+            {nameError ? <div className="start-gate-error" role="alert"><span>{nameError}</span></div> : null}
 
-            <button type="button" className="start-gate-google" onClick={() => void begin()} disabled={busy}>
-              {busy && !savingConfig ? <span className="spinner dark" /> : <GoogleMark />}
-              <span>{busy && !savingConfig ? "Waiting for Google sign-in…" : "Continue with Google"}</span>
+            {profiles.length > 0 ? (
+              <div className="start-gate-profiles">
+                <span className="start-gate-profiles-label">Saved profiles</span>
+                <div className="start-gate-profile-row">
+                  {profiles.slice(0, 5).map((p) => (
+                    <button key={p.name} type="button" className="start-gate-profile-chip" onClick={() => chooseName(p.name)} title={`Continue as ${p.name}`}>
+                      <span className="start-gate-avatar">{initials(p.name)}</span>
+                      <span>{p.name}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
+
+            <div className="start-gate-or"><span>or</span></div>
+
+            <button type="button" className="start-gate-google start-gate-google-secondary" onClick={() => void beginGoogle()} disabled={busy || opening}>
+              {busy ? <span className="spinner dark" /> : <GoogleMark size={16} />}
+              <span>{busy ? "Waiting for Google sign-in…" : "Continue with Google"}</span>
             </button>
-
-            {busy && !savingConfig ? <div className="start-gate-hint">Complete the Google consent page in your browser — this screen opens automatically when you return.</div> : null}
+            <div className="start-gate-google-note">Uses your Google account and remembers your profile across devices.</div>
 
             {error ? (
               <div className="start-gate-error" role="alert">
                 <span>{error}</span>
                 <button type="button" className="start-gate-linkbtn" onClick={() => setConfigOpen((v) => !v)}>{configOpen ? "Hide setup" : "Configure here"}</button>
-                <button type="button" className="start-gate-linkbtn muted" onClick={onSkip}>Continue offline</button>
+                <button type="button" className="start-gate-linkbtn muted" onClick={onSkip}>Skip</button>
               </div>
             ) : null}
-
-            {!error && !configOpen ? (
-              <button type="button" className="start-gate-config-toggle" onClick={() => setConfigOpen(true)}>
-                {status?.configured ? "Google sign-in settings" : "Configure Google sign-in"}
-              </button>
-            ) : null}
+          </>
+        ) : (
+          <>
+            <div className="start-gate-step2">
+              <span className="badge badge-green">Local profile saved</span>
+              <h1 className="start-gate-headline" style={{ marginTop: 14 }}>Hi {profileName}.</h1>
+              <p className="start-gate-subline">Let AEDi help you set up your workspace, folder, AI connection and preferences — or skip straight in.</p>
+              <div className="start-gate-actions">
+                <button type="button" className="start-gate-setup-btn" onClick={() => finishWithProfile("setup")} disabled={opening}>
+                  <span className="start-gate-setup-icon" aria-hidden="true">✦</span>
+                  <span>
+                    <b>Help me set up everything</b>
+                    <small>Folder, AI provider, local OCR, backup &amp; guardrails</small>
+                  </span>
+                </button>
+                <button type="button" className="start-gate-skip-btn" onClick={() => finishWithProfile("skip")} disabled={opening}>
+                  Skip for now
+                </button>
+              </div>
+              <div className="start-gate-step2-foot">
+                <button type="button" className="start-gate-linkbtn muted" onClick={() => { setStep("name"); setError(""); }}>Use another profile</button>
+                <button type="button" className="start-gate-linkbtn muted" onClick={() => void beginGoogle()} disabled={busy}>Continue with Google instead</button>
+              </div>
+            </div>
           </>
         )}
 
@@ -253,7 +392,7 @@ export function StartGate({
           <form className="start-gate-config" onSubmit={(e) => void saveConfigAndSignIn(e)} autoComplete="off">
             <div className="start-gate-config-head">
               <b>Configure Google / Firebase sign-in</b>
-              <button type="button" className="start-gate-linkbtn muted" onClick={() => { setConfigOpen(false); setError(""); }}>Close</button>
+              <button type="button" className="start-gate-linkbtn muted" onClick={() => { setConfigOpen(false); setError(""); setGoogleOpen(false); }}>Close</button>
             </div>
             <div className="start-gate-config-grid">
               <label>

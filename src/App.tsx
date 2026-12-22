@@ -6,6 +6,7 @@ import type { Bootstrap, Dashboard, IndexReport, ViewId } from "./lib/types";
 import { basename, truncate } from "./lib/format";
 import { LockScreen, Onboarding } from "./components/Auth";
 import { StartGate } from "./components/StartGate";
+import { SetupAssistant } from "./components/SetupAssistant";
 import { Sidebar, TitleBar } from "./components/Chrome";
 import { IonMenu } from "./components/icons";
 import { Dashboard as DashboardPage } from "./components/Dashboard";
@@ -48,6 +49,7 @@ export default function App() {
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [autoLandFailed, setAutoLandFailed] = useState(false);
   const [gate, setGate] = useState<"checking" | "show" | "done">("checking");
+  const [setupAssistant, setSetupAssistant] = useState(false);
   const [view, setView] = useState<ViewId>(() => {
     const saved = localStorage.getItem("fusion.view") as ViewId | null;
     if (saved === "memory") return "workspace";
@@ -292,6 +294,7 @@ export default function App() {
       setScanReport(null);
       setLegalDoc(null);
       setNotePath(null);
+      setSetupAssistant(false);
       setBootstrap(await api.getBootstrap());
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
@@ -489,7 +492,16 @@ export default function App() {
         <TitleBar context={gate === "show" ? "Sign in" : "Opening Ionity Fusion"} />
         {gate === "show" ? (
           <StartGate
-            onDone={() => setGate("done")}
+            onDone={(profileName) => {
+              if (profileName) { try { localStorage.setItem("fusion.profile", profileName); } catch { /* ignore */ } }
+              setGate("done");
+            }}
+            onSetup={(profileName) => {
+              if (profileName) { try { localStorage.setItem("fusion.profile", profileName); } catch { /* ignore */ } }
+              setGate("done");
+              setSetupAssistant(true);
+              navigate("home");
+            }}
             onSkip={() => {
               try { sessionStorage.setItem("fusion.gate.skip", "1"); } catch { /* ignore */ }
               setGate("done");
@@ -612,6 +624,17 @@ export default function App() {
 
       {legalDoc ? <LegalModal key={legalDoc} initialDoc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
       {notePath ? <NoteViewer key={notePath} path={notePath} onClose={() => setNotePath(null)} onChanged={() => void refreshAll()} /> : null}
+      {setupAssistant && bootstrap && dashboard ? (
+        <SetupAssistant
+          bootstrap={bootstrap}
+          dashboard={dashboard}
+          profileName={(() => { try { return localStorage.getItem("fusion.profile") || ""; } catch { return ""; } })()}
+          onClose={() => setSetupAssistant(false)}
+          onOpenFolder={() => { setSetupAssistant(false); void chooseFolder(); }}
+          onRefresh={refreshAll}
+          onNavigate={navigate}
+        />
+      ) : null}
 
       {opening && !dashboard?.workspace ? (
         <div className="toasts"><div className="toast info"><FolderOpen size={16} /><span>Opening folder and creating its .ionity.ai memory…</span></div></div>

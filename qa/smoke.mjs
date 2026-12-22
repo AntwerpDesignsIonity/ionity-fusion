@@ -67,6 +67,18 @@ const hubTab = async (label) => {
 const waitToast = async (text, timeout = 20000) => {
   await page.locator(".toast", { hasText: text }).last().waitFor({ timeout });
 };
+const passGate = async (profileName = "QA Tester") => {
+  await wait(800);
+  const nameInput = page.locator(".start-gate-nameinput");
+  if (await nameInput.count()) {
+    if (!(await nameInput.inputValue())) await nameInput.fill(profileName);
+    await page.locator(".start-gate-namego").click();
+    await wait(500);
+    const skip = page.getByRole("button", { name: /Skip for now/i });
+    if (await skip.count()) await skip.click();
+    await wait(1400);
+  }
+};
 
 // 1. Onboarding + vault
 await step("onboarding and vault creation", async () => {
@@ -80,16 +92,7 @@ await step("onboarding and vault creation", async () => {
   await page.check("#accept-legal");
   await page.getByRole("button", { name: /Create vault & enter Fusion/i }).click();
   await wait(1000);
-  // First landing gate: lock + Google button. In QA (no Google/Firebase credentials configured)
-  // click Google to reveal the offline fallback, then continue without Google.
-  const gateGoogle = page.locator(".start-gate-google");
-  if (await gateGoogle.count()) {
-    await gateGoogle.click();
-    await wait(500);
-    const offline = page.getByRole("button", { name: /Continue without Google/i });
-    if (await offline.count()) await offline.click();
-    await wait(1200);
-  }
+  await passGate();
   await page.getByText(/Good (morning|afternoon|evening)/).waitFor({ timeout: 30000 });
   await wait(900);
   await shot("02-home-new.png");
@@ -604,6 +607,7 @@ await step("lock, wrong passphrase rejection, device-key unlock and dark theme",
   await page.getByRole("button", { name: /Unlock vault/i }).click();
   await page.locator(".banner.error").waitFor({ timeout: 10000 });
   await page.locator("#unlock-device-btn").click();
+  await passGate();
   await page.getByText(/Good (morning|afternoon|evening)/).waitFor({ timeout: 25000 });
   await wait(1400);
   await shot("29-home-after-unlock.png");
