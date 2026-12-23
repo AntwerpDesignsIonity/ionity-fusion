@@ -231,6 +231,78 @@
   @media (max-width:960px){.interface-grid{grid-template-columns:1fr 1fr}.qa-grid-6{grid-template-columns:1fr 1fr}}
   @media (max-width:640px){.interface-grid,.qa-grid-6{grid-template-columns:1fr}}
 
+
+  /* ===== Glare, gloss and special effects (inspired by ionity.co.za) ===== */
+  .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: .78; }
+  .hero-claim {
+    background: linear-gradient(100deg, #0d47a1 0%, #1976d2 36%, #00b8ff 48%, #1976d2 60%, #0d47a1 100%);
+    background-size: 240% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: claimGlare 7s ease-in-out infinite;
+    filter: drop-shadow(0 6px 16px rgba(0,150,230,.20));
+  }
+  @keyframes claimGlare { 0%, 52% { background-position: 130% 0; } 80%, 100% { background-position: -130% 0; } }
+
+  /* Animated light-glare sweeping across heading letters */
+  h1 .mag-char, h2 .mag-char {
+    background-image: linear-gradient(100deg, var(--navy) 0%, var(--navy) 38%, #1976d2 45%, #00b8ff 50%, #1976d2 55%, var(--navy) 62%, var(--navy) 100%);
+    background-size: 280% 100%;
+    background-position: 130% 0;
+    -webkit-background-clip: text; background-clip: text;
+    color: transparent;
+    animation: headGlare 8.5s ease-in-out infinite;
+  }
+  @keyframes headGlare { 0%, 58% { background-position: 130% 0; } 82%, 100% { background-position: -130% 0; } }
+  h1:hover .mag-char, h2:hover .mag-char { color: transparent; filter: brightness(1.06) saturate(1.18); }
+
+  /* Sheen / pointer glare + tilt on cards */
+  .feature, .agent-card, .sec-card, .dl-card, .qa-feature, .ref-band, .mock, .hero-lockup, .stat {
+    position: relative;
+    overflow: hidden;
+    transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
+    transition: transform .18s ease, border-color .15s ease, box-shadow .2s ease;
+    will-change: transform;
+  }
+  .feature:hover, .agent-card:hover, .sec-card:hover, .dl-card:hover, .qa-feature:hover, .stat:hover { --ty: -2px; }
+  .feature::before, .agent-card::before, .sec-card::before, .dl-card::before, .qa-feature::before, .ref-band::before, .mock::before, .hero-lockup::before, .stat::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
+    background: radial-gradient(300px circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.62), rgba(0,190,255,.18) 32%, transparent 64%);
+    opacity: 0; transition: opacity .25s ease;
+  }
+  .feature:hover::before, .agent-card:hover::before, .sec-card:hover::before, .dl-card:hover::before, .qa-feature:hover::before, .ref-band:hover::before, .mock:hover::before, .hero-lockup:hover::before, .stat:hover::before { opacity: 1; }
+  .feature::after, .agent-card::after, .sec-card::after, .dl-card::after, .qa-feature::after, .ref-band::after, .mock::after, .hero-lockup::after, .stat::after {
+    content: ""; position: absolute; inset: -35%; border-radius: inherit; pointer-events: none; z-index: -1;
+    background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.72) 46%, rgba(0,190,255,.24) 51%, transparent 60%);
+    transform: translateX(-85%) rotate(2deg);
+    animation: sheenSweep 10.5s cubic-bezier(.3,.08,.2,1) infinite;
+    animation-delay: var(--sheen-delay, 0s);
+    opacity: .62;
+  }
+  @keyframes sheenSweep { 0%, 58% { transform: translateX(-85%) rotate(2deg); } 82%, 100% { transform: translateX(85%) rotate(2deg); } }
+
+  /* Primary button pulse + moving glare */
+  .btn-primary, .nav-links a.btn-primary, .hero-cta a.btn-primary, .dl-actions a.btn-primary {
+    position: relative; overflow: hidden;
+    background: linear-gradient(120deg, #0079e3 0%, #009fe8 52%, #00c6ff 100%) !important;
+    box-shadow: 0 12px 28px -12px rgba(0,150,235,.78), 0 0 0 1px rgba(255,255,255,.10) inset !important;
+    animation: btnPulse 3s ease-in-out infinite;
+  }
+  .btn-primary::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 48%, transparent 64%); transform: translateX(-140%); animation: btnGlare 4.8s ease-in-out infinite; }
+  @keyframes btnPulse { 0%,100% { box-shadow: 0 12px 28px -12px rgba(0,150,235,.72), 0 0 0 0 rgba(0,180,255,.0) !important; } 50% { box-shadow: 0 14px 32px -10px rgba(0,165,245,.92), 0 0 0 4px rgba(0,185,255,.12) !important; } }
+  @keyframes btnGlare { 0%, 55% { transform: translateX(-140%); } 80%, 100% { transform: translateX(140%); } }
+  .feature .ic, .agent-num, .sec-card h3 span { animation: icoFloat 5.5s ease-in-out infinite; }
+  .feature:nth-child(3n+2) .ic, .agent-card:nth-child(3n+2) .agent-num { animation-delay: -1.6s; }
+  .feature:nth-child(3n+3) .ic, .agent-card:nth-child(3n+3) .agent-num { animation-delay: -3.1s; }
+  @keyframes icoFloat { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(-3deg); } }
+  .brand img, .hero-lockup img { transition: transform .25s ease, filter .25s ease; }
+  .brand:hover img.wordmark, .brand:hover img.fusion-word { transform: translateY(-1px); filter: drop-shadow(0 4px 8px rgba(0,150,230,.28)); }
+  .hero-lockup { background: linear-gradient(135deg, rgba(255,255,255,.96), rgba(235,247,255,.86)); }
+  .ref-band { background: linear-gradient(135deg, #0d47a1, #1565c0 48%, #00a8e8 110%) !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .hero-claim, h1 .mag-char, h2 .mag-char, .feature::after, .agent-card::after, .sec-card::after, .dl-card::after, .qa-feature::after, .ref-band::after, .mock::after, .hero-lockup::after, .stat::after, .btn-primary, .btn-primary::after, .feature .ic, .agent-num, .sec-card h3 span { animation: none !important; }
+    .feature, .agent-card, .sec-card, .dl-card, .qa-feature, .ref-band, .mock, .hero-lockup, .stat { transform: none !important; }
+  }
+
 </style>
 </head>
 <body>
@@ -262,6 +334,7 @@
     <div class="orb o3"></div>
     <div class="grid"></div>
     <div class="spot"></div>
+    <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
   </div>
   <div class="wrap">
     <div class="hero-lockup">
