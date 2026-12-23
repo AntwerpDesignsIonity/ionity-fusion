@@ -3,11 +3,11 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ionity Fusion — AI Workspace, Simplified</title>
-<meta name="description" content="Ionity Fusion is a local-first AI desktop workspace for Windows and Linux. Main AI orchestrates, the Agent does the work — with folder memory, local & small models, clean file tree, quick actions, CLI Providers, Sandbox and an encrypted vault." />
+<title>Ionity Fusion — Agentic Coding &amp; Development · Cross-System AI Programming Interface</title>
+<meta name="description" content="Ionity Fusion is an Agentic Coding and Development — Cross-System AI Programming Interface for Windows and Linux. A Main AI orchestrates an open-source coding Agent across your files, CLIs, cloud services, MCP tools, browsers, databases, sandboxes and local models, with folder memory, guardrails and an encrypted local vault." />
 <meta name="theme-color" content="#ffffff" />
-<meta property="og:title" content="Ionity Fusion — AI Workspace, Simplified" />
-<meta property="og:description" content="Ask Main AI. The Agent does the work — checked against your files, on your PC." />
+<meta property="og:title" content="Ionity Fusion — Agentic Coding &amp; Development · Cross-System AI Programming Interface" />
+<meta property="og:description" content="A desktop agentic coding and development interface that connects local files, CLIs, cloud, MCP, browsers, databases and local models through one governed AI." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://ai.ionity.co.za/" />
 <link rel="icon" href="assets/app-icon-256.png" />
@@ -217,6 +217,20 @@
     .cursor-ripple { display: none; }
   }
 
+
+  /* Cross-system interface positioning */
+  .hero-claim{font-size:clamp(20px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;color:var(--blue);margin:-4px 0 14px;line-height:1.15}
+  .hero .sub{max-width:760px}
+  .interface-section{background:radial-gradient(900px 420px at 50% -10%, rgba(87,70,227,.08), transparent 70%),linear-gradient(180deg,#ffffff 0%,#f7fbff 100%);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+  .interface-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .flow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px 8px;max-width:1000px;margin:0 auto 28px;font-size:12.5px;font-weight:650;color:var(--ink-2)}
+  .flow span{padding:6px 11px;border:1px solid #d7e4f5;border-radius:999px;background:linear-gradient(180deg,#fff,#f3f8ff);box-shadow:0 5px 14px -12px rgba(15,50,100,.35)}
+  .flow i{font-style:normal;color:var(--blue);font-weight:800}
+  .flow em{flex-basis:100%;text-align:center;font-style:normal;margin-top:4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--blue-dark);font-weight:800}
+  .qa-grid-6{grid-template-columns:repeat(3,1fr)}
+  @media (max-width:960px){.interface-grid{grid-template-columns:1fr 1fr}.qa-grid-6{grid-template-columns:1fr 1fr}}
+  @media (max-width:640px){.interface-grid,.qa-grid-6{grid-template-columns:1fr}}
+
 </style>
 </head>
 <body>
@@ -228,6 +242,7 @@
       <img class="fusion-word" src="assets/ionity-fusion-word.png" alt="Fusion" />
     </a>
     <nav class="nav-links">
+      <a href="#interface">Interface</a>
       <a href="#what">What it does</a>
       <a href="#agent">Agent</a>
       <a href="#security">Security</a>
@@ -253,24 +268,25 @@
       <img src="assets/app-icon-256.png" alt="" />
       <b>Ionity Fusion</b><i>with AEDi</i>
     </div>
-    <h1>AI Workspace, Simplified</h1>
-    <p class="sub">Ask Main AI. The Agent does the work — checked against your files, on your PC.</p>
+    <h1>Agentic Coding &amp; Development</h1>
+    <div class="hero-claim">The Cross-System AI Programming Interface</div>
+    <p class="sub">Ionity Fusion is a desktop agentic coding and development interface where a <b>Main AI</b> plans and an open-source coding <b>Agent</b> builds, fixes, tests and ships across your folders, CLIs, cloud services, MCP tools, browsers, databases and local models — in one governed workspace.</p>
     <div class="chips">
-      <span class="chip">Open-source AI coding agent</span>
-      <span class="chip">Main AI ↔ Agent handoffs</span>
+      <span class="chip">Agentic coding &amp; development</span>
+      <span class="chip">Cross-system: local + cloud</span>
+      <span class="chip">OpenCode agent engine</span>
+      <span class="chip">MCP tools · CLI Providers</span>
       <span class="chip">Folder memory · RAG</span>
       <span class="chip">Local &amp; small models</span>
-      <span class="chip">Clean side file tree</span>
-      <span class="chip">CLI Providers · Sandbox</span>
-      <span class="chip">Encrypted vault</span>
-      <span class="chip">Windows &amp; Linux</span>
+      <span class="chip">Sandbox · permissions</span>
+      <span class="chip">Command palette · Ctrl+K</span>
     </div>
     <div class="hero-cta">
       <a class="btn btn-primary" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_x64-setup.exe">Download for Windows</a>
       <a class="btn btn-ghost" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_amd64.AppImage">Linux AppImage</a>
-      <a class="btn btn-soft" href="#what">What Fusion does for you</a>
+      <a class="btn btn-soft" href="#interface">Explore the interface</a>
     </div>
-    <div class="hero-note"><b>Local-first</b> · No forced login · AES-256-GCM vault · Policy 986 AED · License AED 900</div>
+    <div class="hero-note"><b>Local-first desktop</b> · Local profiles · Optional Google sign-in · AES-256-GCM vault · WIPO + GDPR/POPIA guardrails · Policy 986 AED · License AED 900</div>
 
     <div class="mock" aria-hidden="true">
       <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><img src="assets/app-icon-256.png" alt="" /><span>Ionity Fusion</span><span style="margin-left:auto" class="mono">Chat · workspace</span></div>
@@ -303,23 +319,51 @@
   </div>
 </section>
 
+<section id="interface" class="interface-section">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="kicker">What is a cross-system AI programming interface?</div>
+      <h2>One AI interface across every system you build with</h2>
+      <p class="lead">Most dev tools stop at a chat box or autocomplete. Ionity Fusion is an <b>agentic coding and development cockpit</b> that connects the systems your work already lives in — local projects, terminals, cloud providers, MCP tools, browsers, databases, sandboxes and local models — behind one governed interface.</p>
+    </div>
+    <div class="flow" aria-label="Cross-system flow">
+      <span>Local files &amp; folders</span><i>→</i>
+      <span>Terminal &amp; CLIs</span><i>→</i>
+      <span>Cloud &amp; APIs</span><i>→</i>
+      <span>MCP tools</span><i>→</i>
+      <span>Browser sessions</span><i>→</i>
+      <span>Databases</span><i>→</i>
+      <span>Local models</span>
+      <em>→ Fusion Agentic Interface → verify → remember</em>
+    </div>
+    <div class="interface-grid">
+      <article class="feature"><div class="ic">▣</div><h3>Local project system</h3><p>Open any folder: Fusion indexes files, builds a searchable file tree and writes append-only, hash-chained <span class="mono">.ionity.ai</span> folder memory plus a local <span class="mono">AEDi/</span> memory and semantic-index folder.</p></article>
+      <article class="feature"><div class="ic">⌘</div><h3>Agentic coding engine</h3><p>Bundled open-source <b>OpenCode</b> (MIT) runs the Agent: it reads code, edits files, runs commands, git, builds and tests. Main AI orchestrates and hands workloads to the Agent in the shared thread.</p></article>
+      <article class="feature"><div class="ic">⇄</div><h3>Cloud, CLI &amp; MCP layer</h3><p>Connect AI providers through OpenCode accounts or API keys; wire official MCP servers; sign in to Google Cloud, Azure, Cloudflare, AWS, GoDaddy and GitHub CLIs; connect databases and the in-app browser.</p></article>
+      <article class="feature"><div class="ic">◈</div><h3>Local &amp; small models</h3><p>Run fully local with Ollama, LM Studio, llama.cpp, vLLM or Jan, or one-click pull small models like llama3.2:1b — ideal for private coding, offline work and agent tasks.</p></article>
+      <article class="feature"><div class="ic">⛨</div><h3>Governed by design</h3><p>Always-on <b>WIPO + GDPR/POPIA guardrails</b>, strict/balanced/speedy permissions, explicit path grants, encrypted Sandbox environment snapshots and an optional lock screen protect every action.</p></article>
+      <article class="feature"><div class="ic">✦</div><h3>Desktop GUI built for flow</h3><p>Command palette (<span class="mono">Ctrl+K</span>), inline folder-location picker, compact catalog cards, optional local <b>AEDi Sight</b> OCR, encrypted vault, local profiles and optional Google sign-in.</p></article>
+    </div>
+  </div>
+</section>
+
 <section id="what">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker">What Fusion does for you</div>
-      <h2>Your folder, worked like a professional works it</h2>
-      <p class="lead">Read → plan → act → verify → remember. Every answer grounded in your files and folder memory; every change made by the Agent with your permission.</p>
+      <div class="kicker">Inside the interface</div>
+      <h2>From idea to verified change — across every system</h2>
+      <p class="lead">Read → plan → act → verify → remember. Every answer is grounded in your files and folder memory; every change is made by the Agent with your permission.</p>
     </div>
     <div class="grid-3">
-      <article class="feature"><div class="ic">⇄</div><h3>Main AI ↔ Agent handoffs</h3><p>Main AI answers questions and hands hands-on work to the Agent with the shared thread, workspace, memory and ML context — in either direction. Orchestration is ON by default, toggleable in Chat.</p></article>
-      <article class="feature"><div class="ic">▤</div><h3>Clean side file tree</h3><p>A code-editor style explorer: collapsible folders, icons, selected-row highlight, remembered expansion and search that auto-expands matches. Project files only — no clutter.</p></article>
-      <article class="feature"><div class="ic">⌘</div><h3>Quick actions on the right</h3><p>Review, Browser, Terminal and Open file sit beside the conversation with keyboard shortcuts: Ctrl+Alt+R / B / T / P.</p></article>
-      <article class="feature"><div class="ic">◈</div><h3>Local &amp; small models</h3><p>Connect Ollama, LM Studio, llama.cpp, vLLM or Jan with no cloud key. Pull small models like llama3.2:1b or qwen2.5:1.5b for fully offline work.</p></article>
-      <article class="feature"><div class="ic">◫</div><h3>Folder memory &amp; RAG</h3><p>Every folder carries an append-only, hash-chained <span class="mono">.ionity.ai</span> memory. Hybrid vector + keyword retrieval cites exact files and lines.</p></article>
-      <article class="feature"><div class="ic">✧</div><h3>ML profile, engagement &amp; ways</h3><p>An AI-owned <span class="mono">ml/</span> folder publishes your living user profile, engagement snapshot and working ways — synced into encrypted memory and every prompt.</p></article>
-      <article class="feature"><div class="ic">⚙</div><h3>Automation recipes</h3><p>Six one-click scheduled automations: morning briefing, work log, weekly health check, secrets &amp; dependency sweep, backup reminder and AI memory review.</p></article>
-      <article class="feature"><div class="ic">⌁</div><h3>CLI Providers &amp; Browser</h3><p>Connect Google Cloud, Azure, Cloudflare, GoDaddy, GitHub and major CLIs over HTTPS with green / orange / red status lines. Press <b>Connect for AI</b> on browser tiles for MCP OAuth.</p></article>
-      <article class="feature"><div class="ic">⛨</div><h3>Sandbox &amp; permissions</h3><p>Create a Sandbox: copy all environments encrypted, build a folder structure, and choose sandbox-only, extra folders or whole-machine access — with explicit permission prompts.</p></article>
+      <article class="feature"><div class="ic">⇄</div><h3>Main AI ↔ Agent handoffs</h3><p>Main AI answers questions and hands hands-on work to the Agent with the shared thread, workspace, memory and local AEDi context — in either direction. Orchestration is ON by default and toggleable in Chat.</p></article>
+      <article class="feature"><div class="ic">◈</div><h3>Local &amp; small models</h3><p>Connect Ollama, LM Studio, llama.cpp, vLLM or Jan with no cloud key. Pull small models like llama3.2:1b or qwen2.5:1.5b for fully offline work; switch to cloud accounts when you need more power.</p></article>
+      <article class="feature"><div class="ic">◫</div><h3>Folder memory, RAG &amp; local AEDi</h3><p>Every folder carries a hash-chained <span class="mono">.ionity.ai</span> memory. Hybrid vector + keyword retrieval cites exact files and lines, while the local <span class="mono">AEDi/</span> folder holds memory, breadcrumbs and semantic index.</p></article>
+      <article class="feature"><div class="ic">✧</div><h3>Guardrails &amp; clean memory</h3><p><b>WIPO + GDPR/POPIA</b> guardrails apply to every Main AI, AEDi and Agent prompt. Personal data stays local; secrets are redacted; conversations and memory can be inspected, exported, corrected or erased.</p></article>
+      <article class="feature"><div class="ic">⚙</div><h3>Automation recipes</h3><p>Six one-click scheduled automations: morning briefing, work log, weekly health check, secrets &amp; dependency sweep, backup reminder and AI memory review — editable in Chat → Tasks.</p></article>
+      <article class="feature"><div class="ic">⌁</div><h3>CLI Providers &amp; in-app Browser</h3><p>Connect Google Cloud, Azure, Cloudflare, GoDaddy, GitHub and major CLIs over HTTPS with green / orange / red status lines. Use <b>Connect all platforms</b> in the browser to open sign-in windows and wire MCP connectors automatically.</p></article>
+      <article class="feature"><div class="ic">⛨</div><h3>Sandbox &amp; permissions</h3><p>Create a Sandbox: copy all environments encrypted (OS, security credentials, CLI Providers, databases, AI keys), build a folder structure and choose sandbox-only, extra folders or whole-machine access.</p></article>
+      <article class="feature"><div class="ic">◉</div><h3>AEDi Sight — optional local OCR</h3><p>A small built-in on-device OCR engine reads pasted or attached images locally and guides Main AI. Off by default, no large vision model required and nothing leaves your PC.</p></article>
+      <article class="feature"><div class="ic">⌘</div><h3>Command palette &amp; folder picker</h3><p>Press <span class="mono">Ctrl+K</span> to jump between pages, start chats, switch themes, open folders or log out. Change the active project folder right from the Chat composer.</p></article>
     </div>
   </div>
 </section>
@@ -327,9 +371,9 @@
 <section id="agent" class="agent-section">
   <div class="wrap">
     <div class="sec-head">
-      <div class="kicker">Open-source AI coding agent</div>
-      <h2>An open-source AI coding agent, living inside your desktop</h2>
-      <p class="lead">Ionity Fusion runs on the open-source <b>OpenCode</b> engine (MIT). It reads your code, edits files, runs commands and tests, uses MCP tools and asks before sensitive actions — while your keys, files and memory stay on your PC.</p>
+      <div class="kicker">Open-source agent engine</div>
+      <h2>An open-source coding Agent, orchestrated inside your desktop</h2>
+      <p class="lead">At the core of the cross-system interface is the open-source <b>OpenCode</b> engine (MIT). Main AI plans, the Agent reads your code, edits files, runs commands and tests, calls MCP tools and verifies results — while your keys, files, memory and local models stay under your control.</p>
     </div>
     <div class="agent-layout">
       <div class="agent-cards">
@@ -361,13 +405,13 @@
         <article class="agent-card">
           <div class="agent-num">06</div>
           <h3>Memory, skills &amp; automation</h3>
-          <p>Append-only hash-chained <span class="mono">.ionity.ai</span> folder memory, hybrid RAG, reusable skills, scheduled automation recipes and a living ML folder with your profile, engagement and working ways.</p>
+          <p>Append-only hash-chained <span class="mono">.ionity.ai</span> folder memory, hybrid RAG, reusable skills, scheduled automations and a local <span class="mono">AEDi/</span> folder with profile, engagement, working ways and breadcrumbs.</p>
         </article>
       </div>
       <div class="agent-terminal" aria-hidden="true">
         <div class="term-bar"><i></i><i></i><i></i><span>agent · opencode engine</span></div>
         <pre><span class="term-prompt">❯</span> Main AI handed a workload to the Agent
-<span class="term-dim">context</span> workspace · .ionity.ai · memories · ml/
+<span class="term-dim">context</span> workspace · .ionity.ai · memories · AEDi/
 
 <span class="term-prompt">❯</span> Fix the failing auth test and run the suite
 <span class="term-dim">tool</span> read <span class="term-file">src/auth.ts</span>
@@ -404,16 +448,16 @@
     <div class="sec-head">
       <div class="kicker">Security you can explain to a client</div>
       <h2>Private by default. Explicit by design.</h2>
-      <p class="lead">Your files, memory, keys and conversations stay on your PC unless you connect a cloud model or provider yourself.</p>
+      <p class="lead">Your files, memory, keys and conversations stay on your PC unless you connect a cloud model or provider yourself. Guardrails are built into every prompt.</p>
     </div>
     <div class="sec-grid">
-      <div class="sec-card"><h3><span>1</span> Encrypted vault</h3><p>Memory, index, chats, connector tokens, CLI credentials and database DSNs are stored in one AES-256-GCM vault file with a fresh nonce per save.</p></div>
-      <div class="sec-card"><h3><span>2</span> OS device key, optional passphrase</h3><p>New vaults unlock automatically with a key wrapped by Windows DPAPI (0600 key file fallback on Linux). Add a launch passphrase whenever you want.</p></div>
-      <div class="sec-card"><h3><span>3</span> Secrets never in prompts</h3><p>API keys, tokens and DSNs are injected into Agent child processes only as environment variables. They are never printed, logged, prompted or exported in plain text.</p></div>
+      <div class="sec-card"><h3><span>1</span> Encrypted vault</h3><p>Memory, index, chats, connector tokens, CLI credentials and database DSNs live in one AES-256-GCM vault file with a fresh nonce per save.</p></div>
+      <div class="sec-card"><h3><span>2</span> Local profiles, optional Google</h3><p>Fusion opens with a local profile on this PC — no forced login. Google/Firebase sign-in is optional and remembers your profile across devices; the lock screen is optional too.</p></div>
+      <div class="sec-card"><h3><span>3</span> WIPO + GDPR/POPIA guardrails</h3><p>Copyright, attribution, data minimisation, consent, purpose limitation, redaction and data-subject rights are enforced across Main AI, AEDi and Agent runs. Secrets never enter prompts.</p></div>
       <div class="sec-card"><h3><span>4</span> HTTPS-only CLI Providers</h3><p>Vendor OAuth/device login opens in the browser; token validation uses allowlisted HTTPS endpoints only. Each provider line shows green, orange or red status.</p></div>
-      <div class="sec-card"><h3><span>5</span> Sandbox with permission prompts</h3><p>Copy all environments (optional per group), build a folder structure and choose the scope. Whole-machine access requires explicit red-warning confirmation and is logged.</p></div>
-      <div class="sec-card"><h3><span>6</span> Hash-chained folder memory</h3><p>Every action in <span class="mono">.ionity.ai</span> is append-only and hash-chained; integrity verification is built into Settings → Vault &amp; privacy.</p></div>
-      <div class="sec-card"><h3><span>7</span> No telemetry</h3><p>Usage engagement and ML profile stay in the local <span class="mono">ml/</span> folder and encrypted vault. Nothing leaves the PC for analytics.</p></div>
+      <div class="sec-card"><h3><span>5</span> Sandbox &amp; permission prompts</h3><p>Copy all environments (optional per group, including Security &amp; signing credentials), build a folder structure and choose the scope. Whole-machine access requires explicit confirmation and is logged.</p></div>
+      <div class="sec-card"><h3><span>6</span> Hash-chained folder memory</h3><p>Every action in <span class="mono">.ionity.ai</span> is append-only and hash-chained; integrity verification is built into Settings → Vault &amp; privacy. New folders are noted and indexed automatically.</p></div>
+      <div class="sec-card"><h3><span>7</span> No telemetry</h3><p>Usage engagement and the ML profile stay in the local <span class="mono">AEDi/</span> folder and encrypted vault. Nothing leaves the PC for analytics.</p></div>
       <div class="sec-card"><h3><span>8</span> Policy 986 AED · License AED 900</h3><p>Authorship, provenance and governance are defined by the Ionity / Antwerp Designs policy pack. MIT core · CP-ionity connector layer.</p></div>
     </div>
   </div>
@@ -425,11 +469,13 @@
       <div class="kicker">Right-side quick actions</div>
       <h2>One shortcut away from the next step</h2>
     </div>
-    <div class="qa-grid">
+    <div class="qa-grid qa-grid-6">
+      <div class="qa-feature"><div class="row"><b>⌘ Command palette</b><kbd>CTRL K</kbd></div><p>Search pages, run actions, jump to recent folders, toggle theme, lock or log out.</p></div>
       <div class="qa-feature"><div class="row"><b>◈ Review</b><kbd>CTRL ALT R</kbd></div><p>Run an AEDi review of the active folder and write the report to its memory.</p></div>
       <div class="qa-feature"><div class="row"><b>◎ Browser</b><kbd>CTRL ALT B</kbd></div><p>Open the in-app browser with persistent sessions and Connect-for-AI tiles.</p></div>
       <div class="qa-feature"><div class="row"><b>▸ Terminal</b><kbd>CTRL ALT T</kbd></div><p>Jump to the Canvas local CLI to run commands inside your workspace.</p></div>
       <div class="qa-feature"><div class="row"><b>❐ Open file</b><kbd>CTRL ALT P</kbd></div><p>Preview any allowed local file in Canvas without leaving the conversation.</p></div>
+      <div class="qa-feature"><div class="row"><b>▣ Folder location</b><kbd>INLINE</kbd></div><p>Switch the active project folder directly from the Chat composer toolbar.</p></div>
     </div>
   </div>
 </section>
@@ -480,7 +526,7 @@
         <div class="dl-meta"><span>Policy 986 AED</span><span>License AED 900</span></div>
       </div>
     </div>
-    <div class="notice"><b>Preview-build notice:</b> Windows binaries are not yet Authenticode-signed, so SmartScreen will warn. Cloud sign-in for Firebase/Google needs your own project credentials; vendor CLI/OAuth providers require your own account sign-in at runtime. Linux GUI runtime has not been interactively tested in this headless environment.</div>
+    <div class="notice"><b>Build notes:</b> Windows binaries are not yet Authenticode-signed, so SmartScreen may warn on first install. Local profiles work without any account; Google/Firebase sign-in is optional and needs your own OAuth client + Firebase project details (configurable on the start screen). Vendor CLI/OAuth providers require your own sign-in at runtime. Linux packages are from the previous build; Windows assets are current.</div>
   </div>
 </section>
 
