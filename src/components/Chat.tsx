@@ -450,6 +450,13 @@ export function Chat({
     }
   };
 
+  useEffect(() => {
+    const onNewChat = () => { void newChat(); };
+    window.addEventListener("fusion:new-chat", onNewChat);
+    return () => window.removeEventListener("fusion:new-chat", onNewChat);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sending, projectFilter]);
+
   const changeProjectFilter = async (value: string) => {
     if (sending) return;
     setProjectFilter(value);

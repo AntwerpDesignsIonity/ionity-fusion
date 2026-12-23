@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { FolderOpen, FileText, LogOut, Minus, PanelLeftClose, Square, X } from "lucide-react";
+import { FolderOpen, FileText, LogOut, Minus, Moon, PanelLeftClose, Square, Sun, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, TreeEntry, ViewId } from "../lib/types";
 import { cls, truncate } from "../lib/format";
@@ -21,7 +21,21 @@ import {
 
 const isTauri = () => typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 
-export function TitleBar({ context, onSettings, onBrowser }: { context: string; onSettings?: () => void; onBrowser?: () => void }) {
+export function TitleBar({
+  context,
+  onSettings,
+  onBrowser,
+  onPalette,
+  isDark,
+  onToggleTheme,
+}: {
+  context: string;
+  onSettings?: () => void;
+  onBrowser?: () => void;
+  onPalette?: () => void;
+  isDark?: boolean;
+  onToggleTheme?: () => void;
+}) {
   const [maximized, setMaximized] = useState(false);
 
   useEffect(() => {
@@ -55,7 +69,19 @@ export function TitleBar({ context, onSettings, onBrowser }: { context: string; 
         <span className="tb-context" data-tauri-drag-region>{truncate(context, 70)}</span>
       </div>
       <div className="titlebar-spacer" data-tauri-drag-region />
+      {onPalette ? (
+        <button type="button" className="tb-command" onClick={onPalette} title="Search pages and run actions (Ctrl+K)" aria-label="Search or run a command">
+          <IonSearch size={14} />
+          <span>Search or run a command</span>
+          <kbd>Ctrl K</kbd>
+        </button>
+      ) : null}
       <div className="titlebar-controls">
+        {onToggleTheme ? (
+          <button type="button" className="win-btn" onClick={onToggleTheme} aria-label="Toggle theme" title={isDark ? "Switch to light theme" : "Switch to dark theme"}>
+            {isDark ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
+        ) : null}
         {onBrowser ? (
           <button type="button" className="win-btn" onClick={onBrowser} aria-label="In-app Browser" title="In-app Browser — Canva, Google, GitHub and more">
             <IonBrowser size={16} />

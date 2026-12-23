@@ -7,6 +7,7 @@ import { basename, truncate } from "./lib/format";
 import { LockScreen, Onboarding } from "./components/Auth";
 import { StartGate } from "./components/StartGate";
 import { SetupAssistant } from "./components/SetupAssistant";
+import { CommandPalette } from "./components/CommandPalette";
 import { useQuietUi } from "./lib/quiet";
 import { Sidebar, TitleBar } from "./components/Chrome";
 import { IonMenu } from "./components/icons";
@@ -52,6 +53,7 @@ export default function App() {
   const [autoLandFailed, setAutoLandFailed] = useState(false);
   const [gate, setGate] = useState<"checking" | "show" | "done">("checking");
   const [setupAssistant, setSetupAssistant] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [view, setView] = useState<ViewId>(() => {
     const saved = localStorage.getItem("fusion.view") as ViewId | null;
     if (saved === "memory") return "workspace";
@@ -97,6 +99,18 @@ export default function App() {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [sidebarOpen]);
+
+  // Command palette: Ctrl+K / Cmd+K toggles it. Escape is handled inside the palette.
+  useEffect(() => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k") {
+        event.preventDefault();
+        setPaletteOpen((v) => !v);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
 
   // Theme application (light / dark / follow Windows).
   useEffect(() => {
@@ -314,6 +328,23 @@ export default function App() {
     navigate("home");
     toast("info", "Logged out — choose a profile or continue with Google on the start screen.");
   }, [navigate, toast]);
+
+  const toggleTheme = useCallback(async () => {
+    const current = document.documentElement.dataset.theme === "dark" ? "dark" : "light";
+    const next = current === "dark" ? "light" : "dark";
+    try {
+      await api.updatePreferences({ theme: next });
+      await refreshAll();
+      toast("success", `Theme switched to ${next}.`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  }, [refreshAll, toast]);
+
+  const newChatFromPalette = useCallback(() => {
+    navigate("chat");
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent("fusion:new-chat")), 90);
+  }, [navigate]);
 
   // Opt-in AEDi pipeline: enrich folder notes and/or review changed files after indexing.
   const triggerAutoAedi = useCallback(async (wsPath: string) => {
@@ -546,7 +577,14 @@ export default function App() {
 
   return (
     <div className="app">
-      <TitleBar context={rightContext} onSettings={() => navigate("settings")} onBrowser={() => navigate("browser")} />
+      <TitleBar
+        context={rightContext}
+        onSettings={() => navigate("settings")}
+        onBrowser={() => navigate("browser")}
+        onPalette={() => setPaletteOpen(true)}
+        isDark={document.documentElement.dataset.theme === "dark"}
+        onToggleTheme={() => void toggleTheme()}
+      />
       <div className="shell">
         {!sidebarOpen ? (
           <button type="button" className="side-edge-tab" onClick={() => setSidebarOpen(true)} aria-label="Open navigation" title="Open navigation">
@@ -655,6 +693,22 @@ export default function App() {
       {opening && !dashboard?.workspace ? (
         <div className="toasts"><div className="toast info"><FolderOpen size={16} /><span>Opening folder and creating its .ionity.ai memory…</span></div></div>
       ) : null}
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        onNavigate={navigate}
+        onOpenFolder={() => void chooseFolder()}
+        onOpenWorkspace={(path) => void openWorkspacePath(path)}
+        onNewChat={newChatFromPalette}
+        onReindex={() => void reindexActive()}
+        onToggleTheme={() => void toggleTheme()}
+        onLock={() => void lock()}
+        onLogout={() => void logout()}
+        isDark={document.documentElement.dataset.theme === "dark"}
+        recentWorkspaces={bootstrap.settings.recent_workspaces ?? []}
+        canLock={!!(bootstrap.settings.lock_screen_enabled || bootstrap.settings.require_passphrase)}
+        workspaceName={dashboard?.workspace?.name}
+      />
     </div>
   );
 }
