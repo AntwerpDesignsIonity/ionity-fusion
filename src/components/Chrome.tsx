@@ -115,7 +115,7 @@ interface NavDef {
 const PRIMARY_NAV: NavDef[] = [
   { id: "home", label: "Home", icon: (p) => <IonHome {...p} /> },
   { id: "chat", label: "Chat", icon: (p) => <IonChat {...p} /> },
-  { id: "workspace", label: "Workspace", icon: (p) => <IonWorkspace {...p} /> },
+  { id: "workspace", label: "Folders & stats", icon: (p) => <IonWorkspace {...p} /> },
   { id: "aedi", label: "AEDi", icon: (p) => <IonAedi {...p} /> },
   { id: "connectors", label: "Connections", icon: (p) => <IonConnections {...p} /> },
   { id: "sandbox", label: "Sandbox", icon: (p) => <IonSandbox {...p} /> },

@@ -60,6 +60,58 @@ export function ActivityRow({ activity }: { activity: Activity }) {
   );
 }
 
+export function LandingHome({
+  dashboard,
+  bootstrap,
+  opening,
+  onBegin,
+  onOpenFolder,
+  onOpenStats,
+}: {
+  dashboard: DashboardData;
+  bootstrap: Bootstrap;
+  opening: boolean;
+  onBegin: () => void;
+  onOpenFolder: () => void;
+  onOpenStats: () => void;
+}) {
+  const workspace = dashboard.workspace;
+  const username = bootstrap.settings.device.username || "there";
+
+  return (
+    <div className="landing-open fade-in">
+      <div className="landing-core">
+        <div className="landing-eyebrow">
+          <span className="status-dot blue" />
+          <span>Ionity Fusion · {bootstrap.app_version}</span>
+        </div>
+
+        <h1 className="landing-title glare-head">
+          {greeting()}, {username}
+        </h1>
+
+        <button type="button" className="btn btn-primary landing-begin" onClick={onBegin}>
+          <Sparkles size={17} />
+          <span>Click to begin</span>
+          <ArrowRight size={17} />
+        </button>
+
+        <div className="landing-links">
+          <button type="button" className="landing-link" onClick={onOpenFolder} disabled={opening}>
+            <FolderOpen size={13} />
+            <span>{workspace ? workspace.name : "Open folder"}</span>
+          </button>
+          <span className="landing-sep" aria-hidden="true">·</span>
+          <button type="button" className="landing-link" onClick={onOpenStats}>
+            <Layers size={13} />
+            <span>Folders &amp; stats</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export function Dashboard({
   dashboard,
   bootstrap,

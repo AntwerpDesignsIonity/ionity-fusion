@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { CircleAlert, FolderOpen, PanelLeftOpen } from "lucide-react";
+import { BarChart3, CircleAlert, FolderOpen, PanelLeftOpen } from "lucide-react";
 import { api } from "./lib/api";
 import type { Bootstrap, Dashboard, IndexReport, ViewId } from "./lib/types";
 import { basename, truncate } from "./lib/format";
@@ -11,7 +11,7 @@ import { CommandPalette } from "./components/CommandPalette";
 import { useQuietUi } from "./lib/quiet";
 import { Sidebar, TitleBar } from "./components/Chrome";
 import { IonMenu } from "./components/icons";
-import { Dashboard as DashboardPage } from "./components/Dashboard";
+import { Dashboard as DashboardPage, LandingHome } from "./components/Dashboard";
 import { Workspace } from "./components/Workspace";
 import { Chat } from "./components/Chat";
 import { Memory } from "./components/Memory";
@@ -61,7 +61,7 @@ export default function App() {
     if (saved === "vault" || saved === "legal") return "settings";
     return saved && VIEWS.includes(saved) ? saved : "home";
   });
-  const [workspaceTab, setWorkspaceTab] = useState<"files" | "memory">(() => (localStorage.getItem("fusion.view") === "memory" ? "memory" : "files"));
+  const [workspaceTab, setWorkspaceTab] = useState<"stats" | "files" | "memory">(() => (localStorage.getItem("fusion.view") === "memory" ? "memory" : "stats"));
   const [opening, setOpening] = useState(false);
   const [indexing, setIndexing] = useState(false);
   const [scanReport, setScanReport] = useState<IndexReport | null>(null);
@@ -614,27 +614,37 @@ export default function App() {
               <div className="row gap-8 muted">Decrypting workspace…</div>
             </div>
           ) : view === "home" ? (
-            <DashboardPage
+            <LandingHome
               dashboard={dashboard}
               bootstrap={bootstrap}
               opening={opening}
-              indexing={indexing}
+              onBegin={() => navigate("chat")}
               onOpenFolder={() => void chooseFolder()}
-              onOpenWorkspace={(path) => void openWorkspacePath(path)}
-              onOpenRootNote={() => { if (dashboard.workspace?.note_path) setNotePath(dashboard.workspace.note_path); }}
-              onNavigate={navigate}
-              onIndex={() => void reindexActive()}
-              onAsk={ask}
+              onOpenStats={() => { setWorkspaceTab("stats"); navigate("workspace"); }}
             />
           ) : view === "workspace" ? (
             <div className="fade-in">
               <div className="hub-topbar">
                 <div className="hub-tabs">
+                  <button type="button" className={workspaceTab === "stats" ? "active" : ""} onClick={() => { setWorkspaceTab("stats"); localStorage.setItem("fusion.view", "workspace"); }}><BarChart3 size={14} /> Folders &amp; stats</button>
                   <button type="button" className={workspaceTab === "files" ? "active" : ""} onClick={() => { setWorkspaceTab("files"); localStorage.setItem("fusion.view", "workspace"); }}><FolderOpen size={14} /> Files &amp; folder memory</button>
                   <button type="button" className={workspaceTab === "memory" ? "active" : ""} onClick={() => { setWorkspaceTab("memory"); localStorage.setItem("fusion.view", "workspace"); }}><DatabaseIcon /> Memory &amp; RAG</button>
                 </div>
               </div>
-              {workspaceTab === "files" ? (
+              {workspaceTab === "stats" ? (
+                <DashboardPage
+                  dashboard={dashboard}
+                  bootstrap={bootstrap}
+                  opening={opening}
+                  indexing={indexing}
+                  onOpenFolder={() => void chooseFolder()}
+                  onOpenWorkspace={(path) => void openWorkspacePath(path)}
+                  onOpenRootNote={() => { if (dashboard.workspace?.note_path) setNotePath(dashboard.workspace.note_path); }}
+                  onNavigate={(v) => { if (v === "workspace") setWorkspaceTab("files"); else navigate(v); }}
+                  onIndex={() => void reindexActive()}
+                  onAsk={ask}
+                />
+              ) : workspaceTab === "files" ? (
                 <Workspace
                   dashboard={dashboard}
                   bootstrap={bootstrap}
