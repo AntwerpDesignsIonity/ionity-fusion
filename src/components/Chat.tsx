@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
   ArrowRightLeft,
@@ -9,6 +10,7 @@ import {
   CircleAlert,
   Clock,
   Database,
+  Download,
   Eye,
   FolderKanban,
   FolderOpen,
@@ -32,12 +34,13 @@ import {
   ThumbsDown,
   ThumbsUp,
   Trash2,
+  Upload,
   Wrench,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity } from "../lib/types";
-import { basename, cls, formatTime, relativeTime, truncate } from "../lib/format";
+import { basename, cls, formatTime, relativeTime, truncate, workspaceLabel } from "../lib/format";
 import { aediSightOcr, isImagePath } from "../lib/ocr";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
 import { IonAedi, IonAgent, IonSandbox, IonSpark } from "./icons";
@@ -792,6 +795,54 @@ export function Chat({
       : "Handoff ready — Main AI has the Agent's results and the full thread. Press Send to verify or continue.");
   };
 
+  const [dropActive, setDropActive] = useState(false);
+
+  // Native OS drag-and-drop: drop files anywhere on Chat to attach them to this turn.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    let unlisten: (() => void) | null = null;
+    let mounted = true;
+    getCurrentWindow()
+      .onDragDropEvent((event) => {
+        if (!mounted) return;
+        const p = event.payload;
+        if (p.type === "enter" || p.type === "over") {
+          setDropActive(true);
+        } else if (p.type === "leave") {
+          setDropActive(false);
+        } else if (p.type === "drop") {
+          setDropActive(false);
+          const dropped = (p.paths ?? []).filter(Boolean);
+          if (!dropped.length) return;
+          setAttachments((prev) => [...new Set([...prev, ...dropped])]);
+          toast("success", `Attached ${dropped.length} dropped file${dropped.length === 1 ? "" : "s"} to Chat.`);
+        }
+      })
+      .then((fn) => {
+        if (mounted) unlisten = fn;
+        else fn();
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+      if (unlisten) unlisten();
+    };
+  }, [toast]);
+
+  const saveReplyToFolder = async (msg: ChatMessage) => {
+    const stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, "-");
+    const suggested = `aedi-reply-${stamp}.md`;
+    const rel = window.prompt("Save reply as file in workspace folder:", suggested);
+    if (!rel?.trim()) return;
+    try {
+      const saved = await api.workspaceCreateFile(rel.trim(), msg.content);
+      toast("success", `Saved to ${saved}`);
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
   const giveFeedback = async (msgId: string, rating: "up" | "down") => {
     let note: string | null = null;
     if (rating === "down") note = window.prompt("What should AEDi do differently next time? (optional)") ?? "";
@@ -908,6 +959,14 @@ export function Chat({
             >
               <ArrowRightLeft size={12} /> {msg.mode === "answer" ? "Hand off to Agent" : "Hand off to Main AI"}
             </button>
+            <button
+              type="button"
+              className="feedback-btn"
+              title="Save this reply as a file inside your workspace folder"
+              onClick={() => void saveReplyToFolder(msg)}
+            >
+              <Download size={12} /> Save to folder
+            </button>
             <span className="small muted">Help AEDi learn:</span>
             <button type="button" className={cls("feedback-btn", feedback[msg.id] === "up" && "active")} title="Helpful — tune retrieval toward these sources" onClick={() => void giveFeedback(msg.id, "up")} disabled={feedback[msg.id] === "busy"}>
               {feedback[msg.id] === "busy" ? <span className="spinner" style={{ width: 11, height: 11, borderWidth: 1.5 }} /> : <ThumbsUp size={12} />} Helpful
@@ -922,7 +981,16 @@ export function Chat({
   };
 
   return (
-    <div className={cls("chat-page-v2", canvasOpen && "canvas-open")}>
+    <div className={cls("chat-page-v2", canvasOpen && "canvas-open", dropActive && "drop-target-active")}>
+      {dropActive ? (
+        <div className="drop-overlay">
+          <div className="drop-overlay-card">
+            <span className="head-ico"><Upload size={14} /></span>
+            <b>Drop files to attach to Chat</b>
+            <span>Attached files are shared with AEDi / Agent for this turn.</span>
+          </div>
+        </div>
+      ) : null}
       <section className="chat-main">
         <header className="chat-top">
           <button type="button" className={cls("chat-top-btn", convsOpen && "active")} onClick={() => { setConvsOpen((v) => !v); setTasksOpen(false); }} title="Conversations and projects">
@@ -1129,8 +1197,13 @@ export function Chat({
           <div className="chat-thread">
             {!active || active.messages.length === 0 ? (
               <div className="chat-empty">
-                <div className="ce-icon"><img src="/brand/app-icon-256.png" alt="" /></div>
-                <h3>{workspace ? `Ask AEDi about ${workspace.name}` : "Start a conversation with AEDi"}</h3>
+                <div className="chat-brand-lockup" aria-label="Ionity Fusion">
+                  <img className="cb-wordmark cb-light" src="/brand/ionity-wordmark.png" alt="Ionity" draggable={false} />
+                  <img className="cb-fusion cb-light" src="/brand/ionity-fusion-word.png" alt="Fusion" draggable={false} />
+                  <img className="cb-wordmark cb-dark" src="/brand/ionity-wordmark-white.png" alt="Ionity" draggable={false} />
+                  <img className="cb-fusion cb-dark" src="/brand/ionity-fusion-word-white.png" alt="Fusion" draggable={false} />
+                </div>
+                <h3>{workspace ? `Ask AEDi about ${workspaceLabel(workspace.name)}` : "Start a conversation with AEDi"}</h3>
                 <p>
                   {workspace
                     ? "Answers are grounded in your indexed files, the folder's .ionity.ai memory and your encrypted vault. Open documents yourself and inspect every file, image, relation and local command in the Canvas."
@@ -1251,7 +1324,7 @@ export function Chat({
                 onPaste={(e) => void onPaste(e)}
                 placeholder={
                   mode === "agent"
-                    ? `Ask Agent to work in ${workspace ? workspace.name : "Fusion\'s download/chat folder"}…`
+                    ? `Ask Agent to work in ${workspace ? workspaceLabel(workspace.name) : "Fusion's download/chat folder"}…`
                     : mode === "aedi"
                       ? "Ask AEDi to inspect, debug or enrich this folder…"
                       : "Ask about this folder, your documents or your code…"
@@ -1274,9 +1347,9 @@ export function Chat({
                     }}
                     disabled={sending || loading}
                   >
-                    {workspace ? <option value={workspace.path}>{workspace.name}</option> : <option value="__browse__">Choose folder location…</option>}
+                    {workspace ? <option value={workspace.path}>{workspaceLabel(workspace.name)}</option> : <option value="__browse__">Choose folder location…</option>}
                     {(bootstrap.settings.recent_workspaces ?? []).filter((r) => r.path !== workspace?.path).slice(0, 8).map((r) => (
-                      <option key={r.path} value={r.path}>{r.name}</option>
+                      <option key={r.path} value={r.path}>{workspaceLabel(r.name)}</option>
                     ))}
                     {workspace ? <option value="__browse__">Browse for folder…</option> : null}
                   </select>

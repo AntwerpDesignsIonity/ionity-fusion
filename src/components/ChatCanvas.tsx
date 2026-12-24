@@ -23,7 +23,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { CanvasFileEntry, CanvasNode, CanvasOverview, ChatSession, CliResult, LocalFileView } from "../lib/types";
-import { basename, cls, formatBytes, truncate } from "../lib/format";
+import { basename, cls, formatBytes, truncate, workspaceLabel } from "../lib/format";
 import { Spinner, useToast } from "./ui";
 import { FileTree, isCleanTreePath, type FileTreeInput } from "./FileTree";
 import { IonBrowser, IonFile, IonFileCode, IonFileImage, IonFileText, IonNote, IonOpenFile, IonReview, IonTerminal } from "./icons";
@@ -467,7 +467,7 @@ export function ChatCanvas({
       <div className="canvas-head">
         <div className="canvas-title">
           <span className="canvas-eyebrow">Canvas</span>
-          <b title={workspacePath ?? overview?.workspace_path ?? overview?.downloads_dir ?? ""}>{workspaceName || overview?.workspace_name || (overview ? "Downloads & chat artifacts" : "No folder open")}</b>
+          <b title={workspacePath ?? overview?.workspace_path ?? overview?.downloads_dir ?? ""}>{workspaceLabel(workspaceName || overview?.workspace_name) || (overview ? "Downloads & chat artifacts" : "No folder open")}</b>
         </div>
         <div className="canvas-head-actions">
           <button

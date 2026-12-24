@@ -72,6 +72,14 @@ export function greeting(): string {
   return "Good evening";
 }
 
+/** Clean display label for a workspace folder (strips leading dot such as ".Ionity Fusion" -> "Ionity Fusion"). */
+export function workspaceLabel(name?: string | null): string {
+  const s = (name ?? "").trim();
+  if (!s) return "";
+  if (s.startsWith(".") && !s.startsWith("..") && s !== ".ionity.ai") return s.slice(1).trim() || s;
+  return s;
+}
+
 export function parseList(value: string): string[] {
   return value
     .split(/[,\n]/)

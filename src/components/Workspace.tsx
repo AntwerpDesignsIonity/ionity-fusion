@@ -1,21 +1,26 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
+import { save } from "@tauri-apps/plugin-dialog";
 import {
   CircleAlert,
   Database,
+  Download,
   FileCode2,
   FilePlus2,
   FileText,
   Folder,
   FolderOpen,
+  FolderPlus,
   RefreshCw,
   Search,
   ShieldCheck,
   Sparkles,
+  Upload,
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, FilePreview, IndexReport, NoteView, TreeEntry, WorkspaceSummary } from "../lib/types";
-import { cls, formatBytes, formatDuration, formatShortDate, relativeTime, truncate } from "../lib/format";
+import { cls, formatBytes, formatDuration, formatShortDate, relativeTime, truncate, workspaceLabel } from "../lib/format";
 import { Modal, Spinner, useToast } from "./ui";
 
 export function Workspace({
@@ -55,9 +60,110 @@ export function Workspace({
   const [noteTags, setNoteTags] = useState("");
   const [noteBusy, setNoteBusy] = useState(false);
   const [localNote, setLocalNote] = useState<NoteView | null>(null);
+  const [newFileOpen, setNewFileOpen] = useState(false);
+  const [newFileName, setNewFileName] = useState("");
+  const [newFileBody, setNewFileBody] = useState("");
+  const [newFolderOpen, setNewFolderOpen] = useState(false);
+  const [newFolderName, setNewFolderName] = useState("");
+  const [fsBusy, setFsBusy] = useState(false);
+  const [dropActive, setDropActive] = useState(false);
+  const [treeReload, setTreeReload] = useState(0);
 
   const wsPath = workspace?.path ?? "";
-  const wsKey = `${wsPath}|${workspace?.last_indexed ?? ""}|${workspace?.files_indexed ?? 0}|${workspace?.note?.total_entries ?? 0}`;
+  const wsKey = `${wsPath}|${workspace?.last_indexed ?? ""}|${workspace?.files_indexed ?? 0}|${workspace?.note?.total_entries ?? 0}|${treeReload}`;
+
+  // Native OS drag-and-drop: drop files or folders from Explorer directly into the active workspace.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window) || !wsPath) return;
+    let unlisten: (() => void) | null = null;
+    let active = true;
+    getCurrentWindow()
+      .onDragDropEvent(async (event) => {
+        if (!active) return;
+        const p = event.payload;
+        if (p.type === "enter" || p.type === "over") {
+          setDropActive(true);
+        } else if (p.type === "leave") {
+          setDropActive(false);
+        } else if (p.type === "drop") {
+          setDropActive(false);
+          const paths = p.paths ?? [];
+          if (!paths.length) return;
+          try {
+            const targetDir = selected?.is_dir ? selected.relative_path : null;
+            const imported = await api.workspaceImportFiles(paths, targetDir);
+            if (imported.length) {
+              toast("success", `Added ${imported.length} item${imported.length === 1 ? "" : "s"} to ${workspaceLabel(workspace?.name) || "workspace"}.`);
+              setTreeReload((n) => n + 1);
+              await onRefresh();
+            }
+          } catch (err) {
+            toast("error", err instanceof Error ? err.message : String(err));
+          }
+        }
+      })
+      .then((fn) => {
+        if (active) unlisten = fn;
+        else fn();
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      if (unlisten) unlisten();
+    };
+  }, [wsPath, selected?.is_dir, selected?.relative_path, workspace?.name, onRefresh, toast]);
+
+  const createFile = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!newFileName.trim()) return;
+    setFsBusy(true);
+    try {
+      const created = await api.workspaceCreateFile(newFileName.trim(), newFileBody);
+      toast("success", `Created ${newFileName.trim()}`);
+      setNewFileOpen(false);
+      setNewFileName("");
+      setNewFileBody("");
+      setTreeReload((n) => n + 1);
+      await onRefresh();
+      void created;
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setFsBusy(false);
+    }
+  };
+
+  const createFolder = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!newFolderName.trim()) return;
+    setFsBusy(true);
+    try {
+      await api.workspaceCreateFolder(newFolderName.trim());
+      toast("success", `Created folder ${newFolderName.trim()}`);
+      setNewFolderOpen(false);
+      setNewFolderName("");
+      setTreeReload((n) => n + 1);
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setFsBusy(false);
+    }
+  };
+
+  const downloadSelected = async () => {
+    if (!selected || selected.is_dir || !workspace) return;
+    const sep = workspace.path.includes("\\") ? "\\" : "/";
+    const sourcePath = `${workspace.path}${sep}${selected.relative_path.replace(/\//g, sep)}`;
+    try {
+      const dest = await save({ defaultPath: selected.name, title: `Save ${selected.name}` });
+      if (!dest) return;
+      const saved = await api.downloadFileTo(sourcePath, dest);
+      toast("success", `Saved to ${saved}`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
 
   useEffect(() => {
     if (!wsPath) {
@@ -161,19 +267,30 @@ export function Workspace({
   const report = scanReport && scanReport.workspace_path === workspace.path ? scanReport : null;
 
   return (
-    <div className="page fade-in">
+    <div className={cls("page fade-in", dropActive && "drop-target-active")}>
+      {dropActive ? (
+        <div className="drop-overlay">
+          <div className="drop-overlay-card">
+            <span className="head-ico"><Upload size={14} /></span>
+            <b>Drop files or folders to copy into {workspaceLabel(workspace.name)}</b>
+            <span>They are copied straight into {selected?.is_dir ? selected.relative_path : "the workspace root"}.</span>
+          </div>
+        </div>
+      ) : null}
       <div className="page-head">
         <div>
           <div className="eyebrow"><FolderOpen size={13} /> Workspace</div>
-          <h1 className="page-title" style={{ marginTop: 6 }}>{workspace.name}</h1>
+          <h1 className="page-title" style={{ marginTop: 6 }}>{workspaceLabel(workspace.name)}</h1>
           <p className="page-sub ellipsis" title={workspace.path}>{workspace.path}</p>
         </div>
         <div className="row wrap gap-8" style={{ flex: "none", justifyContent: "flex-end" }}>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNewFileOpen(true)}><FilePlus2 size={14} /> New file</button>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNewFolderOpen(true)}><FolderPlus size={14} /> New folder</button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={onOpenFolder} disabled={opening}>
             {opening ? <span className="spinner" /> : <FolderOpen size={14} />} Open folder
           </button>
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => setNoteOpen(true)} disabled={!note?.valid_chain && !!note}>
-            <FilePlus2 size={14} /> Append note
+            <FileText size={14} /> Append note
           </button>
           <button type="button" className="btn btn-primary btn-sm" onClick={onIndex} disabled={indexing}>
             {indexing ? <span className="spinner" /> : <RefreshCw size={14} className={indexing ? "spin" : ""} />} {indexing ? "Indexing…" : "Re-index workspace"}
@@ -251,8 +368,15 @@ export function Workspace({
               </div>
               <div className="card-sub ellipsis" title={selected?.relative_path}>{selected ? selected.relative_path : "Select a file to read it here without leaving Fusion"}</div>
             </div>
-            {selected && !selected.is_ionity_note ? (
-              selected.indexed ? <span className="badge badge-green"><ShieldCheck size={11} /> Indexed</span> : <span className="badge">Not indexed</span>
+            {selected && !selected.is_dir ? (
+              <div className="row gap-6" style={{ flex: "none", alignItems: "center" }}>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void downloadSelected()} title="Save a copy of this file">
+                  <Download size={13} /> Download
+                </button>
+                {!selected.is_ionity_note ? (
+                  selected.indexed ? <span className="badge badge-green"><ShieldCheck size={11} /> Indexed</span> : <span className="badge">Not indexed</span>
+                ) : null}
+              </div>
             ) : null}
           </div>
           <div className="preview-body">
@@ -363,6 +487,60 @@ export function Workspace({
           </div>
         </div>
       </div>
+
+      {newFileOpen ? (
+        <Modal
+          title="Create file in workspace"
+          subtitle={workspace.path}
+          icon={<FilePlus2 size={18} />}
+          size="md"
+          onClose={() => setNewFileOpen(false)}
+          footer={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setNewFileOpen(false)}>Cancel</button>
+              <button type="submit" form="ws-new-file-form" className="btn btn-primary" disabled={fsBusy || !newFileName.trim()}>
+                {fsBusy ? <span className="spinner" /> : <FilePlus2 size={14} />} Create file
+              </button>
+            </>
+          }
+        >
+          <form id="ws-new-file-form" className="col gap-12" onSubmit={createFile}>
+            <div className="field">
+              <label className="field-label" htmlFor="ws-new-file-name">File path</label>
+              <input id="ws-new-file-name" className="input mono" value={newFileName} onChange={(e) => setNewFileName(e.target.value)} placeholder="notes/summary.md" autoFocus disabled={fsBusy} />
+            </div>
+            <div className="field">
+              <label className="field-label" htmlFor="ws-new-file-body">Content <span className="muted" style={{ fontWeight: 400 }}>(optional)</span></label>
+              <textarea id="ws-new-file-body" className="textarea mono" rows={7} value={newFileBody} onChange={(e) => setNewFileBody(e.target.value)} placeholder="Write file content here…" disabled={fsBusy} />
+            </div>
+          </form>
+        </Modal>
+      ) : null}
+
+      {newFolderOpen ? (
+        <Modal
+          title="Create folder in workspace"
+          subtitle={workspace.path}
+          icon={<FolderPlus size={18} />}
+          size="sm"
+          onClose={() => setNewFolderOpen(false)}
+          footer={
+            <>
+              <button type="button" className="btn btn-ghost" onClick={() => setNewFolderOpen(false)}>Cancel</button>
+              <button type="submit" form="ws-new-folder-form" className="btn btn-primary" disabled={fsBusy || !newFolderName.trim()}>
+                {fsBusy ? <span className="spinner" /> : <FolderPlus size={14} />} Create folder
+              </button>
+            </>
+          }
+        >
+          <form id="ws-new-folder-form" className="col gap-12" onSubmit={createFolder}>
+            <div className="field">
+              <label className="field-label" htmlFor="ws-new-folder-name">Folder path</label>
+              <input id="ws-new-folder-name" className="input mono" value={newFolderName} onChange={(e) => setNewFolderName(e.target.value)} placeholder="docs/specs" autoFocus disabled={fsBusy} />
+            </div>
+          </form>
+        </Modal>
+      ) : null}
 
       {noteOpen ? (
         <Modal

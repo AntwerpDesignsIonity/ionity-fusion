@@ -3,7 +3,7 @@ import { getCurrentWindow } from "@tauri-apps/api/window";
 import { FolderOpen, FileText, LogOut, Minus, Moon, PanelLeftClose, Square, Sun, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, TreeEntry, ViewId } from "../lib/types";
-import { cls, truncate } from "../lib/format";
+import { cls, truncate, workspaceLabel } from "../lib/format";
 import { FileTree, isCleanTreePath, type FileTreeInput } from "./FileTree";
 import {
   IonAedi,
@@ -207,8 +207,8 @@ export function Sidebar({
         <div className="wc-row">
           <span className={cls("status-dot", workspace ? "green" : "")} />
           <div className="grow" style={{ minWidth: 0 }}>
-            <div className="wc-name small" title={workspace?.name ?? "No folder open"}>
-              <IonWorkspace size={14} /> {workspace ? workspace.name : "No folder open"}
+            <div className="wc-name small" title={workspace ? workspaceLabel(workspace.name) : "No folder open"}>
+              <IonWorkspace size={14} /> {workspace ? workspaceLabel(workspace.name) : "No folder open"}
             </div>
             <div className="wc-path" title={workspace?.path ?? "Folders are optional"}>
               {workspace ? workspace.path : "Optional — Chat, Canvas, Browser and Agent work without a folder."}

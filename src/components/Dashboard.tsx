@@ -25,7 +25,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Activity, Bootstrap, Dashboard as DashboardData, ViewId } from "../lib/types";
-import { cls, formatDuration, formatShortDate, greeting, relativeTime, truncate } from "../lib/format";
+import { cls, formatDuration, formatShortDate, greeting, relativeTime, truncate, workspaceLabel } from "../lib/format";
 import { SearchResults, Spinner } from "./ui";
 
 const ACTIVITY_ICONS: Record<string, LucideIcon> = {
@@ -81,9 +81,9 @@ export function LandingHome({
   return (
     <div className="landing-open fade-in">
       <div className="landing-core">
-        <div className="landing-eyebrow">
-          <span className="status-dot blue" />
-          <span>Ionity Fusion · {bootstrap.app_version}</span>
+        <div className="landing-lockup" aria-label="Ionity Fusion">
+          <img className="landing-wordmark" src="/brand/ionity-wordmark-white.png" alt="Ionity" draggable={false} />
+          <img className="landing-fusion" src="/brand/ionity-fusion-word-white.png" alt="Fusion" draggable={false} />
         </div>
 
         <h1 className="landing-title glare-head">
@@ -99,7 +99,7 @@ export function LandingHome({
         <div className="landing-links">
           <button type="button" className="landing-link" onClick={onOpenFolder} disabled={opening}>
             <FolderOpen size={13} />
-            <span>{workspace ? workspace.name : "Open folder"}</span>
+            <span>{workspace ? workspaceLabel(workspace.name) : "Open folder"}</span>
           </button>
           <span className="landing-sep" aria-hidden="true">·</span>
           <button type="button" className="landing-link" onClick={onOpenStats}>
@@ -142,7 +142,7 @@ export function Dashboard({
   const [searchError, setSearchError] = useState("");
   const workspace = dashboard.workspace;
   const username = bootstrap.settings.device.username || "there";
-  const chunksSub = dashboard.chunks === 0 ? "Open a folder and index it" : `${workspace?.name ?? "Workspace"} · hybrid vectors + keywords`;
+  const chunksSub = dashboard.chunks === 0 ? "Open a folder and index it" : `${workspaceLabel(workspace?.name) || "Workspace"} · hybrid vectors + keywords`;
   const providerReady = bootstrap.has_api_key || bootstrap.settings.provider.style === "ollama" || bootstrap.settings.provider.base_url.includes("localhost") || bootstrap.settings.provider.base_url.includes("127.0.0.1");
 
   const runSearch = async (text: string) => {
@@ -250,7 +250,7 @@ export function Dashboard({
             <span className="rn-arrow" aria-hidden="true"><ArrowRight size={13} /></span>
           </div>
           <div className="rn-value">{dashboard.chunks} <span className="rn-unit">chunks</span></div>
-          <div className="rn-meta">{workspace ? workspace.name : "No folder open"}</div>
+          <div className="rn-meta">{workspace ? workspaceLabel(workspace.name) : "No folder open"}</div>
         </button>
 
         <button type="button" className="card relation-node rn-violet" onClick={() => onNavigate("aedi")} title="Durable facts in the encrypted vault and active AEDi skills">
@@ -289,7 +289,7 @@ export function Dashboard({
           <div className="card-head">
             <div className="card-title" title="What is alive in this folder right now">
               <span className="head-ico"><FolderOpen size={13} /></span>
-              <span className="glare-head">{workspace ? `${workspace.name}` : "Active workspace"}</span>
+              <span className="glare-head">{workspace ? workspaceLabel(workspace.name) : "Active workspace"}</span>
             </div>
             {workspace ? <span className="badge badge-green"><span className="status-dot green" /> .ionity.ai active</span> : null}
           </div>
@@ -389,7 +389,7 @@ export function Dashboard({
               <button key={ws.workspace_id} type="button" className="recent-item" onClick={() => onOpenWorkspace(ws.path)}>
                 <div className="ri-icon"><FolderOpen size={16} /></div>
                 <div className="grow">
-                  <div className="ri-name ellipsis">{ws.name}</div>
+                  <div className="ri-name ellipsis">{workspaceLabel(ws.name)}</div>
                   <div className="ri-path ellipsis" title={ws.path}>{ws.path}</div>
                   <div className="row wrap gap-6 mt-4">
                     {ws.path === workspace?.path ? <span className="badge badge-blue">Active</span> : null}

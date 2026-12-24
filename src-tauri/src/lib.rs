@@ -720,6 +720,146 @@ fn get_workspace(state: State<'_, AppState>, path: Option<String>) -> Result<Wor
     workspace_summary(&state, &root)
 }
 
+fn safe_join_inside(root: &Path, relative_path: &str) -> Result<PathBuf, String> {
+    let cleaned = relative_path.trim().replace('\\', "/");
+    if cleaned.is_empty() {
+        return Err("Path cannot be empty.".into());
+    }
+    let rel = Path::new(&cleaned);
+    let mut out = root.to_path_buf();
+    for comp in rel.components() {
+        match comp {
+            std::path::Component::Normal(part) => {
+                let s = part.to_string_lossy();
+                if s.contains(':') || s == "." || s == ".." {
+                    return Err("Invalid path component.".into());
+                }
+                out.push(part);
+            }
+            std::path::Component::CurDir => {}
+            _ => return Err("Path must stay inside the workspace folder.".into()),
+        }
+    }
+    if out == root {
+        return Err("Provide a file or folder name.".into());
+    }
+    Ok(out)
+}
+
+fn copy_entry_recursive(src: &Path, dst: &Path) -> Result<(), String> {
+    if src.is_dir() {
+        fs::create_dir_all(dst).map_err(|e| format!("Could not create folder {}: {e}", dst.display()))?;
+        for entry in fs::read_dir(src).map_err(|e| format!("Could not read folder {}: {e}", src.display()))? {
+            let entry = entry.map_err(|e| e.to_string())?;
+            let child_src = entry.path();
+            let child_dst = dst.join(entry.file_name());
+            copy_entry_recursive(&child_src, &child_dst)?;
+        }
+        Ok(())
+    } else {
+        if let Some(parent) = dst.parent() {
+            fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+        }
+        fs::copy(src, dst).map_err(|e| format!("Could not copy {}: {e}", src.display()))?;
+        Ok(())
+    }
+}
+
+fn unique_dest_path(dir: &Path, file_name: &std::ffi::OsStr) -> PathBuf {
+    let candidate = dir.join(file_name);
+    if !candidate.exists() {
+        return candidate;
+    }
+    let name_str = file_name.to_string_lossy();
+    let (stem, ext) = match name_str.rfind('.') {
+        Some(idx) if idx > 0 => (&name_str[..idx], &name_str[idx..]),
+        _ => (name_str.as_ref(), ""),
+    };
+    for i in 1..=999 {
+        let next = dir.join(format!("{stem}-{i}{ext}"));
+        if !next.exists() {
+            return next;
+        }
+    }
+    dir.join(format!("{stem}-{}{ext}", util::now_iso().replace([':', '.'], "-")))
+}
+
+#[tauri::command]
+fn workspace_create_folder(state: State<'_, AppState>, relative_path: String) -> Result<String, String> {
+    let root = active_or_given(&state, None).unwrap_or_else(|_| state.download_dir());
+    let target = safe_join_inside(&root, &relative_path)?;
+    fs::create_dir_all(&target).map_err(|e| format!("Could not create folder: {e}"))?;
+    let shown = util::display_path(&target);
+    let _ = state.vault_write(|v, _| {
+        push_activity(v, "files", &format!("Created folder {}", relative_path.trim()), &shown, Some(&util::display_path(&root)), None);
+        Ok(())
+    });
+    Ok(shown)
+}
+
+#[tauri::command]
+fn workspace_create_file(state: State<'_, AppState>, relative_path: String, content: String) -> Result<String, String> {
+    let root = active_or_given(&state, None).unwrap_or_else(|_| state.download_dir());
+    let target = safe_join_inside(&root, &relative_path)?;
+    if let Some(parent) = target.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Could not create parent folder: {e}"))?;
+    }
+    fs::write(&target, content.as_bytes()).map_err(|e| format!("Could not write file: {e}"))?;
+    let shown = util::display_path(&target);
+    let _ = state.vault_write(|v, _| {
+        push_activity(v, "files", &format!("Created file {}", relative_path.trim()), &shown, Some(&util::display_path(&root)), None);
+        Ok(())
+    });
+    Ok(shown)
+}
+
+#[tauri::command]
+fn workspace_import_files(state: State<'_, AppState>, paths: Vec<String>, target_dir: Option<String>) -> Result<Vec<String>, String> {
+    let root = active_or_given(&state, None).unwrap_or_else(|_| state.download_dir());
+    let dest_root = match target_dir.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
+        Some(rel) => safe_join_inside(&root, rel)?,
+        None => root.clone(),
+    };
+    fs::create_dir_all(&dest_root).map_err(|e| format!("Could not prepare target folder: {e}"))?;
+    let mut imported = Vec::new();
+    for raw in paths {
+        let src = PathBuf::from(raw.trim());
+        if !src.exists() {
+            continue;
+        }
+        let Some(fname) = src.file_name() else { continue };
+        let dst = unique_dest_path(&dest_root, fname);
+        copy_entry_recursive(&src, &dst)?;
+        imported.push(util::display_path(&dst));
+    }
+    if !imported.is_empty() {
+        let _ = state.vault_write(|v, _| {
+            push_activity(v, "files", &format!("Imported {} item(s) via drop", imported.len()), &util::display_path(&dest_root), Some(&util::display_path(&root)), None);
+            Ok(())
+        });
+    }
+    Ok(imported)
+}
+
+#[tauri::command]
+fn download_file_to(state: State<'_, AppState>, source_path: String, dest_path: String) -> Result<String, String> {
+    let src = PathBuf::from(source_path.trim());
+    if !src.is_file() {
+        return Err("Source file does not exist.".into());
+    }
+    let dst = PathBuf::from(dest_path.trim());
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Could not prepare destination folder: {e}"))?;
+    }
+    fs::copy(&src, &dst).map_err(|e| format!("Could not save file: {e}"))?;
+    let shown = util::display_path(&dst);
+    let _ = state.vault_write(|v, _| {
+        push_activity(v, "export", "Downloaded file", &shown, None, None);
+        Ok(())
+    });
+    Ok(shown)
+}
+
 #[tauri::command]
 fn workspace_tree(state: State<'_, AppState>, path: Option<String>) -> Result<Vec<TreeEntry>, String> {
     let root = active_or_given(&state, path)?;
@@ -3142,6 +3282,10 @@ pub fn run() {
             index_workspace,
             get_workspace,
             workspace_tree,
+            workspace_create_folder,
+            workspace_create_file,
+            workspace_import_files,
+            download_file_to,
             read_workspace_file,
             read_ionity_file,
             read_folder_note,

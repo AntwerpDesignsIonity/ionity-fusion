@@ -4945,3 +4945,71 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
   background: rgba(99, 102, 241, 0.22);
 }
 .landing-sep { color: rgba(148, 163, 184, 0.55); }
+
+/* Official IONITY FUSION lockup on Landing & Chat empty state + clean icon tiles */
+.landing-lockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 2px 4px;
+}
+.landing-wordmark,
+.landing-fusion {
+  height: 24px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+  filter: drop-shadow(0 4px 12px rgba(37, 99, 235, 0.45));
+}
+
+.chat-brand-lockup {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 9px;
+  margin-bottom: 14px;
+}
+.chat-brand-lockup img {
+  height: 24px;
+  width: auto;
+  display: block;
+  object-fit: contain;
+}
+.chat-brand-lockup .cb-dark { display: none; }
+[data-theme="dark"] .chat-brand-lockup .cb-light { display: none; }
+[data-theme="dark"] .chat-brand-lockup .cb-dark {
+  display: block;
+  filter: drop-shadow(0 3px 10px rgba(37, 99, 235, 0.4));
+}
+
+/* Fix nested square-inside-square icon if .ce-icon is ever rendered */
+.chat-empty .ce-icon { padding: 0 !important; overflow: hidden; }
+.chat-empty .ce-icon img { width: 100% !important; height: 100% !important; border-radius: inherit !important; object-fit: cover; display: block; }
+
+/* Native drag-and-drop overlay for Chat & Workspace */
+.drop-overlay {
+  position: fixed;
+  inset: 38px 0 0 0;
+  z-index: 950;
+  display: grid;
+  place-items: center;
+  background: rgba(6, 15, 36, 0.72);
+  backdrop-filter: blur(8px);
+  pointer-events: none;
+}
+.drop-overlay-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding: 26px 36px;
+  border-radius: 18px;
+  border: 1.5px dashed rgba(96, 165, 250, 0.75);
+  background: linear-gradient(155deg, rgba(30, 58, 138, 0.65), rgba(49, 46, 129, 0.65));
+  color: #f8fafc;
+  box-shadow: 0 24px 48px -18px rgba(37, 99, 235, 0.8);
+  text-align: center;
+}
+.drop-overlay-card b { font-size: 15px; font-weight: 720; }
+.drop-overlay-card span { font-size: 12px; color: rgba(226, 232, 240, 0.85); }

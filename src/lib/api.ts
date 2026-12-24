@@ -141,6 +141,10 @@ export const api = {
   indexWorkspace: (path?: string | null) => call<IndexReport>("index_workspace", { path: path ?? null }),
   getWorkspace: (path?: string | null) => call<WorkspaceSummary>("get_workspace", { path: path ?? null }),
   workspaceTree: (path?: string | null) => call<TreeEntry[]>("workspace_tree", { path: path ?? null }),
+  workspaceCreateFolder: (relativePath: string) => call<string>("workspace_create_folder", { relativePath }),
+  workspaceCreateFile: (relativePath: string, content: string) => call<string>("workspace_create_file", { relativePath, content }),
+  workspaceImportFiles: (paths: string[], targetDir?: string | null) => call<string[]>("workspace_import_files", { paths, targetDir: targetDir ?? null }),
+  downloadFileTo: (sourcePath: string, destPath: string) => call<string>("download_file_to", { sourcePath, destPath }),
   readWorkspaceFile: (relPath: string, path?: string | null) =>
     call<FilePreview>("read_workspace_file", { relPath, path: path ?? null }),
   readIonityFile: (path: string) => call<IonityFileView>("read_ionity_file", { path }),
