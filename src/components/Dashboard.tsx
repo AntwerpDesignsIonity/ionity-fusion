@@ -123,12 +123,15 @@ export function Dashboard({
       <div className="page-head">
         <div>
           <div className="eyebrow"><Sparkles size={13} /> Ionity Fusion · {bootstrap.app_version}</div>
-          <h1 className="page-title" style={{ marginTop: 6 }}>{greeting()}, {username}</h1>
-          <p className="page-sub">
-            {workspace
-              ? <>AEDi is grounded in <b>{workspace.name}</b> — {dashboard.memories} memories, {dashboard.chunks} indexed chunks and an append-only folder note.</>
+          <h1
+            className="page-title glare-head"
+            style={{ marginTop: 6 }}
+            title={workspace
+              ? `AEDi is grounded in ${workspace.name} — ${dashboard.memories} memories, ${dashboard.chunks} indexed chunks and an append-only folder note.`
               : "Open a folder to give AEDi a workspace. Every folder you work in gets an append-only .ionity.ai memory."}
-          </p>
+          >
+            {greeting()}, {username}
+          </h1>
         </div>
         <div className="row gap-8" style={{ flex: "none" }}>
           <button type="button" className="btn btn-secondary" onClick={() => onAsk("")}>
@@ -142,9 +145,10 @@ export function Dashboard({
 
       <section className="hero">
         <div className="hero-inner">
-          <div className="hero-eyebrow"><span className="status-dot blue" /> Retrieval-augmented workspace</div>
-          <h2 className="hero-title">Ask your folders. AEDi remembers what happened where.</h2>
-          <p className="hero-sub">Search indexed files, memories, folder notes and Ionity Index before you open a chat.</p>
+          <div className="hero-eyebrow"><span className="status-dot blue" /> Cross-system AI workspace</div>
+          <h2 className="hero-title" title="Search indexed files, memories, folder notes and Ionity Index before you open a chat.">
+            Ask your folders. AEDi remembers what happened where.
+          </h2>
 
           <form className="hero-search" onSubmit={submit}>
             <Search size={17} />
@@ -186,35 +190,54 @@ export function Dashboard({
         </div>
       </section>
 
-      <div className="grid-4 section-gap">
-        <div className="card stat-card">
-          <div className="stat-top"><span>Indexed chunks</span><span className="stat-icon"><Database size={15} /></span></div>
-          <div className="stat-value">{dashboard.chunks}</div>
-          <div className="stat-sub">{truncate(chunksSub, 48)}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-top"><span>Memories</span><span className="stat-icon violet"><Brain size={15} /></span></div>
-          <div className="stat-value">{dashboard.memories}</div>
-          <div className="stat-sub">Durable facts in the encrypted vault</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-top"><span>MCP connectors</span><span className="stat-icon green"><Plug size={15} /></span></div>
-          <div className="stat-value">{dashboard.mcp_online}<span style={{ fontSize: 16, color: "var(--muted-2)", fontWeight: 600 }}> / {dashboard.mcp_total}</span></div>
-          <div className="stat-sub">{dashboard.mcp_total ? "Online and ready for agent runs" : "Add one from the catalog"}</div>
-        </div>
-        <div className="card stat-card">
-          <div className="stat-top"><span>Skills</span><span className="stat-icon amber"><Sparkles size={15} /></span></div>
-          <div className="stat-value">{dashboard.skills_enabled}<span style={{ fontSize: 16, color: "var(--muted-2)", fontWeight: 600 }}> / {dashboard.skills_total}</span></div>
-          <div className="stat-sub">Enabled and shaping AEDi's work</div>
-        </div>
+      <div className="fusion-relations section-gap" role="navigation" aria-label="Workspace relations">
+        <button type="button" className="card relation-node rn-blue" onClick={() => onNavigate("workspace")} title={chunksSub}>
+          <div className="rn-top">
+            <span className="head-ico"><Database size={13} /></span>
+            <span className="rn-label">Workspace</span>
+            <span className="rn-arrow" aria-hidden="true"><ArrowRight size={13} /></span>
+          </div>
+          <div className="rn-value">{dashboard.chunks} <span className="rn-unit">chunks</span></div>
+          <div className="rn-meta">{workspace ? workspace.name : "No folder open"}</div>
+        </button>
+
+        <button type="button" className="card relation-node rn-violet" onClick={() => onNavigate("aedi")} title="Durable facts in the encrypted vault and active AEDi skills">
+          <div className="rn-top">
+            <span className="head-ico"><Brain size={13} /></span>
+            <span className="rn-label">AEDi &amp; Memory</span>
+            <span className="rn-arrow" aria-hidden="true"><ArrowRight size={13} /></span>
+          </div>
+          <div className="rn-value">{dashboard.memories} <span className="rn-unit">mem · {dashboard.skills_enabled}/{dashboard.skills_total} skills</span></div>
+          <div className="rn-meta">Local .ionity.ai + vault</div>
+        </button>
+
+        <button type="button" className="card relation-node rn-cyan" onClick={() => onNavigate("connectors")} title="Online MCP connectors and AI providers wired into agent runs">
+          <div className="rn-top">
+            <span className="head-ico"><Plug size={13} /></span>
+            <span className="rn-label">Connections</span>
+            <span className="rn-arrow" aria-hidden="true"><ArrowRight size={13} /></span>
+          </div>
+          <div className="rn-value">{dashboard.mcp_online}<span className="rn-unit"> / {dashboard.mcp_total} MCP</span></div>
+          <div className="rn-meta">{providerReady ? "AI provider connected" : "Configure provider"}</div>
+        </button>
+
+        <button type="button" className="card relation-node rn-emerald" onClick={() => onNavigate("sandbox")} title="WIPO + GDPR/POPIA guardrails and scoped folder permissions">
+          <div className="rn-top">
+            <span className="head-ico"><ShieldCheck size={13} /></span>
+            <span className="rn-label">Sandbox &amp; Guard</span>
+            <span className="rn-arrow" aria-hidden="true"><ArrowUpRight size={13} /></span>
+          </div>
+          <div className="rn-value">Active <span className="rn-unit">WIPO · GDPR</span></div>
+          <div className="rn-meta">Encrypted on this PC</div>
+        </button>
       </div>
 
       <div className="split-main section-gap">
         <div className="card card-pad ecosystem-card">
           <div className="card-head">
-            <div>
-              <div className="card-title"><FolderOpen size={16} /> {workspace ? `${workspace.name}` : "Active workspace"}</div>
-              <div className="card-sub">What is alive in this folder right now</div>
+            <div className="card-title" title="What is alive in this folder right now">
+              <span className="head-ico"><FolderOpen size={13} /></span>
+              <span className="glare-head">{workspace ? `${workspace.name}` : "Active workspace"}</span>
             </div>
             {workspace ? <span className="badge badge-green"><span className="status-dot green" /> .ionity.ai active</span> : null}
           </div>
@@ -285,9 +308,9 @@ export function Dashboard({
 
         <div className="card card-pad">
           <div className="card-head">
-            <div>
-              <div className="card-title"><ActivityIcon size={16} /> All activity, remembered</div>
-              <div className="card-sub">Every action is logged with device and client metadata</div>
+            <div className="card-title" title="Every action is logged with device and client metadata">
+              <span className="head-ico"><ActivityIcon size={13} /></span>
+              <span className="glare-head">All activity, remembered</span>
             </div>
             <button type="button" className="icon-btn" title="Open Vault & privacy" onClick={() => onNavigate("vault")}><ArrowUpRight size={16} /></button>
           </div>
@@ -304,9 +327,9 @@ export function Dashboard({
       {dashboard.recent_workspaces.length ? (
         <section className="section-gap">
           <div className="row-between mb-12">
-            <div>
-              <div className="card-title"><Layers size={16} /> Recent folder ecosystems</div>
-              <div className="card-sub">Each one carries its own .ionity.ai memory and encrypted index</div>
+            <div className="card-title" title="Each one carries its own .ionity.ai memory and encrypted index">
+              <span className="head-ico"><Layers size={13} /></span>
+              <span className="glare-head">Recent folder ecosystems</span>
             </div>
           </div>
           <div className="grid-3">

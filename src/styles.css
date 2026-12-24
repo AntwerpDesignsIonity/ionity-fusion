@@ -4623,4 +4623,193 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 @keyframes toastsIn { from { opacity: 0; transform: translateY(8px) scale(0.98); } to { opacity: 1; transform: none; } }
 .btn:active:not(:disabled) { transform: translateY(0.5px) scale(0.985); }
 @media (max-width: 720px) { .tb-command span { display: none; } .tb-command { padding: 0 7px; } }
-@media (prefers-reduced-motion: reduce) { .command-overlay, .command-card, .modal, .toast { animation: none !important; } }
+@media (prefers-reduced-motion: reduce) { .command-overlay, .command-card, .modal, .toast, .glare-head, .page-title, .hero-title, .head-ico, .head-ico::before, .hero::after { animation: none !important; } }
+
+/* ==========================================================================
+   Ionity Fusion — Cohesive Gradients, Artwork, Uniform Headline Icons & Relations
+   ========================================================================== */
+
+/* Ambient luminous backdrop behind all pages */
+.main {
+  background-image:
+    radial-gradient(620px 320px at 8% -4%, color-mix(in srgb, #2563eb 11%, transparent), transparent 68%),
+    radial-gradient(560px 300px at 94% 4%, color-mix(in srgb, #7c3aed 10%, transparent), transparent 68%),
+    radial-gradient(520px 280px at 50% 104%, color-mix(in srgb, #06b6d4 7%, transparent), transparent 72%);
+  background-attachment: local;
+}
+[data-theme="dark"] .main {
+  background-image:
+    radial-gradient(680px 340px at 8% -4%, rgba(37, 99, 235, 0.16), transparent 68%),
+    radial-gradient(620px 320px at 94% 2%, rgba(124, 58, 237, 0.15), transparent 68%),
+    radial-gradient(560px 300px at 52% 106%, rgba(6, 182, 212, 0.10), transparent 72%);
+}
+
+/* Global animated glare on every page title across the app */
+.page-title {
+  background-image: linear-gradient(100deg, var(--ink) 0%, var(--ink) 36%, #3b82f6 44%, #22d3ee 50%, #8b5cf6 56%, var(--ink) 64%, var(--ink) 100%) !important;
+  background-size: 260% 100% !important;
+  background-position: 130% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: headGlare 7.5s ease-in-out infinite;
+}
+[data-theme="dark"] .page-title {
+  background-image: linear-gradient(100deg, var(--ink) 0%, var(--ink) 34%, #60a5fa 43%, #a5f3fc 50%, #c4b5fd 56%, var(--ink) 65%, var(--ink) 100%) !important;
+  filter: drop-shadow(0 0 12px rgba(56, 189, 248, 0.22));
+}
+
+/* Uniform glossy gradient icon tile on every card-title & section-title across all pages */
+.card-title > svg,
+.section-title > svg {
+  width: 23px !important;
+  height: 23px !important;
+  padding: 5px;
+  border-radius: 8px;
+  flex: none;
+  color: #fff !important;
+  background:
+    linear-gradient(135deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0) 48%),
+    linear-gradient(135deg, #2563eb 0%, #7c3aed 55%, #06b6d4 100%);
+  box-shadow:
+    0 6px 13px -8px rgba(79, 70, 229, 0.85),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+
+/* Hero banner: bespoke vector fusion-mesh artwork + soft light sweep */
+.hero {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid rgba(125, 211, 252, 0.24) !important;
+  background:
+    linear-gradient(125deg, rgba(10, 25, 59, 0.86) 0%, rgba(30, 58, 138, 0.72) 52%, rgba(49, 46, 129, 0.76) 100%),
+    url("/brand/hero-fusion-mesh.svg") center / cover no-repeat !important;
+  box-shadow:
+    0 20px 44px -22px rgba(37, 99, 235, 0.55),
+    0 0 0 1px rgba(255, 255, 255, 0.08) inset !important;
+}
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: -40% -25%;
+  pointer-events: none;
+  background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.14) 48%, rgba(56, 189, 248, 0.12) 53%, transparent 64%);
+  transform: translateX(-85%);
+  animation: heroSweep 11s cubic-bezier(0.3, 0.08, 0.2, 1) infinite;
+}
+@keyframes heroSweep {
+  0%, 60% { transform: translateX(-85%); }
+  85%, 100% { transform: translateX(85%); }
+}
+.hero-inner { position: relative; z-index: 1; }
+.hero-title {
+  background-image: linear-gradient(100deg, #ffffff 0%, #ffffff 36%, #93c5fd 44%, #a5f3fc 50%, #ddd6fe 56%, #ffffff 64%, #ffffff 100%);
+  background-size: 260% 100%;
+  background-position: 130% 0;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: headGlare 8s ease-in-out infinite;
+}
+
+/* Home Cross-System Relations strip — 4 interactive gradient-accented nodes */
+.fusion-relations {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+}
+.relation-node {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 5px;
+  padding: 11px 13px;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  border-radius: 13px;
+  border: 1px solid color-mix(in srgb, #6366f1 18%, var(--line));
+  background-repeat: no-repeat;
+  background-position: top left, center;
+  background-size: 100% 2.5px, 100% 100%;
+  transition: transform 0.16s ease, border-color 0.16s ease, box-shadow 0.18s ease;
+}
+.relation-node.rn-blue {
+  background-image:
+    linear-gradient(90deg, #2563eb 0%, #06b6d4 100%),
+    linear-gradient(155deg, color-mix(in srgb, #2563eb 9%, var(--surface)) 0%, var(--surface) 62%);
+}
+.relation-node.rn-violet {
+  background-image:
+    linear-gradient(90deg, #7c3aed 0%, #ec4899 55%, #6366f1 100%),
+    linear-gradient(155deg, color-mix(in srgb, #7c3aed 9%, var(--surface)) 0%, var(--surface) 62%);
+}
+.relation-node.rn-cyan {
+  background-image:
+    linear-gradient(90deg, #06b6d4 0%, #2563eb 100%),
+    linear-gradient(155deg, color-mix(in srgb, #06b6d4 9%, var(--surface)) 0%, var(--surface) 62%);
+}
+.relation-node.rn-emerald {
+  background-image:
+    linear-gradient(90deg, #10b981 0%, #06b6d4 100%),
+    linear-gradient(155deg, color-mix(in srgb, #10b981 9%, var(--surface)) 0%, var(--surface) 62%);
+}
+.relation-node:hover {
+  transform: translateY(-2px);
+  border-color: color-mix(in srgb, #6366f1 46%, var(--line));
+  box-shadow: 0 14px 28px -16px rgba(79, 70, 229, 0.65);
+}
+.rn-top { display: flex; align-items: center; gap: 8px; }
+.rn-label { font-size: 11.5px; font-weight: 720; color: var(--ink-2); letter-spacing: 0.01em; }
+.rn-arrow { margin-left: auto; color: var(--muted-2); opacity: 0.7; transition: transform 0.15s ease, color 0.15s ease; }
+.relation-node:hover .rn-arrow { transform: translateX(2px); color: var(--brand); opacity: 1; }
+.rn-value { font-size: 18px; font-weight: 780; letter-spacing: -0.025em; color: var(--ink); line-height: 1.15; margin-top: 2px; }
+.rn-unit { font-size: 11px; font-weight: 600; color: var(--muted); letter-spacing: 0; }
+.rn-meta { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Richer gradient polish on installed connectors, ecosystem cards, hub tabs & recent workspaces */
+.connector-card,
+.ecosystem-card {
+  border-color: color-mix(in srgb, #6366f1 18%, var(--line));
+  background-image:
+    linear-gradient(90deg, #2563eb 0%, #7c3aed 52%, #06b6d4 100%),
+    linear-gradient(165deg, color-mix(in srgb, #6366f1 6%, var(--surface)) 0%, var(--surface) 52%);
+  background-size: 100% 2px, 100% 100%;
+  background-position: top left, center;
+  background-repeat: no-repeat;
+}
+.connector-row-logo {
+  width: 34px;
+  height: 34px;
+  padding: 5.5px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, #6366f1 22%, var(--line));
+  background: linear-gradient(145deg, #ffffff, #eef2ff);
+  box-shadow: 0 6px 14px -8px rgba(79, 70, 229, 0.55);
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+}
+.connector-row-logo img { width: 100%; height: 100%; object-fit: contain; }
+.recent-item {
+  background: linear-gradient(155deg, color-mix(in srgb, #6366f1 6%, var(--surface)) 0%, var(--surface) 65%);
+  border-color: color-mix(in srgb, #6366f1 16%, var(--line));
+}
+.recent-item:hover {
+  border-color: color-mix(in srgb, #6366f1 44%, var(--line));
+  box-shadow: 0 12px 24px -16px rgba(79, 70, 229, 0.6);
+  transform: translateY(-1px);
+}
+.hub-tabs {
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 8%, var(--surface)), color-mix(in srgb, #7c3aed 6%, var(--surface)));
+  border-color: color-mix(in srgb, #6366f1 20%, var(--line));
+}
+.hub-tabs button.active {
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 24%, transparent), color-mix(in srgb, #7c3aed 18%, transparent), color-mix(in srgb, #06b6d4 14%, transparent)) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #6366f1 36%, transparent), 0 6px 16px -10px rgba(79, 70, 229, 0.7);
+}
+@media (max-width: 960px) { .fusion-relations { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .fusion-relations { grid-template-columns: 1fr; } }

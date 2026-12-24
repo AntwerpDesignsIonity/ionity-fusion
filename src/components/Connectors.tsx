@@ -46,9 +46,16 @@ function prettyName(instance: McpInstance, template?: McpTemplate): string {
   return template && instance.name === slugName(template.name) ? template.name : instance.name;
 }
 
-// Official brand marks (Simple Icons, bundled locally under /public/integrations) for the
-// platform connectors. Local utility servers keep their neutral category icons.
+// Official brand marks (Simple Icons) + custom Ionity utility icons under /public/integrations
+// so every connector in the catalog and "Your connectors" has a crisp, consistent icon tile.
 const LOGO_BY_TEMPLATE: Record<string, string> = {
+  filesystem: "filesystem",
+  "filesystem-custom": "local-folder",
+  memory: "memory-graph",
+  "sequential-thinking": "sequential-thinking",
+  everything: "mcp-everything",
+  "ionity-index": "ionity-index",
+  "remote-mcp": "remote-mcp",
   github: "github",
   "github-remote": "github",
   "canva-remote": "canva",

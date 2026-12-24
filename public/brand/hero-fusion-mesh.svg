@@ -1,0 +1,76 @@
+<svg viewBox="0 0 1200 420" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1200" y2="420" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0A193B"/>
+      <stop offset="48%" stop-color="#1E3A8A"/>
+      <stop offset="82%" stop-color="#312E81"/>
+      <stop offset="100%" stop-color="#0E4F7E"/>
+    </linearGradient>
+    <radialGradient id="orb1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(960 95) rotate(135) scale(390 290)">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0.48"/>
+      <stop offset="45%" stop-color="#6366F1" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#1E3A8A" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="orb2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(180 350) rotate(25) scale(360 210)">
+      <stop offset="0%" stop-color="#8B5CF6" stop-opacity="0.34"/>
+      <stop offset="55%" stop-color="#2563EB" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#0A193B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="arc1" x1="560" y1="40" x2="1180" y2="360" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#60A5FA" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#38BDF8" stop-opacity="0.55"/>
+      <stop offset="75%" stop-color="#A78BFA" stop-opacity="0.48"/>
+      <stop offset="100%" stop-color="#22D3EE" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="arc2" x1="680" y1="0" x2="1190" y2="400" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#C4B5FD" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#E0F2FE" stop-opacity="0.42"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="glass" x1="780" y1="40" x2="1140" y2="340" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.16"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0.02"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="420" fill="url(#bg)"/>
+  <rect width="1200" height="420" fill="url(#orb1)"/>
+  <rect width="1200" height="420" fill="url(#orb2)"/>
+
+  <!-- Subtle architectural grid -->
+  <g stroke="#93C5FD" stroke-opacity="0.065" stroke-width="1">
+    <path d="M0 70H1200M0 140H1200M0 210H1200M0 280H1200M0 350H1200"/>
+    <path d="M120 0V420M240 0V420M360 0V420M480 0V420M600 0V420M720 0V420M840 0V420M960 0V420M1080 0V420"/>
+  </g>
+
+  <!-- Layered glass prism ribbons -->
+  <path d="M620 420C710 265 865 145 1200 72V188C950 225 810 315 735 420H620Z" fill="url(#glass)"/>
+  <path d="M520 420C650 240 840 92 1200 22" stroke="url(#arc1)" stroke-width="2.2" fill="none"/>
+  <path d="M610 420C740 270 915 150 1200 98" stroke="url(#arc2)" stroke-width="1.5" fill="none"/>
+  <path d="M740 420C845 305 985 225 1200 185" stroke="url(#arc1)" stroke-width="1.2" fill="none"/>
+
+  <!-- Cross-system constellation nodes -->
+  <g stroke="#7DD3FC" stroke-opacity="0.34" stroke-width="1.15">
+    <line x1="835" y1="128" x2="948" y2="86"/>
+    <line x1="948" y1="86" x2="1068" y2="146"/>
+    <line x1="835" y1="128" x2="915" y2="222"/>
+    <line x1="948" y1="86" x2="915" y2="222"/>
+    <line x1="915" y1="222" x2="1068" y2="146"/>
+    <line x1="915" y1="222" x2="1035" y2="288"/>
+    <line x1="1068" y1="146" x2="1142" y2="238"/>
+    <line x1="1035" y1="288" x2="1142" y2="238"/>
+  </g>
+  <g>
+    <circle cx="835" cy="128" r="14" fill="#38BDF8" fill-opacity="0.14"/>
+    <circle cx="835" cy="128" r="4.2" fill="#E0F2FE"/>
+    <circle cx="948" cy="86" r="18" fill="#818CF8" fill-opacity="0.18"/>
+    <circle cx="948" cy="86" r="5" fill="#FFFFFF"/>
+    <circle cx="1068" cy="146" r="16" fill="#22D3EE" fill-opacity="0.16"/>
+    <circle cx="1068" cy="146" r="4.5" fill="#CFFAFE"/>
+    <circle cx="915" cy="222" r="13" fill="#A78BFA" fill-opacity="0.16"/>
+    <circle cx="915" cy="222" r="3.8" fill="#EDE9FE"/>
+    <circle cx="1035" cy="288" r="12" fill="#38BDF8" fill-opacity="0.14"/>
+    <circle cx="1035" cy="288" r="3.5" fill="#BAE6FD"/>
+    <circle cx="1142" cy="238" r="11" fill="#60A5FA" fill-opacity="0.14"/>
+    <circle cx="1142" cy="238" r="3.2" fill="#DBEAFE"/>
+  </g>
+</svg>
