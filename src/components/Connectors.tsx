@@ -1,8 +1,18 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   BookOpen,
+  Brain,
   CircleAlert,
+  Cloud,
+  Code2,
+  CreditCard,
   ExternalLink,
+  FolderOpen,
+  Globe,
+  Layers,
+  Link2,
+  MessageSquare,
+  Palette,
   Plug,
   Plus,
   Power,
@@ -10,9 +20,11 @@ import {
   RefreshCw,
   Server,
   ShieldCheck,
+  Sparkles,
   Terminal,
   Trash2,
   Wrench,
+  type LucideIcon,
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, McpInstance, McpTemplate, McpTestResult } from "../lib/types";
@@ -70,6 +82,42 @@ function IntegrationLogo({ templateId, className }: { templateId: string; classN
       <img src={`/integrations/${slug}.svg`} alt="" />
     </span>
   );
+}
+
+/** Catalog sections render in this order; any new backend category lands after these. */
+const CATEGORY_ORDER = [
+  "Workspace",
+  "Developer",
+  "Knowledge",
+  "Reasoning",
+  "Web",
+  "Communication",
+  "Design",
+  "Google",
+  "Google Workspace",
+  "Finance",
+  "Ionity",
+  "Remote",
+];
+
+const CATEGORY_ICONS: Record<string, LucideIcon> = {
+  Workspace: FolderOpen,
+  Developer: Code2,
+  Knowledge: BookOpen,
+  Reasoning: Brain,
+  Web: Globe,
+  Communication: MessageSquare,
+  Design: Palette,
+  Google: Cloud,
+  "Google Workspace": Cloud,
+  Finance: CreditCard,
+  Ionity: Sparkles,
+  Remote: Link2,
+};
+
+function categoryRank(category: string): number {
+  const i = CATEGORY_ORDER.indexOf(category);
+  return i === -1 ? CATEGORY_ORDER.length : i;
 }
 
 export function Connectors({
@@ -296,6 +344,21 @@ export function Connectors({
 
   const offlineAuto = useMemo(() => instances.filter((i) => i.enabled && i.auto_connect && i.status !== "online").length, [instances]);
 
+  /** Catalog grouped into labelled sections by category, keeping backend order inside each section. */
+  const catalogSections = useMemo(() => {
+    const groups = new Map<string, McpTemplate[]>();
+    for (const template of catalog) {
+      const key = template.category?.trim() || "Other";
+      const list = groups.get(key);
+      if (list) list.push(template);
+      else groups.set(key, [template]);
+    }
+    return [...groups.entries()]
+      .map(([category, templates], index) => ({ category, templates, index }))
+      .sort((a, b) => categoryRank(a.category) - categoryRank(b.category) || a.index - b.index)
+      .map(({ category, templates }) => ({ category, templates }));
+  }, [catalog]);
+
   return (
     <div className="page fade-in">
       <div className="page-head">
@@ -426,41 +489,61 @@ export function Connectors({
             <div className="card-sub">Automated setup. Token-based connectors ask once and keep secrets encrypted in your vault.</div>
           </div>
         </div>
-        <div className="catalog-grid">
-          {catalog.map((template) => {
-            const installed = instances.filter((i) => i.template_id === template.id).length;
-            const blocked = template.needs_workspace && !workspace;
-            return (
-              <article className="card catalog-card" key={template.id} title={`${template.name} — ${template.description}`}>
-                <div className="row-between">
-                  <span className="cc-cat">{template.category}</span>
-                  <span className="row gap-6" style={{ alignItems: "center" }}>
-                    <span
-                      className="quiet-compact cc-info"
-                      data-tip={`${template.description} — ${template.command_preview}`}
-                      title={`${template.description} — ${template.command_preview}`}
-                      aria-label={template.description}
-                    />
-                    <span className="badge badge-blue">{template.badge}</span>
-                  </span>
-                </div>
-                <div className="row gap-10" style={{ alignItems: "center" }}>
-                  <IntegrationLogo templateId={template.id} />
-                  <div className="connector-name grow" style={{ fontSize: 15 }}>{template.name}{installed ? <span className="badge badge-green">{installed} installed</span> : null}</div>
-                </div>
-                <div className="row-between mt-4">
-                  <button type="button" className="btn btn-ghost btn-sm" style={{ paddingLeft: 4 }} onClick={() => api.openExternal(template.website).catch(() => {})}>
-                    <ExternalLink size={13} /> Docs
-                  </button>
-                  <button type="button" className="btn btn-soft btn-sm" onClick={() => onAddClick(template)} disabled={!!busyId || busyAll || blocked} title={blocked ? "Open a workspace first" : "Install and connect"}>
-                    <Plus size={14} /> {template.fields.length ? "Configure & add" : "Add & connect"}
-                  </button>
-                </div>
-                {blocked ? <div className="small" style={{ color: "var(--amber)" }}>Open a workspace first — this server is scoped to the active folder.</div> : null}
-              </article>
-            );
-          })}
-        </div>
+        {loading ? (
+          <div className="card card-pad row muted"><Spinner /> Loading catalog…</div>
+        ) : catalogSections.length === 0 ? (
+          <EmptyState icon={<Plug size={22} />} title="No catalog templates">The backend did not return any MCP templates.</EmptyState>
+        ) : (
+          <div className="catalog-sections">
+            {catalogSections.map((section) => {
+              const SectionIcon = CATEGORY_ICONS[section.category] ?? Layers;
+              return (
+                <section className="catalog-section" key={section.category} data-category={section.category}>
+                  <div className="catalog-section-head">
+                    <span className="catalog-section-icon"><SectionIcon size={13} /></span>
+                    <h2 className="catalog-section-title">{section.category}</h2>
+                    <span className="catalog-section-count">{section.templates.length}</span>
+                    <span className="catalog-section-line" aria-hidden="true" />
+                  </div>
+                  <div className="catalog-grid">
+                    {section.templates.map((template) => {
+                      const installed = instances.filter((i) => i.template_id === template.id).length;
+                      const blocked = template.needs_workspace && !workspace;
+                      return (
+                        <article className="card catalog-card" key={template.id} title={`${template.name} — ${template.description}`}>
+                          <div className="row-between" style={{ justifyContent: "flex-end" }}>
+                            <span className="row gap-6" style={{ alignItems: "center" }}>
+                              <span
+                                className="quiet-compact cc-info"
+                                data-tip={`${template.description} — ${template.command_preview}`}
+                                title={`${template.description} — ${template.command_preview}`}
+                                aria-label={template.description}
+                              />
+                              <span className="badge badge-blue">{template.badge}</span>
+                            </span>
+                          </div>
+                          <div className="row gap-10" style={{ alignItems: "center" }}>
+                            <IntegrationLogo templateId={template.id} />
+                            <div className="connector-name grow" style={{ fontSize: 15 }}>{template.name}{installed ? <span className="badge badge-green">{installed} installed</span> : null}</div>
+                          </div>
+                          <div className="row-between mt-4">
+                            <button type="button" className="btn btn-ghost btn-sm" style={{ paddingLeft: 4 }} onClick={() => api.openExternal(template.website).catch(() => {})}>
+                              <ExternalLink size={13} /> Docs
+                            </button>
+                            <button type="button" className="btn btn-soft btn-sm" onClick={() => onAddClick(template)} disabled={!!busyId || busyAll || blocked} title={blocked ? "Open a workspace first" : "Install and connect"}>
+                              <Plus size={14} /> {template.fields.length ? "Configure & add" : "Add & connect"}
+                            </button>
+                          </div>
+                          {blocked ? <div className="small" style={{ color: "var(--amber)" }}>Open a workspace first — this server is scoped to the active folder.</div> : null}
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {guideOpen ? (

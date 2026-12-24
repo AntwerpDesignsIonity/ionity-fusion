@@ -4214,7 +4214,32 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 .sidebar { gap: 6px; padding-top: 8px; }
 .input, .select { padding-top: 7px; padding-bottom: 7px; font-size: 12.5px; }
 
-/* MCP connector catalog: tight, vibrant cards in a 4–5 column grid */
+/* MCP connector catalog: category sections of tight, vibrant cards */
+.catalog-sections { display: flex; flex-direction: column; gap: 16px; }
+.catalog-section { display: flex; flex-direction: column; gap: 8px; }
+.catalog-section-head { display: flex; align-items: center; gap: 8px; padding: 0 2px; }
+.catalog-section-icon {
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  flex: none;
+  border-radius: 8px;
+  color: #fff;
+  background: linear-gradient(135deg, #2563eb 0%, #7c3aed 55%, #06b6d4 100%);
+  box-shadow: 0 6px 13px -8px rgba(79, 70, 229, 0.85);
+}
+.catalog-section-title { margin: 0; font-size: 12.5px; font-weight: 760; letter-spacing: 0.015em; color: var(--ink); }
+.catalog-section-count {
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-size: 9.8px;
+  font-weight: 720;
+  color: color-mix(in srgb, var(--brand) 82%, var(--ink));
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--brand) 18%, var(--line));
+}
+.catalog-section-line { flex: 1; height: 1px; margin-left: 2px; background: linear-gradient(90deg, color-mix(in srgb, #6366f1 34%, var(--line)), transparent); }
 .catalog-grid { grid-template-columns: repeat(auto-fill, minmax(208px, 1fr)); gap: 9px; }
 .catalog-card {
   position: relative;
