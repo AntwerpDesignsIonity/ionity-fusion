@@ -28,7 +28,7 @@ import {
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, McpInstance, McpTemplate, McpTestResult } from "../lib/types";
-import { cls, formatShortDate, relativeTime, truncate } from "../lib/format";
+import { cls, relativeTime, truncate } from "../lib/format";
 import { EmptyState, Modal, Spinner, useToast } from "./ui";
 
 function initials(name: string): string {
@@ -118,6 +118,16 @@ const CATEGORY_ICONS: Record<string, LucideIcon> = {
 function categoryRank(category: string): number {
   const i = CATEGORY_ORDER.indexOf(category);
   return i === -1 ? CATEGORY_ORDER.length : i;
+}
+
+/** Section headers carry the long category wording, so card titles stay short and scannable. */
+function cardLabel(template: McpTemplate): string {
+  const short = template.name
+    .replace(/\s*\(Google Workspace remote\)\s*$/i, "")
+    .replace(/\s*\(People API\)\s*$/i, "")
+    .replace(/\s*\(local OAuth helper\)\s*$/i, " (local OAuth)")
+    .replace(/^Ionity Index\s+—\s+official MCP.*$/i, "Ionity Index");
+  return short.trim() || template.name;
 }
 
 export function Connectors({
@@ -364,8 +374,7 @@ export function Connectors({
       <div className="page-head">
         <div>
           <div className="eyebrow"><Plug size={13} /> MCP connectors</div>
-          <h1 className="page-title" style={{ marginTop: 6 }}>Tools for the agent, wired in one click</h1>
-          <p className="page-sub">Fusion provisions local Model Context Protocol servers, performs a real initialize + tools/list handshake, and injects enabled connectors into every OpenCode agent run. Configured on this PC: {bootstrap.settings.device.hostname}.</p>
+          <h1 className="page-title glare-head" style={{ marginTop: 6 }} title={`Local MCP servers with a real initialize + tools/list handshake. Configured on ${bootstrap.settings.device.hostname}.`}>Tools for the agent, wired in one click</h1>
         </div>
         <div className="row wrap gap-8" style={{ flex: "none", justifyContent: "flex-end" }}>
           <button type="button" className="btn btn-ghost btn-sm" onClick={() => setGuideOpen(true)}><BookOpen size={14} /> How MCP works</button>
@@ -379,18 +388,13 @@ export function Connectors({
         </div>
       </div>
 
-      <div className="banner info mb-16">
-        <ShieldCheck size={16} />
-        <span><b>Automated and local.</b> One click installs, connects and discovers tools. Tokens stay in your encrypted vault; enabled tools are injected into AEDi / OpenCode runs automatically. Use <b>Test</b> on an online connector to perform a real read-only tool call.</span>
-      </div>
-
       {error ? <div className="banner error mb-16"><CircleAlert size={15} /> {error}</div> : null}
 
       <section className="mb-24">
         <div className="row-between mb-12">
-          <div>
-            <div className="card-title"><Server size={16} /> Your connectors</div>
-            <div className="card-sub">Configured on this client{bootstrap.settings.device.client_id ? ` · ${bootstrap.settings.device.client_id.slice(0, 8)}` : ""}</div>
+          <div className="card-title" title={`Configured on this client${bootstrap.settings.device.client_id ? ` · ${bootstrap.settings.device.client_id.slice(0, 8)}` : ""}`}>
+            <span className="head-ico"><Server size={13} /></span>
+            <span className="glare-head">Your connectors</span>
           </div>
           <div className="row gap-6">
             <span className="badge badge-green"><span className="status-dot green" /> {instances.filter((i) => i.status === "online").length} online</span>
@@ -412,7 +416,7 @@ export function Connectors({
               const connecting = busy && inst.status !== "online";
               const status = busy ? (inst.status === "online" ? "online" : "connecting") : inst.status;
               return (
-                <article className="card connector-card" key={inst.id} title={inst.command.join(" ")}>
+                <article className="card connector-card" key={inst.id} title={`${template?.description ?? "Custom local MCP server registered with Ionity Fusion."} — ${inst.command.join(" ")}`}>
                   <div className="connector-head">
                     {LOGO_BY_TEMPLATE[inst.template_id] ? (
                       <IntegrationLogo templateId={inst.template_id} className="connector-row-logo" />
@@ -422,13 +426,14 @@ export function Connectors({
                     <div className="grow">
                       <div className="connector-name">
                         {prettyName(inst, template)}
-                        {inst.name !== prettyName(inst, template) ? <span className="mono small muted" style={{ fontWeight: 500 }}>{inst.name}</span> : null}
                         <span className="badge badge-blue">{template?.category ?? "Custom"}</span>
                         {inst.auto_connect ? <span className="badge">Auto-connect</span> : null}
                       </div>
-                      <div className="small muted mt-4" style={{ lineHeight: 1.5 }}>{template?.description ?? "Custom local MCP server registered with Ionity Fusion."}</div>
                     </div>
-                    <span className={cls("badge", status === "online" ? "badge-green" : status === "error" ? "badge-red" : status === "connecting" ? "badge-amber" : "")}>
+                    <span
+                      className={cls("badge", status === "online" ? "badge-green" : status === "error" ? "badge-red" : status === "connecting" ? "badge-amber" : "")}
+                      title={status === "online" ? `${inst.tools.length} tools discovered · checked ${inst.last_checked ? relativeTime(inst.last_checked) : "just now"}` : undefined}
+                    >
                       {status === "connecting" ? <span className="spinner" style={{ width: 10, height: 10, borderWidth: 1.5 }} /> : <span className={cls("status-dot", status === "online" ? "green" : status === "error" ? "red" : status === "connecting" ? "amber" : "")} />}
                       {status === "online" ? "Online" : status === "error" ? "Failed" : status === "connecting" ? "Connecting" : "Offline"}
                     </span>
@@ -438,9 +443,6 @@ export function Connectors({
                       {inst.tools.slice(0, 6).map((tool) => <span className="tool-chip" key={tool.name} title={tool.description}>{tool.name}</span>)}
                       {inst.tools.length > 6 ? <span className="tool-chip more">+{inst.tools.length - 6} more</span> : null}
                     </div>
-                  ) : null}
-                  {status === "online" ? (
-                    <div className="small muted">{inst.tools.length} tools discovered · checked {inst.last_checked ? relativeTime(inst.last_checked) : "just now"}</div>
                   ) : null}
                   {inst.status === "error" && inst.last_error ? (
                     <div className="banner error" style={{ padding: "8px 10px", fontSize: 12 }}><CircleAlert size={14} /><span>{inst.last_error}</span></div>
@@ -470,7 +472,6 @@ export function Connectors({
                       </button>
                     )}
                     <span className="grow" />
-                    {inst.last_checked ? <span className="small muted" title={formatShortDate(inst.last_checked)}>{template?.badge ?? "Custom"}</span> : null}
                     <button type="button" className="icon-btn danger" title="Remove connector" onClick={() => void remove(inst)} disabled={!!busyId || busyAll}>
                       <Trash2 size={15} />
                     </button>
@@ -484,9 +485,9 @@ export function Connectors({
 
       <section>
         <div className="row-between mb-12">
-          <div>
-            <div className="card-title"><Plus size={16} /> Connector catalog</div>
-            <div className="card-sub">Automated setup. Token-based connectors ask once and keep secrets encrypted in your vault.</div>
+          <div className="card-title" title="Automated setup. Token-based connectors ask once and keep secrets encrypted in your vault.">
+            <span className="head-ico"><Plus size={13} /></span>
+            <span className="glare-head">Connector catalog</span>
           </div>
         </div>
         {loading ? (
@@ -500,8 +501,8 @@ export function Connectors({
               return (
                 <section className="catalog-section" key={section.category} data-category={section.category}>
                   <div className="catalog-section-head">
-                    <span className="catalog-section-icon"><SectionIcon size={13} /></span>
-                    <h2 className="catalog-section-title">{section.category}</h2>
+                    <span className="head-ico"><SectionIcon size={13} /></span>
+                    <h2 className="catalog-section-title glare-head">{section.category}</h2>
                     <span className="catalog-section-count">{section.templates.length}</span>
                     <span className="catalog-section-line" aria-hidden="true" />
                   </div>
@@ -511,25 +512,23 @@ export function Connectors({
                       const blocked = template.needs_workspace && !workspace;
                       return (
                         <article className="card catalog-card" key={template.id} title={`${template.name} — ${template.description}`}>
-                          <div className="row-between" style={{ justifyContent: "flex-end" }}>
-                            <span className="row gap-6" style={{ alignItems: "center" }}>
+                          <div className="row gap-8" style={{ alignItems: "center" }}>
+                            <IntegrationLogo templateId={template.id} />
+                            <div className="connector-name grow" style={{ fontSize: 15, minWidth: 0 }}>{cardLabel(template)}{installed ? <span className="badge badge-green">{installed} installed</span> : null}</div>
+                            <span className="badge badge-blue" style={{ flex: "none" }}>{template.badge}</span>
+                          </div>
+                          <div className="row-between mt-4">
+                            <span className="row gap-4" style={{ alignItems: "center" }}>
+                              <button type="button" className="btn btn-ghost btn-sm" style={{ paddingLeft: 2 }} onClick={() => api.openExternal(template.website).catch(() => {})}>
+                                <ExternalLink size={13} /> Docs
+                              </button>
                               <span
                                 className="quiet-compact cc-info"
                                 data-tip={`${template.description} — ${template.command_preview}`}
                                 title={`${template.description} — ${template.command_preview}`}
                                 aria-label={template.description}
                               />
-                              <span className="badge badge-blue">{template.badge}</span>
                             </span>
-                          </div>
-                          <div className="row gap-10" style={{ alignItems: "center" }}>
-                            <IntegrationLogo templateId={template.id} />
-                            <div className="connector-name grow" style={{ fontSize: 15 }}>{template.name}{installed ? <span className="badge badge-green">{installed} installed</span> : null}</div>
-                          </div>
-                          <div className="row-between mt-4">
-                            <button type="button" className="btn btn-ghost btn-sm" style={{ paddingLeft: 4 }} onClick={() => api.openExternal(template.website).catch(() => {})}>
-                              <ExternalLink size={13} /> Docs
-                            </button>
                             <button type="button" className="btn btn-soft btn-sm" onClick={() => onAddClick(template)} disabled={!!busyId || busyAll || blocked} title={blocked ? "Open a workspace first" : "Install and connect"}>
                               <Plus size={14} /> {template.fields.length ? "Configure & add" : "Add & connect"}
                             </button>
