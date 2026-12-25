@@ -14,14 +14,20 @@ import {
   Download,
   Eye,
   FileText,
+  Flame,
   FolderKanban,
   FolderOpen,
+  Gauge,
   GitBranch,
+  GitFork,
   Globe,
+  Hammer,
   Hash,
   KeyRound,
+  ListChecks,
   MessageSquare,
   MessagesSquare,
+  PackagePlus,
   PanelRight,
   Paperclip,
   Pencil,
@@ -49,10 +55,21 @@ import { basename, cls, formatTime, relativeTime, truncate, workspaceLabel } fro
 import { aediSightOcr, isImagePath } from "../lib/ocr";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
 import { ArtifactPanel } from "./ArtifactPanel";
+import { MindmapPanel } from "./MindmapPanel";
 import { IonAedi, IonAgent, IonSandbox, IonSpark } from "./icons";
 import { Markdown, Modal, Spinner, useToast } from "./ui";
 
-const MODE_LABEL: Record<string, string> = { answer: "Main AI", aedi: "AEDi", agent: "Agent" };
+type ChatMode = "answer" | "plan" | "prep" | "work" | "aedi" | "agent";
+type EffortLevel = "auto" | "low" | "medium" | "high" | "max";
+
+const MODE_LABEL: Record<string, string> = {
+  answer: "Main AI",
+  plan: "Plan",
+  prep: "Prep",
+  work: "Workmode",
+  aedi: "AEDi",
+  agent: "Agent",
+};
 // Tracks chat turns actually in flight in this app runtime, so navigating away and back keeps the
 // "still working" state for the real request only (and old unanswered messages from a previous app
 // session are not mistaken for live work).
@@ -187,16 +204,19 @@ export function Chat({
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
   const [attachments, setAttachments] = useState<string[]>([]);
-  const [mode, setMode] = useState<"answer" | "aedi" | "agent">("answer");
+  const [mode, setMode] = useState<ChatMode>("answer");
+  const [effort, setEffort] = useState<EffortLevel>(() => (localStorage.getItem("fusion.effort") as EffortLevel) || "auto");
+  const [horseMode, setHorseMode] = useState<boolean>(() => localStorage.getItem("fusion.horse") === "1");
+  const [mindmapOpen, setMindmapOpen] = useState(false);
   const [useRag, setUseRag] = useState(true);
-  const [pendingMode, setPendingMode] = useState<"answer" | "aedi" | "agent">("answer");
+  const [pendingMode, setPendingMode] = useState<ChatMode>("answer");
   const [feedback, setFeedback] = useState<Record<string, "up" | "down" | "busy">>({});
   const [convsOpen, setConvsOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState<boolean>(() => localStorage.getItem("fusion.canvas") !== "0");
   const [canvasFile, setCanvasFile] = useState<CanvasFileTarget | null>(null);
   const [deniedPath, setDeniedPath] = useState<string | null>(null);
   const [orchBusy, setOrchBusy] = useState(false);
-  const lastTurnRef = useRef<{ text: string; mode: "answer" | "aedi" | "agent" } | null>(null);
+  const lastTurnRef = useRef<{ text: string; mode: ChatMode } | null>(null);
   const [elapsed, setElapsed] = useState(0);
   // Projects, tasks and scheduling
   const [projects, setProjects] = useState<ChatProject[]>([]);
@@ -670,7 +690,7 @@ export function Chat({
     }
   };
 
-  const send = async (override?: string, opts?: { mode?: "answer" | "aedi" | "agent"; approved?: boolean }) => {
+  const send = async (override?: string, opts?: { mode?: ChatMode; approved?: boolean }) => {
     const text = (override ?? message).trim();
     const modeNow = opts?.mode ?? mode;
     if (!text || sending || !activeId) return;
@@ -681,7 +701,7 @@ export function Chat({
     // The OpenCode engine runs every mode. Answer is Main AI (read-only); hands-on workloads in
     // Answer mode are delegated to the Agent (secondary AI) when auto-delegate is on. AEDi (with a
     // folder) and Agent use tools and follow the Strict / Balanced / Speedy permission mode.
-    const usesTools = modeNow === "agent" || (modeNow === "aedi" && !!workspace);
+    const usesTools = horseMode || modeNow === "prep" || modeNow === "work" || modeNow === "agent" || (modeNow === "aedi" && !!workspace);
     let approved = opts?.approved ?? false;
     if (usesTools && opts?.approved === undefined) {
       const perm = bootstrap.settings.agent_permission_mode || "balanced";
@@ -737,7 +757,7 @@ export function Chat({
         }
       }
       inflightChats.set(activeId, Date.now());
-      const result = await api.sendChat(activeId, text, modeNow, useRag, approved, outgoingAttachments, sightText);
+      const result = await api.sendChat(activeId, text, modeNow, useRag, approved || horseMode, outgoingAttachments, sightText, effort, horseMode);
       setChats((prev) => sortChats([result.session, ...prev.filter((c) => c.id !== result.session.id)]));
       if (result.delegated) {
         toast("info", "Main AI handed this workload to the Agent (secondary AI) with the shared thread context.");
@@ -1167,6 +1187,9 @@ export function Chat({
             >
               <ArrowRightLeft size={15} /> <span>Orchestration {orchestrationOn ? "ON" : "OFF"}</span>
             </button>
+            <button type="button" className={cls("chat-top-btn", mindmapOpen && "active")} onClick={() => setMindmapOpen((v) => !v)} title="Live interactive Mindmap of this conversation, plan, folders and relations">
+              <GitFork size={15} /> <span>Mindmap</span>
+            </button>
             <button type="button" className="chat-top-btn" onClick={onOpenBrowser} title="In-app Browser — Canva, Google Drive, Gmail, GitHub and more">
               <Globe size={15} /> <span>Browser</span>
             </button>
@@ -1511,11 +1534,19 @@ export function Chat({
                 }}
                 onPaste={(e) => void onPaste(e)}
                 placeholder={
-                  mode === "agent"
-                    ? `Ask Agent to work in ${workspace ? workspaceLabel(workspace.name) : "Fusion's download/chat folder"}…`
-                    : mode === "aedi"
-                      ? "Ask AEDi to inspect, debug or enrich this folder…"
-                      : "Ask about this folder, your documents or your code…"
+                  horseMode
+                    ? `Ionity Horse ON — all approvals skipped, pushes until verified complete in ${workspace ? workspaceLabel(workspace.name) : "workspace"}…`
+                    : mode === "plan"
+                      ? "Plan mode — architect phases, files, SDKs and checklist without editing yet…"
+                      : mode === "prep"
+                        ? "Prep mode — scaffold RAG folders, install SDKs/extensions/software and map relations…"
+                        : mode === "work"
+                          ? `Workmode — build, download, test and ship end-to-end in ${workspace ? workspaceLabel(workspace.name) : "workspace"}…`
+                          : mode === "agent"
+                            ? `Ask Agent to work in ${workspace ? workspaceLabel(workspace.name) : "Fusion's download/chat folder"}…`
+                            : mode === "aedi"
+                              ? "Ask AEDi to inspect, debug or enrich this folder…"
+                              : "Ask about this folder, your documents or your code…"
                 }
                 rows={1}
                 disabled={sending || loading}
@@ -1543,17 +1574,62 @@ export function Chat({
                   </select>
                   <ChevronDown size={11} className="composer-folder-chev" />
                 </label>
-                <div className="segmented" title="Answer = Main AI (read-only; delegates hands-on work to the Agent when enabled); AEDi = agent runtime; Agent = full workspace agent.">
-                  <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — answers with workspace files, Fusion context and folder memory; hands-on workloads are delegated to the Agent (secondary AI)">
-                    <IonSpark size={14} /> Answer
+                <div className="segmented" title="Answer = Q&A · Plan = read-only architecture plan · Prep = RAG folders, SDKs, extensions & relations · Work = full execution · AEDi / Agent = tool runtimes">
+                  <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — grounded Q&A; auto-delegates workloads when Orchestration is ON">
+                    <IonSpark size={13} /> Answer
+                  </button>
+                  <button type="button" className={mode === "plan" ? "active" : ""} onClick={() => setMode("plan")} disabled={sending} title="Plan mode — read-only structured Implementation Plan & Task List artifact">
+                    <ListChecks size={13} /> Plan
+                  </button>
+                  <button type="button" className={mode === "prep" ? "active" : ""} onClick={() => setMode("prep")} disabled={sending || !agentAvailable} title="Prep mode — create RAG folders, download/install required SDKs, extensions & software, and map relations">
+                    <PackagePlus size={13} /> Prep
+                  </button>
+                  <button type="button" className={mode === "work" ? "active" : ""} onClick={() => setMode("work")} disabled={sending || !agentAvailable} title="Workmode — full end-to-end execution, downloads, builds, tests and verification">
+                    <Hammer size={13} /> Work
                   </button>
                   <button type="button" className={mode === "aedi" ? "active" : ""} onClick={() => setMode("aedi")} disabled={sending} title="AEDi — agent runtime with workspace tools under your permission mode">
-                    <IonAedi size={14} /> AEDi
+                    <IonAedi size={13} /> AEDi
                   </button>
-                  <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? "Local engine offline" : workspace ? "Agent — full workspace tools, MCP connectors and CLI" : "Agent — works in Fusion's download/chat folder with MCP connectors, CLI, databases and env keys"}>
-                    <IonAgent size={14} /> Agent
+                  <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? "Local engine offline" : "Agent — full workspace tools, MCP connectors and CLI"}>
+                    <IonAgent size={13} /> Agent
                   </button>
                 </div>
+                <label className="composer-effort-picker" title="Effort Force: Auto calculates reasoning depth automatically, or lock Low / Med / High / Max">
+                  <Gauge size={12} />
+                  <select
+                    className="composer-effort-select"
+                    aria-label="Effort force"
+                    value={effort}
+                    onChange={(e) => {
+                      const next = e.target.value as EffortLevel;
+                      setEffort(next);
+                      localStorage.setItem("fusion.effort", next);
+                    }}
+                    disabled={sending}
+                  >
+                    <option value="auto">Effort: Auto</option>
+                    <option value="low">Effort: Low</option>
+                    <option value="medium">Effort: Med</option>
+                    <option value="high">Effort: High</option>
+                    <option value="max">Effort: Max</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  className={cls("horse-btn", horseMode && "active")}
+                  onClick={() => {
+                    const next = !horseMode;
+                    setHorseMode(next);
+                    localStorage.setItem("fusion.horse", next ? "1" : "0");
+                    toast(next ? "success" : "info", next
+                      ? "Ionity Horse ON — all approvals skipped, pushes AI across multi-pass loops until verified complete."
+                      : "Ionity Horse OFF — standard approval & turn limits restored.");
+                  }}
+                  disabled={sending}
+                  title="Ionity Horse — skips all approvals and pushes the AI across up to 6 autonomous passes until every deliverable is verified complete"
+                >
+                  <Flame size={13} /> Ionity Horse
+                </button>
                 <button type="button" className={cls("tool-toggle", useRag && "active")} onClick={() => setUseRag((v) => !v)} disabled={sending} title="Toggle retrieval-augmented context from indexed files, memory vault, folder note and Ionity Index">
                   <Database size={13} /> {useRag ? "Fusion context on" : "Fusion context off"}
                 </button>
@@ -1646,8 +1722,21 @@ export function Chat({
         <ArtifactPanel
           message={artifactMsg}
           onClose={() => setArtifactMsg(null)}
-          onApprovePlan={(text) => { setMode("agent"); void send(text); }}
+          onApprovePlan={(text) => { setMode("work"); void send(text); }}
           onSendComments={(feedbackPrompt) => void send(feedbackPrompt)}
+        />
+      ) : null}
+
+      {mindmapOpen ? (
+        <MindmapPanel
+          session={active}
+          dashboard={dashboard}
+          onClose={() => setMindmapOpen(false)}
+          onSelectTopic={(topic) => {
+            setMindmapOpen(false);
+            setMessage(topic);
+            window.setTimeout(() => { inputRef.current?.focus(); resizeInput(); }, 40);
+          }}
         />
       ) : null}
     </div>

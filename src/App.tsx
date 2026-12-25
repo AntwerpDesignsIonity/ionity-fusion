@@ -21,6 +21,8 @@ import { SandboxPage } from "./components/SandboxPage";
 import { ScopePage } from "./components/ScopePage";
 import { MissionControl } from "./components/MissionControl";
 import { GitPanel } from "./components/GitPanel";
+import { ReportPage } from "./components/ReportPage";
+import { IndexExplorer } from "./components/IndexExplorer";
 import { SettingsHub } from "./components/SettingsPage";
 import { BrowserPage } from "./components/Browser";
 import { LegalModal, NoteViewer } from "./components/Modals";
@@ -475,6 +477,8 @@ export default function App() {
     if (view === "browser") return "In-app Browser";
     if (view === "scope") return "Scope · Forensic Analysis";
     if (view === "missions") return "Mission Control · Parallel Agents";
+    if (view === "report") return "Chat Report · Audit & Screen Control";
+    if (view === "index") return "Index Map · RAG Speed & .ionity.ai";
     return viewAccent(view);
   }, [bootstrap, dashboard, view]);
 
@@ -686,6 +690,10 @@ export default function App() {
             <AediPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={navigate} onOpenFolder={() => void chooseFolder()} />
           ) : view === "missions" ? (
             <MissionControl dashboard={dashboard} onAsk={ask} />
+          ) : view === "report" ? (
+            <ReportPage />
+          ) : view === "index" ? (
+            <IndexExplorer dashboard={dashboard} onRefresh={refreshAll} />
           ) : view === "connectors" ? (
             <ConnectionsHub bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} refreshTick={mcpTick} />
           ) : view === "scope" ? (

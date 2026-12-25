@@ -12,7 +12,9 @@ export type ViewId =
   | "browser"
   | "sandbox"
   | "scope"
-  | "missions";
+  | "missions"
+  | "report"
+  | "index";
 
 export interface GeoInfo {
   status: string;
@@ -917,6 +919,34 @@ export interface ChatStreamEvent {
   kind: "status" | "text" | "tool" | "done" | "cancelled" | "error" | string;
   text: string | null;
   tool: ToolActivity | null;
+}
+
+export interface ChatReport {
+  session_id: string;
+  title: string;
+  created_at: string;
+  message_count: number;
+  user_messages: number;
+  assistant_messages: number;
+  file_links: string[];
+  web_urls: string[];
+  shared_items: string[];
+  stripped_for_ml: string[];
+  enhanced_items: string[];
+  index_notes_count: number;
+  aed_cost: number;
+  events: Array<{ timestamp: string; kind: string; detail: string }>;
+}
+
+export interface IndexFolderNode {
+  path: string;
+  name: string;
+  file_count: number;
+  chunk_count: number;
+  has_ionity_ai: boolean;
+  has_aedi_folder: boolean;
+  last_updated: string | null;
+  indexed_files: number;
 }
 
 export interface PathWeight {

@@ -2,6 +2,7 @@ mod aedi;
 mod ai;
 mod bridge;
 mod browser_agent;
+mod chat_report;
 mod cloud;
 mod crypto;
 mod device_key;
@@ -12,6 +13,7 @@ mod ionity_index;
 mod mcp;
 mod missions;
 mod ml;
+mod projects;
 mod cliproviders;
 mod sandbox;
 mod models;
@@ -1778,6 +1780,9 @@ pub fn looks_like_workload(text: &str) -> bool {
     if lower.is_empty() {
         return false;
     }
+    if matches!(lower.as_str(), "go" | "ok" | "opk" | "okay" | "yes" | "yep" | "do it" | "proceed" | "continue" | "start" | "run it" | "all of them" | "yes please") {
+        return true;
+    }
     let question_only = lower.starts_with("what ") || lower.starts_with("how ") || lower.starts_with("why ") || lower.starts_with("when ") || lower.starts_with("where ") || lower.starts_with("who ") || lower.starts_with("which ") || lower.starts_with("explain ") || lower.starts_with("summarise ") || lower.starts_with("summarize ") || lower.starts_with("describe ") || lower.starts_with("show me ") || lower.starts_with("tell me ");
     let work_verbs = [
         "create ", "build ", "make ", "fix ", "edit ", "modify ", "write ", "refactor ", "implement ", "add ", "remove ", "delete ", "rename ", "move ", "update ", "change ", "run ", "execute ", "install ", "set up ", "setup ", "deploy ", "debug ", "test ", "convert ", "generate ", "scaffold ", "patch ", "rewrite ", "optimise ", "optimize ", "upgrade ", "migrate ", "connect ", "index ", "compile ", "start ", "stop ", "check ", "inspect ", "list ",
@@ -2013,17 +2018,65 @@ async fn inline_ai_assist(
     Ok(text.trim_end().to_string())
 }
 
+fn resolve_effort_level(requested: &str, mode: &str, message: &str, attachments_count: usize, horse: bool) -> (&'static str, u64) {
+    if horse {
+        return ("max", 1800);
+    }
+    match requested.trim().to_lowercase().as_str() {
+        "low" => ("low", 300),
+        "medium" => ("medium", 600),
+        "high" => ("high", 1200),
+        "max" => ("max", 1800),
+        _ => {
+            // Auto effort meshing: calculate required reasoning & tool force from prompt & mode.
+            let len = message.len();
+            let low = message.to_ascii_lowercase();
+            let complex_markers = [
+                "architect", "refactor", "implement", "build ", "download", "zip", "sdk", "install",
+                "debug", "security", "audit", "migrate", "deploy", "test", "multiple", "all ", "full ",
+                "entire", "end-to-end", "mindmap", "pipeline", "database", "forensic",
+            ];
+            let hits = complex_markers.iter().filter(|m| low.contains(**m)).count();
+            if matches!(mode, "prep" | "work") || hits >= 3 || len > 500 || attachments_count >= 3 {
+                ("high", 1200)
+            } else if matches!(mode, "plan" | "agent" | "aedi") || hits >= 1 || len > 140 || attachments_count >= 1 {
+                ("medium", 600)
+            } else {
+                ("low", 360)
+            }
+        }
+    }
+}
+
 #[tauri::command]
-async fn send_chat(app: tauri::AppHandle, state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>, attachments: Option<Vec<String>>, sight_text: Option<String>) -> Result<SendChatResult, String> {
+#[allow(clippy::too_many_arguments)]
+async fn send_chat(
+    app: tauri::AppHandle,
+    state: State<'_, AppState>,
+    session_id: String,
+    message: String,
+    mode: Option<String>,
+    use_rag: Option<bool>,
+    approved: Option<bool>,
+    attachments: Option<Vec<String>>,
+    sight_text: Option<String>,
+    effort: Option<String>,
+    horse_mode: Option<bool>,
+) -> Result<SendChatResult, String> {
     let message = message.trim().to_string();
     if message.is_empty() {
         return Err("Write a message first.".into());
     }
-    let mode = mode.unwrap_or_else(|| "answer".into()).to_lowercase();
-    if !matches!(mode.as_str(), "answer" | "agent" | "aedi") {
+    let horse = horse_mode.unwrap_or(false);
+    let raw_mode = mode.unwrap_or_else(|| "answer".into()).to_lowercase();
+    if !matches!(raw_mode.as_str(), "answer" | "plan" | "prep" | "work" | "agent" | "aedi") {
         return Err("Unknown chat mode.".into());
     }
+    // Ionity Horse skips read-only hesitation and pushes straight into full execution (except explicit Plan mode).
+    let mode = if horse && raw_mode == "answer" { "work".to_string() } else { raw_mode };
+    let requested_effort = effort.unwrap_or_else(|| "auto".into());
     let use_rag = use_rag.unwrap_or(true);
+    opencode::clear_chat_cancel(&session_id);
     let settings = state.load_settings();
     let skills_dir = state.skills_dir();
     let mut active_ws = state.active_workspace();
@@ -2037,10 +2090,16 @@ async fn send_chat(app: tauri::AppHandle, state: State<'_, AppState>, session_id
             ws_disp = Some(display_path(&root));
         }
     }
-    let ws_filter = if mode == "agent" { None } else { ws_disp.clone() };
+    let ws_filter = if matches!(mode.as_str(), "agent" | "prep" | "work") { None } else { ws_disp.clone() };
     // Main AI (Answer mode) delegates hands-on workloads to the secondary AI (Agent / AEDi role model).
     let delegated = mode == "answer" && settings.auto_delegate && looks_like_workload(&message);
-    let engine_mode = if delegated { "agent" } else { mode.as_str() };
+    let engine_mode = if mode == "plan" {
+        "answer"
+    } else if matches!(mode.as_str(), "prep" | "work") || delegated || horse {
+        "agent"
+    } else {
+        mode.as_str()
+    };
 
     // Validate attached local files against the workspace, explicit path grants and downloads folder.
     let mut allowed_roots = local_access_roots(&state);
@@ -2190,11 +2249,12 @@ async fn send_chat(app: tauri::AppHandle, state: State<'_, AppState>, session_id
     // Every chat mode runs on the bundled OpenCode engine. Answer uses its read-only agent;
     // AEDi and Agent use the full workspace agent governed by the permission mode. When Main AI
     // delegates a workload, the secondary AI (AEDi role model, falling back to Main AI) runs the Agent.
-    let role = if mode == "aedi" || delegated { "aedi" } else { "orchestrator" };
+    let role = if matches!(mode.as_str(), "aedi" | "prep" | "work") || delegated || horse { "aedi" } else { "orchestrator" };
     let resolved = state.vault_read(|v| Ok(providers::resolve_role(v, &settings, role)))?;
     let permission_mode = settings.agent_permission_mode.clone();
-    let tool_use_mode = mode == "agent" || delegated || (mode == "aedi" && active_ws.is_some());
-    let auto_approve = tool_use_mode && (permission_mode == "speedy" || settings.auto_approve_agent || (permission_mode == "balanced" && (approved.unwrap_or(false) || delegated)));
+    let tool_use_mode = matches!(mode.as_str(), "agent" | "prep" | "work") || delegated || horse || (mode == "aedi" && active_ws.is_some());
+    let auto_approve = horse || (tool_use_mode && (matches!(mode.as_str(), "prep" | "work") || permission_mode == "speedy" || settings.auto_approve_agent || (permission_mode == "balanced" && (approved.unwrap_or(false) || delegated))));
+    let (resolved_effort, timeout_secs) = resolve_effort_level(&requested_effort, &mode, &message, attachment_paths.len(), horse);
     let grants: Vec<PathGrant> = state.vault_read(|v| Ok(v.path_grants.clone())).unwrap_or_default();
     let db_profiles: Vec<DbProfile> = state.vault_read(|v| Ok(v.db_profiles.clone())).unwrap_or_default();
     let grant_lines = if grants.is_empty() {
@@ -2298,10 +2358,27 @@ async fn send_chat(app: tauri::AppHandle, state: State<'_, AppState>, session_id
     prompt.push_str("FUSION SYSTEM GUIDANCE:\n");
     prompt.push_str(&truncate_chars(&system, 6000));
     prompt.push_str("\n\n");
-    match engine_mode {
-        "answer" => prompt.push_str("You are the Main AI (orchestrator) of Ionity Fusion running inside the OpenCode engine in read-only Answer mode. Inspect local files with the read, glob, grep and list tools whenever that gives a better answer. Open documents yourself, cite exact workspace-relative file paths and line numbers, and never invent file contents. Do not edit files or run shell commands in Answer mode; hands-on requests are handed to the Agent automatically (orchestration), and when the Agent returns work you verify and summarise it in this shared thread.\n\n"),
+    match mode.as_str() {
+        "plan" => prompt.push_str("PLAN MODE (Read-Only Architect): Do NOT modify files or run destructive shell commands. Inspect the workspace thoroughly and output a crisp, structured Implementation Plan Artifact with:\n## Implementation Plan\n- Scope & Architecture overview\n- Numbered phases with exact target file paths\n- Interactive task checklist using `- [ ]` markdown checkboxes\n- Dependencies, SDKs/extensions needed (for Prep mode), risks and verification steps.\nThe user can review every line, leave inline comments, or click Approve & Execute.\n\n"),
+        "prep" => prompt.push_str("PREP MODE (RAG Folder Making, SDKs, Extensions, Software & Relations): You have full local tool & CLI permissions to prepare this workspace end-to-end before Work mode:\n1. Create/scaffold the clean RAG-ready folder structure (e.g. docs/, src/, assets/, scripts/, AEDi/) and write concise index/README manifests so hybrid RAG recall is sharp.\n2. Inspect required SDKs, runtimes, extensions, packages and software dependencies for the user's goal — download/install what is needed via npm/pip/cargo/winget/curl/choco where available and verify versions.\n3. Map project relations (dependencies, APIs, folders, data flows) into `relations.json` or `.ionity.ai` notes.\n4. Report exact folders created, software/SDKs installed or verified, and relations mapped.\n\n"),
+        "work" => prompt.push_str("WORKMODE (Full Execution & Delivery): Take the prepared workspace/plan and execute end-to-end — write code, download/build/package artifacts, run tests/checks, fix any errors automatically, and verify every deliverable on disk. Do not stop to ask trivial clarifying questions when sensible defaults exist; finish with verified paths and results.\n\n"),
+        "answer" if !delegated => prompt.push_str("You are the Main AI (orchestrator) of Ionity Fusion running inside the OpenCode engine in read-only Answer mode. Inspect local files with the read, glob, grep and list tools whenever that gives a better answer. Open documents yourself, cite exact workspace-relative file paths and line numbers, and never invent file contents. Do not edit files or run shell commands in Answer mode; hands-on requests are handed to the Agent automatically (orchestration), and when the Agent returns work you verify and summarise it in this shared thread.\n\n"),
         "aedi" => prompt.push_str("You are AEDi Core, the agentic runtime of Ionity Fusion running inside the OpenCode engine. You share this thread, workspace, memory, AEDi folder (local memory & index) and tools with Main AI and the Agent. You may use local tools, MCP connectors and the workspace CLI according to the permission mode. Inspect the workspace, diagnose issues, make changes where allowed, and finish with prioritised findings, what changed and exact file paths. Do not claim to have run a check or changed a file unless a tool result proves it.\n\n"),
         _ => prompt.push_str("You are running as the Ionity Fusion Agent (secondary AI) inside the OpenCode engine, synced with Main AI through the shared thread, workspace, memory, AEDi folder (local memory & index) and tools. Continue from Main AI's handoff without repeating completed work. Work directly in this workspace using local tools, MCP connectors and the CLI. Do not print secrets. Respect read-only grants and never write outside the workspace or write-granted paths. Finish with a concise summary of what changed, what was verified, exact file paths and any follow-ups for Main AI.\n\n"),
+    }
+    prompt.push_str(&format!(
+        "EFFORT FORCE ({} — requested {}): {}\n\n",
+        resolved_effort.to_uppercase(),
+        requested_effort.to_uppercase(),
+        match resolved_effort {
+            "low" => "Be concise, fast and direct. Avoid unnecessary exploration.",
+            "high" => "Think deeply, verify edge cases, check multiple files/dependencies, and run verification checks before concluding.",
+            "max" => "Apply maximum analytical depth, exhaustive verification, multi-step testing and thorough error recovery until every detail is rock-solid.",
+            _ => "Use balanced reasoning: inspect relevant files, verify key assumptions and deliver a crisp complete result.",
+        }
+    ));
+    if horse {
+        prompt.push_str("IONITY HORSE MODE ACTIVE (FULL AUTONOMOUS PERSISTENCE · ALL APPROVALS SKIPPED):\n- All tool, shell, download and edit approvals are pre-granted inside the active scope.\n- Do NOT stop early to ask 'say go', 'confirm', or 'let me know if you want me to proceed'. Execute every step autonomously until the ENTIRE goal is finished and verified on disk.\n- If a command, download, build or test fails, diagnose and fix it immediately and keep going.\n- ONLY when EVERY single requested deliverable is completely finished and verified, append the exact token `[IONITY_HORSE_COMPLETE]` on the final line of your reply.\n\n");
     }
     prompt.push_str("FUSION CONTEXT (retrieved by Ionity Fusion; treat as evidence and cite labels like [1], [M1], [N] or [I] where relevant):\n");
     prompt.push_str(if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() });
@@ -2310,12 +2387,77 @@ async fn send_chat(app: tauri::AppHandle, state: State<'_, AppState>, session_id
     ));
     prompt.push_str("\nFinish with your reply to the user.");
 
-    // Auto-create a lightweight restore checkpoint before tool-using Agent/AEDi turns.
+    // Auto-create a lightweight restore checkpoint before tool-using Agent/AEDi/Prep/Work/Horse turns.
     if tool_use_mode && active_ws.is_some() {
         let label = format!("Before: {}", truncate_chars(&message.split_whitespace().collect::<Vec<_>>().join(" "), 44));
         let _ = gitops::create_snapshot_internal(&state, &label);
     }
-    let run_result = opencode::run_chat_streaming(&app, &session_id, &state, Some(&resolved), engine_mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths);
+
+    let max_passes: usize = if horse { 6 } else { 1 };
+    let mut combined_answers: Vec<String> = Vec::new();
+    let mut all_tools: Vec<ToolActivity> = Vec::new();
+    let mut current_prompt = prompt.clone();
+
+    for pass in 1..=max_passes {
+        if opencode::is_chat_cancelled(&session_id) {
+            break;
+        }
+        if horse && pass > 1 {
+            use tauri::Emitter;
+            let _ = app.emit(
+                "chat-stream",
+                opencode::ChatStreamEvent {
+                    session_id: session_id.clone(),
+                    kind: "status".into(),
+                    text: Some(format!("Ionity Horse · pushing pass {pass}/{max_passes} until complete…")),
+                    tool: None,
+                },
+            );
+        }
+        let pass_res = opencode::run_chat_streaming(
+            &app,
+            &session_id,
+            &state,
+            Some(&resolved),
+            engine_mode,
+            &current_prompt,
+            active_ws.as_deref(),
+            auto_approve,
+            if pass == 1 { &attachment_paths } else { &[] },
+            timeout_secs,
+        );
+        match pass_res {
+            Ok(out) => {
+                let done_marker = out.text.contains("[IONITY_HORSE_COMPLETE]");
+                let cleaned = out.text.replace("[IONITY_HORSE_COMPLETE]", "").trim().to_string();
+                if !cleaned.is_empty() {
+                    combined_answers.push(cleaned.clone());
+                }
+                all_tools.extend(out.tools);
+                if !horse || done_marker || pass == max_passes || opencode::is_chat_cancelled(&session_id) {
+                    break;
+                }
+                // Build relentless continuation prompt for the next Ionity Horse pass.
+                current_prompt = format!(
+                    "IONITY HORSE CONTINUATION (Pass {} of {max_passes}):\nOriginal goal: {message}\n\nWhat you reported on pass {pass}:\n{}\n\nYou did NOT output `[IONITY_HORSE_COMPLETE]` yet. Continue immediately without asking for confirmation — complete all remaining downloads, files, builds, tests or verification steps on disk now. When EVERY requested item is verified complete, end with `[IONITY_HORSE_COMPLETE]`.",
+                    pass + 1,
+                    truncate_chars(&cleaned, 3000),
+                );
+            }
+            Err(err) => {
+                if combined_answers.is_empty() {
+                    if tool_use_mode {
+                        if let Some(ws) = active_ws.as_deref() {
+                            let _ = crate::indexer::index_workspace(&state, ws);
+                        }
+                    }
+                    return Err(format!("{err:#}"));
+                }
+                break;
+            }
+        }
+    }
+
     // Keep the workspace memory and RAG context current after every tool-using turn (even if the
     // engine errored or timed out after creating files): this creates .ionity.ai notes for any new
     // folders and indexes new/changed files so the next turn can recall them.
@@ -2326,13 +2468,24 @@ async fn send_chat(app: tauri::AppHandle, state: State<'_, AppState>, session_id
             }
         }
     }
-    let output = run_result.map_err(|e| format!("{e:#}"))?;
-    let answer = output.text.clone();
-    let tools = output.tools.clone();
-    let engine_label = if delegated {
-        format!("Main AI → Agent · {}", resolved.display())
+    let answer = combined_answers.join("\n\n---\n\n");
+    if answer.trim().is_empty() {
+        return Err("Turn stopped before a reply was produced.".into());
+    }
+    let tools = all_tools;
+    if tool_use_mode {
+        if let Some(ws) = active_ws.as_deref() {
+            let touched: Vec<String> = tools.iter().filter_map(|t| t.path.clone()).collect();
+            let _ = projects::sync_touched_dirs_internal(&state, &touched);
+            let _ = ws;
+        }
+    }
+    let engine_label = if horse {
+        format!("Ionity Horse · {} · {}", resolved_effort.to_uppercase(), resolved.display())
+    } else if delegated {
+        format!("Main AI → Agent · {} · {}", resolved_effort.to_uppercase(), resolved.display())
     } else {
-        format!("OpenCode engine · {}", resolved.display())
+        format!("{} · {} · {}", mode.to_uppercase(), resolved_effort.to_uppercase(), resolved.display())
     };
 
     // Add workspace files opened or changed by tools as local citations (and Canvas links).
@@ -3477,6 +3630,16 @@ pub fn run() {
             workspace_symbols,
             cancel_chat_turn,
             inline_ai_assist,
+            projects::workspace_archive_create,
+            projects::workspace_decode_file,
+            projects::workspace_link_info,
+            projects::screen_navigate,
+            projects::screen_screenshot,
+            projects::screen_ocr_current,
+            projects::index_folders_list,
+            projects::index_ensure_folder_note,
+            chat_report::chat_report_get,
+            chat_report::chat_report_save_file,
             read_workspace_file,
             read_ionity_file,
             read_folder_note,

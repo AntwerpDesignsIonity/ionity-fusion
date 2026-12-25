@@ -1146,6 +1146,21 @@ fn active_chat_pids() -> &'static Mutex<HashMap<String, u32>> {
     PIDS.get_or_init(|| Mutex::new(HashMap::new()))
 }
 
+fn cancelled_chats() -> &'static Mutex<std::collections::HashSet<String>> {
+    static SET: OnceLock<Mutex<std::collections::HashSet<String>>> = OnceLock::new();
+    SET.get_or_init(|| Mutex::new(std::collections::HashSet::new()))
+}
+
+pub fn clear_chat_cancel(session_id: &str) {
+    if let Ok(mut set) = cancelled_chats().lock() {
+        set.remove(session_id);
+    }
+}
+
+pub fn is_chat_cancelled(session_id: &str) -> bool {
+    cancelled_chats().lock().map(|s| s.contains(session_id)).unwrap_or(false)
+}
+
 pub fn resolve_exe_path(state: &AppState) -> Option<PathBuf> {
     resolve_exe(state).map(|(p, _)| p)
 }
@@ -1166,6 +1181,9 @@ pub fn kill_pid_tree(pid: u32) {
 }
 
 pub fn cancel_active_chat(session_id: &str) -> bool {
+    if let Ok(mut set) = cancelled_chats().lock() {
+        set.insert(session_id.to_string());
+    }
     if let Ok(mut map) = active_chat_pids().lock() {
         if let Some(pid) = map.remove(session_id) {
             kill_pid_tree(pid);
@@ -1262,6 +1280,7 @@ pub fn run_chat_streaming(
     workspace: Option<&Path>,
     auto_approve: bool,
     attachments: &[PathBuf],
+    timeout_secs: u64,
 ) -> Result<ChatRunOutput> {
     let (exe, _source) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found. Reinstall Ionity Fusion or set the engine path in Settings → Agent."))?;
     let settings = state.load_settings();
@@ -1389,7 +1408,7 @@ pub fn run_chat_streaming(
         &args,
         &cwd,
         &envs,
-        Duration::from_secs(600),
+        Duration::from_secs(timeout_secs.clamp(120, 3600)),
         Some((active_chat_pids(), session_id)),
         |raw_line| {
             let line = strip_ansi(raw_line);

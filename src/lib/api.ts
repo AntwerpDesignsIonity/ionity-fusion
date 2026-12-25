@@ -170,6 +170,16 @@ export const api = {
   workspaceSymbols: (query: string, limit?: number) => call<import("./types").WorkspaceSymbol[]>("workspace_symbols", { query, limit: limit ?? 28 }),
   cancelChatTurn: (sessionId: string) => call<boolean>("cancel_chat_turn", { sessionId }),
   inlineAiAssist: (filePath: string, selection: string, prefix: string, suffix: string, instruction: string) => call<string>("inline_ai_assist", { filePath, selection, prefix, suffix, instruction }),
+  workspaceDecodeFile: (relativePath: string) => call<{ kind: string; output: string; saved_path?: string | null }>("workspace_decode_file", { relativePath }),
+  workspaceArchiveCreate: (relativePath: string, format?: string) => call<{ path: string; format: string; bytes: number }>("workspace_archive_create", { relativePath, format: format ?? "zip" }),
+  workspaceLinkInfo: (relativePath: string) => call<{ relative_path: string; absolute_path: string; file_url: string; exists: boolean }>("workspace_link_info", { relativePath }),
+  screenNavigate: (x: number, y: number, click?: boolean) => call<string>("screen_navigate", { x, y, click: click ?? false }),
+  screen_screenshot: () => call<{ path: string; width: number; height: number }>("screen_screenshot"),
+  screen_ocr_current: () => call<string>("screen_ocr_current"),
+  chatReportGet: (sessionId: string) => call<import("./types").ChatReport>("chat_report_get", { sessionId }),
+  chatReportSaveFile: (sessionId: string) => call<string>("chat_report_save_file", { sessionId }),
+  indexFoldersList: () => call<import("./types").IndexFolderNode[]>("index_folders_list"),
+  indexEnsureFolderNote: (relativePath: string, label?: string) => call<string>("index_ensure_folder_note", { relativePath, label: label ?? null }),
   readWorkspaceFile: (relPath: string, path?: string | null) =>
     call<FilePreview>("read_workspace_file", { relPath, path: path ?? null }),
   readIonityFile: (path: string) => call<IonityFileView>("read_ionity_file", { path }),
@@ -191,8 +201,28 @@ export const api = {
   newChat: (projectId?: string | null) => call<ChatSession>("new_chat", { projectId: projectId ?? null }),
   selectChat: (sessionId: string) => call<ChatSession>("select_chat", { sessionId }),
   deleteChat: (sessionId: string) => call<ChatSession[]>("delete_chat", { sessionId }),
-  sendChat: (sessionId: string, message: string, mode: "answer" | "aedi" | "agent", useRag: boolean, approved?: boolean, attachments?: string[], sightText?: string | null) =>
-    call<SendChatResult>("send_chat", { sessionId, message, mode, useRag, approved: approved ?? false, attachments: attachments ?? [], sightText: sightText ?? null }),
+  sendChat: (
+    sessionId: string,
+    message: string,
+    mode: "answer" | "plan" | "prep" | "work" | "aedi" | "agent",
+    useRag: boolean,
+    approved?: boolean,
+    attachments?: string[],
+    sightText?: string | null,
+    effort?: "auto" | "low" | "medium" | "high" | "max",
+    horseMode?: boolean,
+  ) =>
+    call<SendChatResult>("send_chat", {
+      sessionId,
+      message,
+      mode,
+      useRag,
+      approved: approved ?? false,
+      attachments: attachments ?? [],
+      sightText: sightText ?? null,
+      effort: effort ?? "auto",
+      horseMode: horseMode ?? false,
+    }),
 
   // Chat projects and scheduled tasks
   listProjects: () => call<ChatProject[]>("list_projects"),

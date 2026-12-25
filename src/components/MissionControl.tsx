@@ -1,14 +1,20 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { listen } from "@tauri-apps/api/event";
+import { open } from "@tauri-apps/plugin-dialog";
 import {
+  Archive,
   CheckCircle2,
   CircleAlert,
+  Code2,
+  FileArchive,
+  FolderOpen,
   GitBranch,
   MessageSquare,
   Play,
   Rocket,
   Square,
   Trash2,
+  Unlock,
   Wrench,
   XCircle,
 } from "lucide-react";
@@ -34,6 +40,55 @@ export function MissionControl({
   const [mode, setMode] = useState<"agent" | "aedi" | "answer">("agent");
   const [useWorktree, setUseWorktree] = useState(false);
   const [spawning, setSpawning] = useState(false);
+  const [arcPath, setArcPath] = useState("");
+  const [arcFmt, setArcFmt] = useState<"zip" | "rar" | "tar.gz">("zip");
+  const [arcBusy, setArcBusy] = useState(false);
+  const [arcResult, setArcResult] = useState("");
+  const [decPath, setDecPath] = useState("");
+  const [decBusy, setDecBusy] = useState(false);
+  const [decResult, setDecResult] = useState("");
+  const [ocrOut, setOcrOut] = useState("");
+  const [shotPath, setShotPath] = useState("");
+
+  const makeArchive = async () => {
+    if (!arcPath.trim() || arcBusy) return;
+    setArcBusy(true);
+    try {
+      const res = await api.workspaceArchiveCreate(arcPath.trim(), arcFmt);
+      setArcResult(`${res.format.toUpperCase()} created → ${res.path} (${(res.bytes / 1024).toFixed(1)} KB)`);
+      toast("success", `Archive ${res.format.toUpperCase()} created.`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setArcBusy(false);
+    }
+  };
+
+  const runDecode = async () => {
+    if (!decPath.trim() || decBusy) return;
+    setDecBusy(true);
+    try {
+      const res = await api.workspaceDecodeFile(decPath.trim());
+      setDecResult(`[${res.kind}]${res.saved_path ? ` → ${res.saved_path}` : ""}\n${res.output}`);
+      toast("success", `Decoded (${res.kind}).`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setDecBusy(false);
+    }
+  };
+
+  const captureScreen = async () => {
+    try {
+      const s = await api.screen_screenshot();
+      setShotPath(s.path);
+      const txt = await api.screen_ocr_current().catch(() => "");
+      setOcrOut(txt.slice(0, 600));
+      toast("success", `Screen captured & OCR read (${s.width}×${s.height}).`);
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
 
   useEffect(() => {
     api.missionList()
@@ -147,6 +202,48 @@ export function MissionControl({
           </button>
         </div>
       </form>
+
+      <div className="grid-3 mb-16">
+        <div className="card card-pad col gap-8">
+          <div className="card-title"><span className="head-ico"><FileArchive size={13} /></span><span className="glare-head">ZIP / RAR / TAR.GZ</span></div>
+          <div className="row gap-6">
+            <input className="input grow mono" placeholder="Folder or file path in workspace…" value={arcPath} onChange={(e) => setArcPath(e.target.value)} />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { const p = await open({ multiple: false }); if (typeof p === "string") setArcPath(p); }}><FolderOpen size={12} /></button>
+          </div>
+          <div className="row gap-6">
+            <select className="select" value={arcFmt} onChange={(e) => setArcFmt(e.target.value as "zip" | "rar" | "tar.gz")}>
+              <option value="zip">.zip</option>
+              <option value="rar">.rar (or 7z fallback)</option>
+              <option value="tar.gz">.tar.gz</option>
+            </select>
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void makeArchive()} disabled={arcBusy || !arcPath.trim()}>
+              {arcBusy ? <Spinner /> : <Archive size={12} />} Create archive
+            </button>
+          </div>
+          {arcResult ? <div className="small muted mono" style={{ overflowWrap: "anywhere" }}>{arcResult}</div> : null}
+        </div>
+
+        <div className="card card-pad col gap-8">
+          <div className="card-title"><span className="head-ico"><Code2 size={13} /></span><span className="glare-head">Decode ZIP / Base64 / Hex / GZIP</span></div>
+          <div className="row gap-6">
+            <input className="input grow mono" placeholder="File to decode / extract…" value={decPath} onChange={(e) => setDecPath(e.target.value)} />
+            <button type="button" className="btn btn-secondary btn-sm" onClick={async () => { const p = await open({ multiple: false }); if (typeof p === "string") setDecPath(p); }}><FolderOpen size={12} /></button>
+          </div>
+          <button type="button" className="btn btn-primary btn-sm" onClick={() => void runDecode()} disabled={decBusy || !decPath.trim()}>
+            {decBusy ? <Spinner /> : <Unlock size={12} />} Decode / Extract
+          </button>
+          {decResult ? <pre className="preview-pre" style={{ maxHeight: 110 }}>{decResult}</pre> : null}
+        </div>
+
+        <div className="card card-pad col gap-8">
+          <div className="card-title"><span className="head-ico"><CheckCircle2 size={13} /></span><span className="glare-head">Screen Capture &amp; OCR</span></div>
+          <div className="row gap-6">
+            <button type="button" className="btn btn-primary btn-sm" onClick={() => void captureScreen()}>Capture screen + OCR</button>
+          </div>
+          {shotPath ? <div className="small mono muted" style={{ overflowWrap: "anywhere" }}>{shotPath}</div> : null}
+          {ocrOut ? <pre className="preview-pre" style={{ maxHeight: 90 }}>{ocrOut}</pre> : null}
+        </div>
+      </div>
 
       <div className="ws-grid">
         <div className="card card-pad col gap-6">
