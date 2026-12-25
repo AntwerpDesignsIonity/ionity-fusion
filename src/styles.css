@@ -5184,3 +5184,253 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 .sh-off { color: var(--brand); }
 .sh-bytes { color: var(--ink-2); }
 .sh-asc { color: var(--muted); }
+
+/* ==========================================================================
+   Antigravity-Class Capabilities: PTY Terminal, CodeMirror 6, Git Diff,
+   Structured Artifact Reviewer & Live @ Mention Popover
+   ========================================================================== */
+
+/* Interactive PTY Terminal (xterm.js) */
+.pty-shell {
+  display: flex;
+  flex-direction: column;
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #6366f1 24%, var(--line));
+  background: #071022;
+  margin-bottom: 10px;
+}
+.pty-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 5px 8px;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.95), rgba(30, 41, 74, 0.85));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+.pty-tabs { display: flex; align-items: center; gap: 4px; overflow-x: auto; min-width: 0; }
+.pty-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.pty-tab.active {
+  color: #f8fafc;
+  background: linear-gradient(135deg, rgba(37, 99, 235, 0.34), rgba(124, 58, 237, 0.28));
+  border-color: rgba(96, 165, 250, 0.38);
+}
+.pty-tab-x {
+  display: inline-grid;
+  place-items: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 4px;
+  opacity: 0.7;
+}
+.pty-tab-x:hover { opacity: 1; background: rgba(255, 255, 255, 0.12); }
+.pty-host { position: relative; height: 265px; padding: 6px; overflow: hidden; }
+.pty-pane { width: 100%; height: 100%; }
+
+/* Multi-tab CodeMirror 6 Editor + Inline AI */
+.editor-tabs {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  padding: 6px 8px 0;
+  border-bottom: 1px solid var(--line);
+  overflow-x: auto;
+  background: color-mix(in srgb, var(--surface-2) 65%, transparent);
+}
+.editor-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 190px;
+  padding: 6px 9px;
+  border-radius: 8px 8px 0 0;
+  border: 1px solid transparent;
+  border-bottom: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.editor-tab.active {
+  color: var(--ink);
+  background: var(--surface);
+  border-color: var(--line);
+}
+.editor-dirty {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #38bdf8;
+  flex: none;
+}
+.cm-shell { display: flex; flex-direction: column; gap: 8px; }
+.cm-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.cm-toolbar kbd {
+  font-size: 9.5px;
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: rgba(148, 163, 184, 0.16);
+  margin-left: 3px;
+}
+.cm-inline-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 12%, var(--surface)), color-mix(in srgb, #7c3aed 10%, var(--surface)));
+  border: 1px solid color-mix(in srgb, #6366f1 36%, var(--line));
+}
+.cm-proposal {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid color-mix(in srgb, #38bdf8 38%, var(--line));
+  background: var(--surface-2);
+}
+.cm-prop-del, .cm-prop-add {
+  margin: 4px 0 0;
+  padding: 7px 9px;
+  border-radius: 7px;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  white-space: pre-wrap;
+  max-height: 160px;
+  overflow: auto;
+}
+.cm-prop-del { background: rgba(239, 68, 68, 0.14); color: #fca5a5; }
+.cm-prop-add { background: rgba(16, 185, 129, 0.14); color: #6ee7b7; }
+.cm-host { border-radius: 10px; overflow: hidden; border: 1px solid var(--line); }
+
+/* Git Unified Diff Viewer */
+.git-diff-view {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.5;
+  max-height: 560px;
+  overflow: auto;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--surface-2);
+}
+.gd-line { display: grid; grid-template-columns: 42px 42px 18px 1fr; padding: 0 8px; white-space: pre; }
+.gd-ln { color: var(--muted-2); text-align: right; padding-right: 6px; user-select: none; opacity: 0.72; }
+.gd-sign { text-align: center; user-select: none; font-weight: 700; }
+.gd-code { overflow-x: visible; }
+.gd-add { background: rgba(16, 185, 129, 0.14); color: #34d399; }
+.gd-del { background: rgba(239, 68, 68, 0.14); color: #f87171; }
+.gd-hunk { background: rgba(59, 130, 246, 0.16); color: #60a5fa; font-weight: 600; }
+.gd-meta { color: var(--muted); }
+
+/* Structured Artifact Reviewer with Inline Line Comments */
+.artifact-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 980;
+  background: rgba(2, 6, 23, 0.68);
+  backdrop-filter: blur(8px);
+  display: grid;
+  place-items: center;
+  padding: 20px;
+}
+.artifact-sheet {
+  width: min(860px, 94vw);
+  max-height: 86vh;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  border: 1px solid color-mix(in srgb, #6366f1 32%, var(--line));
+  background: var(--surface);
+  box-shadow: 0 28px 64px -18px rgba(2, 6, 23, 0.8);
+  overflow: hidden;
+}
+.artifact-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid var(--line);
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 10%, var(--surface)), color-mix(in srgb, #7c3aed 8%, var(--surface)));
+}
+.artifact-body { flex: 1; overflow: auto; padding: 12px 14px; }
+.artifact-lines { display: flex; flex-direction: column; gap: 1px; font-family: var(--mono); font-size: 12px; }
+.art-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+.art-line:hover { background: color-mix(in srgb, #6366f1 10%, transparent); }
+.art-line.active { background: color-mix(in srgb, #2563eb 18%, transparent); }
+.art-line.commented { border-left: 2.5px solid #38bdf8; }
+.art-ln { width: 32px; text-align: right; color: var(--muted-2); font-size: 10.5px; flex: none; user-select: none; }
+.art-text { flex: 1; white-space: pre-wrap; word-break: break-word; color: var(--ink); }
+.art-add-btn { border: 0; background: transparent; color: var(--muted); opacity: 0; cursor: pointer; padding: 2px; }
+.art-line:hover .art-add-btn { opacity: 1; color: var(--brand); }
+.art-comment-chip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 3px 0 4px 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-family: var(--font);
+  font-size: 12px;
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 16%, var(--surface)), color-mix(in srgb, #06b6d4 12%, var(--surface)));
+  border: 1px solid color-mix(in srgb, #38bdf8 34%, var(--line));
+}
+.art-comment-box { display: flex; align-items: center; gap: 6px; margin: 4px 0 6px 44px; }
+
+/* Live @ Mention & #Symbol Popover in Chat Composer */
+.mention-popover {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: calc(100% + 6px);
+  max-height: 250px;
+  overflow: auto;
+  padding: 5px;
+  border-radius: 12px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, #6366f1 34%, var(--line));
+  box-shadow: 0 20px 44px -14px rgba(2, 6, 23, 0.65);
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mention-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+.mention-item.active, .mention-item:hover {
+  background: linear-gradient(90deg, color-mix(in srgb, #2563eb 18%, transparent), color-mix(in srgb, #7c3aed 14%, transparent));
+}
+.mention-ico { color: var(--brand); display: inline-grid; place-items: center; flex: none; }
+.mention-detail { color: var(--muted); font-size: 11px; margin-left: auto; max-width: 56%; }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
-import { BarChart3, CircleAlert, FolderOpen, PanelLeftOpen } from "lucide-react";
+import { BarChart3, CircleAlert, FolderOpen, GitBranch, PanelLeftOpen } from "lucide-react";
 import { api } from "./lib/api";
 import type { Bootstrap, Dashboard, IndexReport, ViewId } from "./lib/types";
 import { basename, truncate, workspaceLabel } from "./lib/format";
@@ -19,6 +19,8 @@ import { AediPage } from "./components/AediPage";
 import { ConnectionsHub } from "./components/Providers";
 import { SandboxPage } from "./components/SandboxPage";
 import { ScopePage } from "./components/ScopePage";
+import { MissionControl } from "./components/MissionControl";
+import { GitPanel } from "./components/GitPanel";
 import { SettingsHub } from "./components/SettingsPage";
 import { BrowserPage } from "./components/Browser";
 import { LegalModal, NoteViewer } from "./components/Modals";
@@ -62,7 +64,7 @@ export default function App() {
     if (saved === "vault" || saved === "legal") return "settings";
     return saved && VIEWS.includes(saved) ? saved : "home";
   });
-  const [workspaceTab, setWorkspaceTab] = useState<"stats" | "files" | "memory">(() => (localStorage.getItem("fusion.view") === "memory" ? "memory" : "stats"));
+  const [workspaceTab, setWorkspaceTab] = useState<"stats" | "files" | "git" | "memory">(() => (localStorage.getItem("fusion.view") === "memory" ? "memory" : "stats"));
   const [opening, setOpening] = useState(false);
   const [indexing, setIndexing] = useState(false);
   const [scanReport, setScanReport] = useState<IndexReport | null>(null);
@@ -472,6 +474,7 @@ export default function App() {
     if (view === "chat") return dashboard?.workspace ? `Chat · ${workspaceLabel(dashboard.workspace.name)}` : "Chat with AEDi";
     if (view === "browser") return "In-app Browser";
     if (view === "scope") return "Scope · Forensic Analysis";
+    if (view === "missions") return "Mission Control · Parallel Agents";
     return viewAccent(view);
   }, [bootstrap, dashboard, view]);
 
@@ -629,7 +632,8 @@ export default function App() {
               <div className="hub-topbar">
                 <div className="hub-tabs">
                   <button type="button" className={workspaceTab === "stats" ? "active" : ""} onClick={() => { setWorkspaceTab("stats"); localStorage.setItem("fusion.view", "workspace"); }}><BarChart3 size={14} /> Folders &amp; stats</button>
-                  <button type="button" className={workspaceTab === "files" ? "active" : ""} onClick={() => { setWorkspaceTab("files"); localStorage.setItem("fusion.view", "workspace"); }}><FolderOpen size={14} /> Files &amp; folder memory</button>
+                  <button type="button" className={workspaceTab === "files" ? "active" : ""} onClick={() => { setWorkspaceTab("files"); localStorage.setItem("fusion.view", "workspace"); }}><FolderOpen size={14} /> Files &amp; Code Editor</button>
+                  <button type="button" className={workspaceTab === "git" ? "active" : ""} onClick={() => { setWorkspaceTab("git"); localStorage.setItem("fusion.view", "workspace"); }}><GitBranch size={14} /> Git Diff &amp; Checkpoints</button>
                   <button type="button" className={workspaceTab === "memory" ? "active" : ""} onClick={() => { setWorkspaceTab("memory"); localStorage.setItem("fusion.view", "workspace"); }}><DatabaseIcon /> Memory &amp; RAG</button>
                 </div>
               </div>
@@ -658,6 +662,8 @@ export default function App() {
                   onOpenNote={setNotePath}
                   onRefresh={refreshAll}
                 />
+              ) : workspaceTab === "git" ? (
+                <GitPanel onRefresh={refreshAll} />
               ) : (
                 <Memory dashboard={dashboard} bootstrap={bootstrap} onRefresh={refreshAll} />
               )}
@@ -675,9 +681,11 @@ export default function App() {
               onRefresh={refreshAll}
             />
           ) : view === "browser" ? (
-            <BrowserPage onBack={() => navigate("chat")} onOpenConnections={() => navigate("connectors")} />
+            <BrowserPage onBack={() => navigate("chat")} onOpenConnections={() => navigate("connectors")} onAsk={ask} />
           ) : view === "aedi" ? (
             <AediPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={navigate} onOpenFolder={() => void chooseFolder()} />
+          ) : view === "missions" ? (
+            <MissionControl dashboard={dashboard} onAsk={ask} />
           ) : view === "connectors" ? (
             <ConnectionsHub bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} refreshTick={mcpTick} />
           ) : view === "scope" ? (

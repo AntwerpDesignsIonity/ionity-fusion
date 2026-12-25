@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
 import {
@@ -12,9 +13,12 @@ import {
   Database,
   Download,
   Eye,
+  FileText,
   FolderKanban,
   FolderOpen,
+  GitBranch,
   Globe,
+  Hash,
   KeyRound,
   MessageSquare,
   MessagesSquare,
@@ -29,6 +33,7 @@ import {
   Send,
   ShieldAlert,
   Sparkles,
+  Square,
   SquareTerminal,
   Terminal,
   ThumbsDown,
@@ -39,10 +44,11 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity } from "../lib/types";
+import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatStreamEvent, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity, TreeEntry, WorkspaceSymbol } from "../lib/types";
 import { basename, cls, formatTime, relativeTime, truncate, workspaceLabel } from "../lib/format";
 import { aediSightOcr, isImagePath } from "../lib/ocr";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
+import { ArtifactPanel } from "./ArtifactPanel";
 import { IonAedi, IonAgent, IonSandbox, IonSpark } from "./icons";
 import { Markdown, Modal, Spinner, useToast } from "./ui";
 
@@ -796,6 +802,135 @@ export function Chat({
   };
 
   const [dropActive, setDropActive] = useState(false);
+  const [streamText, setStreamText] = useState("");
+  const [streamTools, setStreamTools] = useState<ToolActivity[]>([]);
+  const [streamStatus, setStreamStatus] = useState("");
+  const [artifactMsg, setArtifactMsg] = useState<ChatMessage | null>(null);
+
+  // Live @ mention & symbol autocomplete state
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null);
+  const [mentionFiles, setMentionFiles] = useState<TreeEntry[]>([]);
+  const [mentionSymbols, setMentionSymbols] = useState<WorkspaceSymbol[]>([]);
+  const [mentionIdx, setMentionIdx] = useState(0);
+
+  // Subscribe to real-time token + tool telemetry stream from the Rust OpenCode runner.
+  useEffect(() => {
+    if (typeof window === "undefined" || !("__TAURI_INTERNALS__" in window)) return;
+    let unlisten: (() => void) | null = null;
+    listen<ChatStreamEvent>("chat-stream", (ev) => {
+      const p = ev.payload;
+      if (active?.id && p.session_id !== active.id) return;
+      if (p.kind === "status" && p.text) {
+        setStreamStatus(p.text);
+      } else if (p.kind === "text" && p.text) {
+        setStreamText((prev) => (prev ? `${prev}\n\n${p.text}` : p.text!));
+      } else if (p.kind === "tool" && p.tool) {
+        setStreamTools((prev) => {
+          const idx = prev.findIndex((t) => t.id === p.tool!.id);
+          return idx === -1 ? [...prev, p.tool!] : prev.map((t, i) => (i === idx ? p.tool! : t));
+        });
+      } else if (p.kind === "done" || p.kind === "cancelled" || p.kind === "error") {
+        setStreamStatus("");
+      }
+    }).then((fn) => { unlisten = fn; }).catch(() => {});
+    return () => { if (unlisten) unlisten(); };
+  }, [active?.id]);
+
+  // Reset streaming buffer whenever a new send starts or finishes.
+  useEffect(() => {
+    if (!sending) {
+      setStreamText("");
+      setStreamTools([]);
+      setStreamStatus("");
+    }
+  }, [sending]);
+
+  // Cache workspace file tree for fast @file autocomplete.
+  useEffect(() => {
+    if (!workspace?.path) { setMentionFiles([]); return; }
+    api.workspaceTree(workspace.path)
+      .then((entries) => setMentionFiles(entries.filter((e) => !e.is_dir)))
+      .catch(() => setMentionFiles([]));
+  }, [workspace?.path]);
+
+  // Load code symbols when user types @#...
+  useEffect(() => {
+    if (mentionQuery === null || !workspace?.path) { setMentionSymbols([]); return; }
+    const symQ = mentionQuery.startsWith("#") ? mentionQuery.slice(1) : mentionQuery;
+    if (symQ.length < 1 && !mentionQuery.startsWith("#")) { setMentionSymbols([]); return; }
+    let cancelled = false;
+    api.workspaceSymbols(symQ, 12)
+      .then((syms) => { if (!cancelled) setMentionSymbols(syms); })
+      .catch(() => { if (!cancelled) setMentionSymbols([]); });
+    return () => { cancelled = true; };
+  }, [mentionQuery, workspace?.path]);
+
+  type MentionOption = { id: string; kind: "special" | "file" | "symbol"; label: string; detail: string; value: string };
+  const mentionOptions = useMemo<MentionOption[]>(() => {
+    if (mentionQuery === null) return [];
+    const q = mentionQuery.toLowerCase();
+    const out: MentionOption[] = [];
+    const specials: MentionOption[] = [
+      { id: "sp-git", kind: "special", label: "@git", detail: "Inject live Git status & modified files", value: "@git" },
+      { id: "sp-term", kind: "special", label: "@terminal", detail: "Inject recent live PTY terminal output", value: "@terminal" },
+      { id: "sp-folder", kind: "special", label: "@folder", detail: `Active folder: ${workspace ? workspaceLabel(workspace.name) : "none"}`, value: "@folder" },
+    ];
+    for (const sp of specials) {
+      if (!q || sp.label.slice(1).includes(q)) out.push(sp);
+    }
+    if (!q.startsWith("#")) {
+      for (const f of mentionFiles) {
+        if (!q || f.relative_path.toLowerCase().includes(q) || f.name.toLowerCase().includes(q)) {
+          out.push({ id: `f-${f.relative_path}`, kind: "file", label: f.name, detail: f.relative_path, value: f.relative_path });
+          if (out.length >= 10) break;
+        }
+      }
+    }
+    for (const sym of mentionSymbols) {
+      out.push({ id: `s-${sym.path}:${sym.line}:${sym.name}`, kind: "symbol", label: `#${sym.name}`, detail: `${sym.kind} · ${sym.path}:${sym.line}`, value: `${sym.path}:${sym.line} (${sym.kind} ${sym.name})` });
+      if (out.length >= 14) break;
+    }
+    return out;
+  }, [mentionQuery, mentionFiles, mentionSymbols, workspace]);
+
+  const applyMention = async (opt: MentionOption) => {
+    const cleaned = message.replace(/@[^\s@]*$/, "");
+    setMentionQuery(null);
+    setMentionIdx(0);
+    if (opt.kind === "file" && workspace?.path) {
+      const sep = workspace.path.includes("\\") ? "\\" : "/";
+      const full = `${workspace.path}${sep}${opt.value.replace(/\//g, sep)}`;
+      setAttachments((prev) => [...new Set([...prev, full])]);
+      setMessage(`${cleaned}@${opt.value} `);
+      toast("info", `Attached ${opt.label} via @mention.`);
+    } else if (opt.value === "@git") {
+      try {
+        const st = await api.gitStatusSummary();
+        const files = st.files.slice(0, 12).map((f) => `${f.status} ${f.path} (+${f.additions}/-${f.deletions})`).join(", ");
+        setMessage(`${cleaned}[@git: ${st.raw_summary}${files ? ` — ${files}` : ""}] `);
+      } catch {
+        setMessage(`${cleaned}@git `);
+      }
+    } else if (opt.value === "@terminal") {
+      try {
+        const out = await api.ptyRecentOutput(null, 1500);
+        setMessage(`${cleaned}[@terminal output:\n${out.trim() || "(terminal empty)"}\n] `);
+      } catch {
+        setMessage(`${cleaned}@terminal `);
+      }
+    } else if (opt.value === "@folder") {
+      setMessage(`${cleaned}[@folder: ${workspace ? `${workspaceLabel(workspace.name)} (${workspace.path})` : "no folder open"}] `);
+    } else {
+      setMessage(`${cleaned}@${opt.value} `);
+    }
+    window.setTimeout(() => { inputRef.current?.focus(); resizeInput(); }, 30);
+  };
+
+  const stopActiveTurn = async () => {
+    if (!active?.id) return;
+    await api.cancelChatTurn(active.id).catch(() => {});
+    toast("info", "Stopping active turn…");
+  };
 
   // Native OS drag-and-drop: drop files anywhere on Chat to attach them to this turn.
   useEffect(() => {
@@ -958,6 +1093,14 @@ export function Chat({
               onClick={() => handoffTo(msg.mode === "answer" ? "agent" : "answer")}
             >
               <ArrowRightLeft size={12} /> {msg.mode === "answer" ? "Hand off to Agent" : "Hand off to Main AI"}
+            </button>
+            <button
+              type="button"
+              className="feedback-btn"
+              title="Open Structured Artifact Reviewer (inline comments + Approve & Execute)"
+              onClick={() => setArtifactMsg(msg)}
+            >
+              <FileText size={12} /> Review Artifact
             </button>
             <button
               type="button"
@@ -1231,9 +1374,21 @@ export function Chat({
                   <div className="cm-bubble">
                     <div className="typing">
                       <span className="typing-dots"><i /><i /><i /></span>
-                      {pendingMode === "agent" ? "Agent is working in your workspace…" : pendingMode === "aedi" ? "AEDi is working in your workspace…" : useRag ? "Reading your workspace and thinking…" : "Thinking…"}
+                      {streamStatus || (pendingMode === "agent" ? "Agent is working in your workspace…" : pendingMode === "aedi" ? "AEDi is working in your workspace…" : useRag ? "Reading your workspace and thinking…" : "Thinking…")}
                       {elapsed > 0 ? <span className="typing-elapsed">· {elapsed}s</span> : null}
                     </div>
+                    {streamTools.length > 0 ? (
+                      <div className="tool-chips mt-8">
+                        {streamTools.map((t) => (
+                          <span key={t.id} className="tool-chip" title={t.summary}>
+                            <Wrench size={11} /> {t.tool}: {truncate(t.summary, 42)}
+                          </span>
+                        ))}
+                      </div>
+                    ) : null}
+                    {streamText ? (
+                      <div className="mt-8"><Markdown content={streamText} /></div>
+                    ) : null}
                   </div>
                 </div>
               </div>
@@ -1304,7 +1459,25 @@ export function Chat({
 
         <div className="chat-composer-wrap">
           <div className="chat-composer-inner">
-            <div className="composer-box">
+            <div className="composer-box" style={{ position: "relative" }}>
+              {mentionQuery !== null && mentionOptions.length > 0 ? (
+                <div className="mention-popover" role="listbox" aria-label="Context mentions">
+                  {mentionOptions.map((opt, idx) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      className={cls("mention-item", idx === mentionIdx && "active")}
+                      onMouseDown={(e) => { e.preventDefault(); void applyMention(opt); }}
+                    >
+                      <span className="mention-ico">
+                        {opt.kind === "special" ? (opt.value === "@git" ? <GitBranch size={12} /> : opt.value === "@terminal" ? <SquareTerminal size={12} /> : <FolderOpen size={12} />) : opt.kind === "symbol" ? <Hash size={12} /> : <FileText size={12} />}
+                      </span>
+                      <b>{opt.label}</b>
+                      <span className="mention-detail ellipsis">{opt.detail}</span>
+                    </button>
+                  ))}
+                </div>
+              ) : null}
               {attachments.length > 0 ? (
                 <div className="composer-attachments">
                   {attachments.map((path) => (
@@ -1319,8 +1492,23 @@ export function Chat({
               <textarea
                 ref={inputRef}
                 value={message}
-                onChange={(e) => { setMessage(e.target.value); resizeInput(); }}
-                onKeyDown={onKeyDown}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setMessage(val);
+                  const m = val.match(/(?:^|\s)@([^\s@]*)$/);
+                  setMentionQuery(m ? m[1] : null);
+                  setMentionIdx(0);
+                  resizeInput();
+                }}
+                onKeyDown={(e) => {
+                  if (mentionQuery !== null && mentionOptions.length > 0) {
+                    if (e.key === "ArrowDown") { e.preventDefault(); setMentionIdx((i) => (i + 1) % mentionOptions.length); return; }
+                    if (e.key === "ArrowUp") { e.preventDefault(); setMentionIdx((i) => (i - 1 + mentionOptions.length) % mentionOptions.length); return; }
+                    if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); void applyMention(mentionOptions[mentionIdx] ?? mentionOptions[0]); return; }
+                    if (e.key === "Escape") { e.preventDefault(); setMentionQuery(null); return; }
+                  }
+                  onKeyDown(e);
+                }}
                 onPaste={(e) => void onPaste(e)}
                 placeholder={
                   mode === "agent"
@@ -1375,13 +1563,19 @@ export function Chat({
                 {bootstrap.settings.aedi_sight_enabled ? <span className="badge badge-blue" title="AEDi Sight local OCR is on: attached images are read on this PC to guide the AI">AEDi Sight OCR on</span> : null}
                 {mode !== "answer" && bootstrap.settings.auto_approve_agent ? <span className="badge badge-amber">Tools auto-approved</span> : null}
                 <span className="grow" />
-                <button type="button" className="btn btn-primary btn-sm" onClick={() => void send()} disabled={sending || !message.trim() || loading}>
-                  {sending ? <span className="spinner" /> : <Send size={14} />} Send
-                </button>
+                {sending ? (
+                  <button type="button" className="btn btn-sm" style={{ background: "var(--red)", color: "#fff", borderColor: "transparent" }} onClick={() => void stopActiveTurn()} title="Stop current turn immediately">
+                    <Square size={12} /> Stop
+                  </button>
+                ) : (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={() => void send()} disabled={sending || !message.trim() || loading}>
+                    <Send size={14} /> Send
+                  </button>
+                )}
               </div>
             </div>
             <div className="composer-hint">
-              <span>Enter to send &middot; Shift+Enter for a new line &middot; Attach or paste up to 8 files</span>
+              <span>Type @ for files, #symbols, @git or @terminal &middot; Enter to send &middot; Drop or paste files</span>
               <span>AI can make mistakes &mdash; verify important details.</span>
             </div>
           </div>
@@ -1446,6 +1640,15 @@ export function Chat({
             <p className="small muted" style={{ margin: 0 }}>Instructions are prepended to every conversation and scheduled task in this project. Chats remain encrypted in your vault.</p>
           </form>
         </Modal>
+      ) : null}
+
+      {artifactMsg ? (
+        <ArtifactPanel
+          message={artifactMsg}
+          onClose={() => setArtifactMsg(null)}
+          onApprovePlan={(text) => { setMode("agent"); void send(text); }}
+          onSendComments={(feedbackPrompt) => void send(feedbackPrompt)}
+        />
       ) : null}
     </div>
   );

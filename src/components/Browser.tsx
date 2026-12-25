@@ -1,19 +1,25 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   ArrowLeft,
+  Bot,
+  Camera,
   CheckCircle2,
   CircleAlert,
   Cookie,
   ExternalLink,
   Globe,
   KeyRound,
+  Play,
   Plug,
+  Plus,
+  Send,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Zap,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { McpInstance, McpTemplate } from "../lib/types";
+import type { BrowserAction, BrowserAgentResult, McpInstance, McpTemplate } from "../lib/types";
 import { cls } from "../lib/format";
 import { Modal, Spinner, useToast } from "./ui";
 
@@ -67,12 +73,18 @@ const APP_GROUPS: BrowserGroup[] = [
 export function BrowserPage({
   onBack,
   onOpenConnections,
+  onAsk,
 }: {
   onBack: () => void;
   onOpenConnections: () => void;
+  onAsk?: (prompt: string) => void;
 }) {
   const toast = useToast();
   const [url, setUrl] = useState("https://www.canva.com/");
+  const [agentUrl, setAgentUrl] = useState("https://ai.ionity.co.za");
+  const [agentActions, setAgentActions] = useState<BrowserAction[]>([]);
+  const [agentBusy, setAgentBusy] = useState(false);
+  const [agentResult, setAgentResult] = useState<BrowserAgentResult | null>(null);
   const [opening, setOpening] = useState<string>("");
   const [lastOpened, setLastOpened] = useState<{ name: string; url: string } | null>(null);
   const [error, setError] = useState("");
@@ -337,6 +349,127 @@ export function BrowserPage({
           <div className="browser-opened">
             <CheckCircle2 size={15} />
             <span><b>{lastOpened.name}</b> opened in its own window inside Fusion. Sign in there; close the window when done — you can reopen it from here at any time.</span>
+          </div>
+        ) : null}
+      </div>
+
+      <div className="card card-pad mb-16 col gap-10">
+        <div className="row-between">
+          <div className="card-title"><span className="head-ico"><Bot size={13} /></span><span className="glare-head">Autonomous Browser Subagent (DOM + Visual Verification)</span></div>
+          {agentResult ? <span className={cls("badge", agentResult.ok ? "badge-green" : "badge-amber")}>{agentResult.ok ? "Verified clean" : `${agentResult.console_errors.length + agentResult.network_errors.length} issue(s)`}</span> : null}
+        </div>
+        <div className="row wrap gap-8">
+          <input
+            className="input grow"
+            value={agentUrl}
+            onChange={(e) => setAgentUrl(e.target.value)}
+            placeholder="https://ai.ionity.co.za or http://localhost:1420"
+            spellCheck={false}
+          />
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setAgentActions((p) => [...p, { kind: "click", selector: "button", value: "" }])}
+          >
+            <Plus size={13} /> Add DOM step
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            disabled={agentBusy || !agentUrl.trim()}
+            onClick={async () => {
+              setAgentBusy(true);
+              try {
+                const res = await api.browserAgentRun(agentUrl, agentActions);
+                setAgentResult(res);
+                toast("success", `Browser Subagent captured ${res.title || res.final_url}`);
+              } catch (err) {
+                toast("error", err instanceof Error ? err.message : String(err));
+              } finally {
+                setAgentBusy(false);
+              }
+            }}
+          >
+            {agentBusy ? <Spinner /> : <Play size={13} />} Run Subagent
+          </button>
+        </div>
+
+        {agentActions.length > 0 ? (
+          <div className="col gap-6">
+            {agentActions.map((act, idx) => (
+              <div key={idx} className="row wrap gap-6">
+                <select
+                  className="select"
+                  style={{ width: 105 }}
+                  value={act.kind}
+                  onChange={(e) => setAgentActions((p) => p.map((x, i) => (i === idx ? { ...x, kind: e.target.value as BrowserAction["kind"] } : x)))}
+                >
+                  <option value="click">click</option>
+                  <option value="fill">fill</option>
+                  <option value="press">press</option>
+                  <option value="wait">wait (ms)</option>
+                  <option value="eval">eval JS</option>
+                </select>
+                {(act.kind === "click" || act.kind === "fill") ? (
+                  <input
+                    className="input mono"
+                    style={{ width: 200 }}
+                    placeholder="CSS selector, e.g. button.submit"
+                    value={act.selector ?? ""}
+                    onChange={(e) => setAgentActions((p) => p.map((x, i) => (i === idx ? { ...x, selector: e.target.value } : x)))}
+                  />
+                ) : null}
+                {act.kind !== "click" ? (
+                  <input
+                    className="input grow mono"
+                    placeholder={act.kind === "wait" ? "1000" : act.kind === "eval" ? "document.title" : "value…"}
+                    value={act.value ?? ""}
+                    onChange={(e) => setAgentActions((p) => p.map((x, i) => (i === idx ? { ...x, value: e.target.value } : x)))}
+                  />
+                ) : null}
+                <button type="button" className="icon-btn danger" onClick={() => setAgentActions((p) => p.filter((_, i) => i !== idx))}><Trash2 size={13} /></button>
+              </div>
+            ))}
+          </div>
+        ) : null}
+
+        {agentResult ? (
+          <div className="split-main mt-8">
+            <div className="col gap-8">
+              <div className="row wrap gap-6">
+                <span className="badge badge-blue">{agentResult.title || "Untitled page"}</span>
+                <span className={cls("badge", agentResult.console_errors.length ? "badge-red" : "badge-green")}>{agentResult.console_errors.length} console errors</span>
+                <span className={cls("badge", agentResult.network_errors.length ? "badge-amber" : "badge-green")}>{agentResult.network_errors.length} network issues</span>
+              </div>
+              {agentResult.steps_log.length ? (
+                <div className="tool-chips">
+                  {agentResult.steps_log.map((s, i) => <span key={i} className="tool-chip">{s}</span>)}
+                </div>
+              ) : null}
+              {agentResult.console_errors.length ? (
+                <div className="banner error" style={{ fontSize: 11.5 }}><CircleAlert size={13} /> <span>{agentResult.console_errors.slice(0, 3).join(" · ")}</span></div>
+              ) : null}
+              {agentResult.network_errors.length ? (
+                <div className="banner warn" style={{ fontSize: 11.5 }}><CircleAlert size={13} /> <span>{agentResult.network_errors.slice(0, 3).join(" · ")}</span></div>
+              ) : null}
+              <div className="row gap-8">
+                {onAsk ? (
+                  <button
+                    type="button"
+                    className="btn btn-soft btn-sm"
+                    onClick={() => onAsk(`Review this Browser Subagent visual verification for ${agentResult.final_url} ("${agentResult.title}"):\n- Console errors (${agentResult.console_errors.length}): ${agentResult.console_errors.join("; ") || "none"}\n- Network errors (${agentResult.network_errors.length}): ${agentResult.network_errors.join("; ") || "none"}\n- Screenshot saved at: ${agentResult.screenshot_path ?? "n/a"}\n- Visible text excerpt: ${agentResult.text_preview.slice(0, 600)}`)}
+                  >
+                    <Send size={12} /> Send proof to AEDi
+                  </button>
+                ) : null}
+              </div>
+            </div>
+            {agentResult.screenshot_data_url ? (
+              <div style={{ borderRadius: 10, overflow: "hidden", border: "1px solid var(--line)" }}>
+                <img src={agentResult.screenshot_data_url} alt="Browser subagent proof" style={{ width: "100%", display: "block" }} />
+                {agentResult.screenshot_path ? <div className="small muted mono" style={{ padding: "4px 8px" }}><Camera size={11} /> {agentResult.screenshot_path}</div> : null}
+              </div>
+            ) : null}
           </div>
         ) : null}
       </div>

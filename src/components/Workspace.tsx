@@ -25,6 +25,7 @@ import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, FilePreview, IndexReport, NoteView, TreeEntry, WorkspaceSummary } from "../lib/types";
 import { cls, formatBytes, formatDuration, formatShortDate, relativeTime, truncate, workspaceLabel } from "../lib/format";
 import { Modal, Spinner, useToast } from "./ui";
+import { CodeEditor } from "./CodeEditor";
 
 export function Workspace({
   dashboard,
@@ -73,6 +74,18 @@ export function Workspace({
   const [treeReload, setTreeReload] = useState(0);
   const [editing, setEditing] = useState(false);
   const [editDraft, setEditDraft] = useState("");
+  const [openTabs, setOpenTabs] = useState<Array<{ entry: TreeEntry; content: string; savedContent: string }>>([]);
+
+  const activeTab = openTabs.find((t) => t.entry.relative_path === selected?.relative_path) ?? null;
+
+  useEffect(() => {
+    if (!selected || selected.is_dir || selected.is_ionity_note || !preview) return;
+    setOpenTabs((prev) => {
+      if (prev.some((t) => t.entry.relative_path === selected.relative_path)) return prev;
+      return [...prev.slice(-7), { entry: selected, content: preview.content, savedContent: preview.content }];
+    });
+    setEditDraft(preview.content);
+  }, [selected?.relative_path, preview?.content]);
 
   const wsPath = workspace?.path ?? "";
   const wsKey = `${wsPath}|${workspace?.last_indexed ?? ""}|${workspace?.files_indexed ?? 0}|${workspace?.note?.total_entries ?? 0}|${treeReload}`;
@@ -205,10 +218,12 @@ export function Workspace({
 
   const saveEditedFile = async () => {
     if (!selected || selected.is_dir) return;
+    const textToSave = activeTab ? activeTab.content : editDraft;
     setFsBusy(true);
     try {
-      await api.workspaceCreateFile(selected.relative_path, editDraft);
-      setPreview((prev) => (prev ? { ...prev, content: editDraft, lines: editDraft.split(/\r?\n/).length, size: editDraft.length, truncated: false } : prev));
+      await api.workspaceCreateFile(selected.relative_path, textToSave);
+      setPreview((prev) => (prev ? { ...prev, content: textToSave, lines: textToSave.split(/\r?\n/).length, size: textToSave.length, truncated: false } : prev));
+      setOpenTabs((prev) => prev.map((t) => (t.entry.relative_path === selected.relative_path ? { ...t, savedContent: textToSave } : t)));
       setEditing(false);
       toast("success", `Saved ${selected.name}`);
       setTreeReload((n) => n + 1);
@@ -415,6 +430,40 @@ export function Workspace({
         </div>
 
         <div className="card preview-card">
+          {openTabs.length > 0 ? (
+            <div className="editor-tabs">
+              {openTabs.map((tab) => {
+                const isAct = tab.entry.relative_path === selected?.relative_path;
+                const dirty = tab.content !== tab.savedContent;
+                return (
+                  <button
+                    key={tab.entry.relative_path}
+                    type="button"
+                    className={cls("editor-tab", isAct && "active")}
+                    onClick={() => void selectEntry(tab.entry)}
+                    title={tab.entry.relative_path}
+                  >
+                    <span className="ellipsis">{tab.entry.name}</span>
+                    {dirty ? <span className="editor-dirty" title="Unsaved changes" /> : null}
+                    <span
+                      className="pty-tab-x"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setOpenTabs((prev) => {
+                          const next = prev.filter((x) => x.entry.relative_path !== tab.entry.relative_path);
+                          if (isAct && next[0]) void selectEntry(next[0].entry);
+                          else if (isAct) { setSelected(null); setPreview(null); }
+                          return next;
+                        });
+                      }}
+                    >
+                      <X size={11} />
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
           <div className="preview-head">
             <div className="grow">
               <div className="card-title">
@@ -426,18 +475,15 @@ export function Workspace({
             {selected && !selected.is_dir ? (
               <div className="row gap-6" style={{ flex: "none", alignItems: "center" }}>
                 {preview && !selected.is_ionity_note ? (
-                  editing ? (
-                    <>
-                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void saveEditedFile()} disabled={fsBusy} title="Save changes (Ctrl+S)">
-                        <Save size={13} /> Save
-                      </button>
-                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
-                    </>
-                  ) : (
-                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditDraft(preview.content); setEditing(true); }} title="Edit file inline">
-                      <Pencil size={13} /> Edit
-                    </button>
-                  )
+                  <button
+                    type="button"
+                    className={cls("btn btn-sm", activeTab && activeTab.content !== activeTab.savedContent ? "btn-primary" : "btn-secondary")}
+                    onClick={() => void saveEditedFile()}
+                    disabled={fsBusy}
+                    title="Save file (Ctrl+S)"
+                  >
+                    <Save size={13} /> {activeTab && activeTab.content !== activeTab.savedContent ? "Save*" : "Save"}
+                  </button>
                 ) : null}
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => void downloadSelected()} title="Save a copy of this file">
                   <Download size={13} /> Download
@@ -471,14 +517,15 @@ export function Workspace({
                   {preview.truncated ? <span className="badge badge-amber">Truncated preview</span> : null}
                   {selected.is_skill ? <span className="badge badge-violet">Agent instruction</span> : null}
                 </div>
-                {editing ? (
-                  <textarea
-                    className="textarea mono"
-                    rows={18}
-                    value={editDraft}
-                    onChange={(e) => setEditDraft(e.target.value)}
-                    onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void saveEditedFile(); } }}
-                    style={{ width: "100%", minHeight: 360 }}
+                {!selected.is_ionity_note ? (
+                  <CodeEditor
+                    filePath={selected.relative_path}
+                    value={activeTab ? activeTab.content : preview.content}
+                    onChange={(next) => {
+                      setEditDraft(next);
+                      setOpenTabs((prev) => prev.map((t) => (t.entry.relative_path === selected.relative_path ? { ...t, content: next } : t)));
+                    }}
+                    onSave={() => void saveEditedFile()}
                   />
                 ) : (
                   <pre className="preview-pre">{preview.content}</pre>

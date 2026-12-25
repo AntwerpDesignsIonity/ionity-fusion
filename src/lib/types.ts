@@ -11,7 +11,8 @@ export type ViewId =
   | "aedi"
   | "browser"
   | "sandbox"
-  | "scope";
+  | "scope"
+  | "missions";
 
 export interface GeoInfo {
   status: string;
@@ -818,6 +819,104 @@ export interface ScopeDiff {
   removed_iocs: string[];
   added_strings: string[];
   removed_strings: string[];
+}
+
+export interface PtyInfo {
+  id: string;
+  title: string;
+  cwd: string;
+  created_at: string;
+}
+
+export interface GitChangedFile {
+  path: string;
+  status: string;
+  staged: boolean;
+  additions: number;
+  deletions: number;
+}
+
+export interface GitStatusSummary {
+  is_repo: boolean;
+  branch: string;
+  clean: boolean;
+  files: GitChangedFile[];
+  raw_summary: string;
+}
+
+export interface DiffLine {
+  kind: "hunk" | "add" | "del" | "ctx" | "meta" | string;
+  old_line: number | null;
+  new_line: number | null;
+  text: string;
+}
+
+export interface GitFileDiff {
+  path: string;
+  raw: string;
+  lines: DiffLine[];
+  additions: number;
+  deletions: number;
+}
+
+export interface CheckpointRecord {
+  id: string;
+  label: string;
+  created_at: string;
+  workspace_path: string;
+  file_count: number;
+  kind: string;
+}
+
+export interface MissionRecord {
+  id: string;
+  title: string;
+  prompt: string;
+  mode: string;
+  status: "running" | "completed" | "failed" | "cancelled" | string;
+  workspace_path: string;
+  worktree_path: string | null;
+  branch: string | null;
+  created_at: string;
+  finished_at: string | null;
+  output: string;
+  error: string | null;
+  tools: ToolActivity[];
+}
+
+export interface BrowserAction {
+  kind: "click" | "fill" | "press" | "wait" | "eval";
+  selector?: string;
+  value?: string;
+}
+
+export interface BrowserAgentResult {
+  id: string;
+  url: string;
+  final_url: string;
+  title: string;
+  text_preview: string;
+  console_errors: string[];
+  network_errors: string[];
+  steps_log: string[];
+  screenshot_path: string | null;
+  screenshot_data_url: string | null;
+  ok: boolean;
+  ran_at: string;
+}
+
+export interface WorkspaceSymbol {
+  name: string;
+  kind: string;
+  path: string;
+  line: number;
+}
+
+export interface ChatStreamEvent {
+  session_id: string;
+  kind: "status" | "text" | "tool" | "done" | "cancelled" | "error" | string;
+  text: string | null;
+  tool: ToolActivity | null;
 }
 
 export interface PathWeight {

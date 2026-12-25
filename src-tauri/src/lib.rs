@@ -1,13 +1,16 @@
 mod aedi;
 mod ai;
 mod bridge;
+mod browser_agent;
 mod cloud;
 mod crypto;
 mod device_key;
 mod envscan;
+mod gitops;
 mod indexer;
 mod ionity_index;
 mod mcp;
+mod missions;
 mod ml;
 mod cliproviders;
 mod sandbox;
@@ -19,6 +22,7 @@ mod rag;
 mod scope;
 mod skills;
 mod state;
+mod terminal;
 mod util;
 
 use crate::models::*;
@@ -1895,8 +1899,122 @@ fn save_local_note_file(root: &Path, hint: Option<&str>, content: &str) -> Resul
     Ok(target)
 }
 
+#[derive(Debug, Clone, Serialize)]
+struct WorkspaceSymbol {
+    name: String,
+    kind: String,
+    path: String,
+    line: usize,
+}
+
 #[tauri::command]
-async fn send_chat(state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>, attachments: Option<Vec<String>>, sight_text: Option<String>) -> Result<SendChatResult, String> {
+fn workspace_symbols(state: State<'_, AppState>, query: String, limit: Option<usize>) -> Result<Vec<WorkspaceSymbol>, String> {
+    let root = active_or_given(&state, None)?;
+    let q = query.trim().to_ascii_lowercase();
+    let max_items = limit.unwrap_or(28).clamp(5, 80);
+    let sym_re = regex::Regex::new(r"(?m)^\s*(?:export\s+)?(?:default\s+)?(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(fn|struct|enum|trait|interface|type|class|function|const|def)\s+([A-Za-z_][A-Za-z0-9_]*)").unwrap();
+    let mut results = Vec::new();
+    for entry in WalkDir::new(&root)
+        .max_depth(8)
+        .into_iter()
+        .filter_entry(|e| {
+            if e.depth() == 0 { return true; }
+            if e.file_type().is_dir() {
+                let n = e.file_name().to_string_lossy();
+                return !util::is_ignored_dir(&n);
+            }
+            true
+        })
+        .flatten()
+    {
+        if !entry.file_type().is_file() { continue; }
+        let ext = entry.path().extension().and_then(|s| s.to_str()).unwrap_or("").to_ascii_lowercase();
+        if !matches!(ext.as_str(), "ts" | "tsx" | "js" | "jsx" | "rs" | "py" | "go" | "cs" | "java" | "cpp" | "c" | "h") {
+            continue;
+        }
+        if entry.metadata().map(|m| m.len()).unwrap_or(0) > 256 * 1024 { continue; }
+        let Ok(content) = fs::read_to_string(entry.path()) else { continue };
+        let rel = entry.path().strip_prefix(&root).unwrap_or(entry.path()).to_string_lossy().replace('\\', "/");
+        for (idx, line) in content.lines().enumerate() {
+            if let Some(cap) = sym_re.captures(line) {
+                let kind = cap.get(1).map(|m| m.as_str()).unwrap_or("symbol");
+                let name = cap.get(2).map(|m| m.as_str()).unwrap_or("");
+                if name.len() < 2 { continue; }
+                if !q.is_empty() && !name.to_ascii_lowercase().contains(&q) && !rel.to_ascii_lowercase().contains(&q) {
+                    continue;
+                }
+                results.push(WorkspaceSymbol {
+                    name: name.to_string(),
+                    kind: kind.to_string(),
+                    path: rel.clone(),
+                    line: idx + 1,
+                });
+                if results.len() >= max_items {
+                    return Ok(results);
+                }
+            }
+        }
+    }
+    Ok(results)
+}
+
+#[tauri::command]
+fn cancel_chat_turn(app: tauri::AppHandle, session_id: String) -> Result<bool, String> {
+    use tauri::Emitter;
+    let killed = opencode::cancel_active_chat(&session_id);
+    let _ = app.emit(
+        "chat-stream",
+        opencode::ChatStreamEvent {
+            session_id,
+            kind: "cancelled".into(),
+            text: Some("Turn stopped by user.".into()),
+            tool: None,
+        },
+    );
+    Ok(killed)
+}
+
+#[tauri::command]
+async fn inline_ai_assist(
+    state: State<'_, AppState>,
+    file_path: String,
+    selection: String,
+    prefix: String,
+    suffix: String,
+    instruction: String,
+) -> Result<String, String> {
+    let settings = state.load_settings();
+    let resolved = state
+        .vault_read(|v| Ok(providers::resolve_role(v, &settings, "orchestrator")))
+        .map_err(|e| e.to_string())?;
+    let task = if instruction.trim().is_empty() {
+        "Complete the code at the cursor concisely. Return ONLY the replacement or continuation code with no markdown fences and no explanation."
+    } else {
+        "Apply the user's instruction to the selected code. Return ONLY the updated code for that selection with no markdown code fences and no commentary."
+    };
+    let prompt = format!(
+        "{task}\n\nFile: {file_path}\nInstruction: {}\n\nCODE BEFORE CURSOR:\n{}\n\nSELECTED CODE:\n{}\n\nCODE AFTER CURSOR:\n{}",
+        instruction.trim(),
+        truncate_chars(&prefix, 2200),
+        truncate_chars(&selection, 3200),
+        truncate_chars(&suffix, 1600),
+    );
+    let out = opencode::run_chat(&state, Some(&resolved), "answer", &prompt, None, false, &[])
+        .map_err(|e| format!("{e:#}"))?;
+    let mut text = out.text.trim().to_string();
+    if text.starts_with("```") {
+        if let Some(first_nl) = text.find('\n') {
+            text = text[first_nl + 1..].to_string();
+        }
+        if let Some(end) = text.rfind("```") {
+            text = text[..end].to_string();
+        }
+    }
+    Ok(text.trim_end().to_string())
+}
+
+#[tauri::command]
+async fn send_chat(app: tauri::AppHandle, state: State<'_, AppState>, session_id: String, message: String, mode: Option<String>, use_rag: Option<bool>, approved: Option<bool>, attachments: Option<Vec<String>>, sight_text: Option<String>) -> Result<SendChatResult, String> {
     let message = message.trim().to_string();
     if message.is_empty() {
         return Err("Write a message first.".into());
@@ -2192,7 +2310,12 @@ async fn send_chat(state: State<'_, AppState>, session_id: String, message: Stri
     ));
     prompt.push_str("\nFinish with your reply to the user.");
 
-    let run_result = opencode::run_chat(&state, Some(&resolved), engine_mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths);
+    // Auto-create a lightweight restore checkpoint before tool-using Agent/AEDi turns.
+    if tool_use_mode && active_ws.is_some() {
+        let label = format!("Before: {}", truncate_chars(&message.split_whitespace().collect::<Vec<_>>().join(" "), 44));
+        let _ = gitops::create_snapshot_internal(&state, &label);
+    }
+    let run_result = opencode::run_chat_streaming(&app, &session_id, &state, Some(&resolved), engine_mode, &prompt, active_ws.as_deref(), auto_approve, &attachment_paths);
     // Keep the workspace memory and RAG context current after every tool-using turn (even if the
     // engine errored or timed out after creating files): this creates .ionity.ai notes for any new
     // folders and indexes new/changed files so the next turn can recall them.
@@ -3334,6 +3457,26 @@ pub fn run() {
             scope::scope_analyze_file,
             scope::scope_hex_slice,
             scope::scope_diff_files,
+            terminal::pty_spawn,
+            terminal::pty_write,
+            terminal::pty_resize,
+            terminal::pty_kill,
+            terminal::pty_list,
+            terminal::pty_recent_output,
+            gitops::git_status_summary,
+            gitops::git_file_diff,
+            gitops::git_revert_file,
+            gitops::checkpoint_create,
+            gitops::checkpoint_list,
+            gitops::checkpoint_restore,
+            missions::mission_list,
+            missions::mission_spawn,
+            missions::mission_cancel,
+            missions::mission_delete,
+            browser_agent::browser_agent_run,
+            workspace_symbols,
+            cancel_chat_turn,
+            inline_ai_assist,
             read_workspace_file,
             read_ionity_file,
             read_folder_note,

@@ -6,12 +6,14 @@ use anyhow::{anyhow, Context, Result};
 use serde::Serialize;
 use serde_json::{json, Map, Value};
 use std::collections::{BTreeMap, HashMap};
-use std::io::Read;
+use std::io::{BufRead, BufReader, Read};
 use std::net::{SocketAddr, TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
+use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
+use tauri::{AppHandle, Emitter};
 
 /// A dedicated, password-protected OpenCode server kept warm for the lifetime of the app (killed on
 /// lock/exit). Starting OpenCode once removes ~5-7 s of engine boot from repeated Chat turns.
@@ -1127,6 +1129,392 @@ pub fn run_chat(
     if parsed.text.trim().is_empty() {
         let detail = if !stderr_clean.trim().is_empty() { stderr_clean.trim() } else { "The engine returned no text." };
         return Err(anyhow!("OpenCode engine finished without a reply. {}", truncate_chars(detail, 600)));
+    }
+    Ok(parsed)
+}
+
+#[derive(Debug, Clone, Serialize)]
+pub struct ChatStreamEvent {
+    pub session_id: String,
+    pub kind: String, // "status" | "text" | "tool" | "done" | "cancelled" | "error"
+    pub text: Option<String>,
+    pub tool: Option<ToolActivity>,
+}
+
+fn active_chat_pids() -> &'static Mutex<HashMap<String, u32>> {
+    static PIDS: OnceLock<Mutex<HashMap<String, u32>>> = OnceLock::new();
+    PIDS.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+pub fn resolve_exe_path(state: &AppState) -> Option<PathBuf> {
+    resolve_exe(state).map(|(p, _)| p)
+}
+
+pub fn kill_pid_tree(pid: u32) {
+    #[cfg(windows)]
+    {
+        let mut cmd = Command::new("taskkill");
+        cmd.args(["/F", "/T", "/PID", &pid.to_string()]);
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+        let _ = cmd.stdout(Stdio::null()).stderr(Stdio::null()).status();
+    }
+    #[cfg(not(windows))]
+    {
+        let _ = Command::new("kill").args(["-TERM", &pid.to_string()]).status();
+    }
+}
+
+pub fn cancel_active_chat(session_id: &str) -> bool {
+    if let Ok(mut map) = active_chat_pids().lock() {
+        if let Some(pid) = map.remove(session_id) {
+            kill_pid_tree(pid);
+            return true;
+        }
+    }
+    false
+}
+
+fn run_capture_streaming<F>(
+    exe: &Path,
+    args: &[String],
+    cwd: &Path,
+    envs: &BTreeMap<String, String>,
+    timeout: Duration,
+    pid_key: Option<(&Mutex<HashMap<String, u32>>, &str)>,
+    mut on_line: F,
+) -> Result<(i32, String, String)>
+where
+    F: FnMut(&str),
+{
+    let mut cmd = Command::new(exe);
+    cmd.args(args)
+        .current_dir(cwd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    for (k, v) in envs {
+        cmd.env(k, v);
+    }
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        cmd.creation_flags(0x08000000);
+    }
+    let mut child = cmd.spawn().with_context(|| format!("Failed to start OpenCode engine at {}", display_path(exe)))?;
+    let pid = child.id();
+    if let Some((map, key)) = pid_key {
+        if let Ok(mut g) = map.lock() {
+            g.insert(key.to_string(), pid);
+        }
+    }
+
+    let stderr_pipe = child.stderr.take();
+    let stderr_handle = thread::spawn(move || {
+        let mut s = String::new();
+        if let Some(mut p) = stderr_pipe {
+            let _ = p.read_to_string(&mut s);
+        }
+        s
+    });
+
+    let mut stdout_all = String::new();
+    let started = Instant::now();
+    if let Some(stdout_pipe) = child.stdout.take() {
+        let mut reader = BufReader::new(stdout_pipe);
+        let mut line = String::new();
+        loop {
+            line.clear();
+            match reader.read_line(&mut line) {
+                Ok(0) => break,
+                Ok(_) => {
+                    stdout_all.push_str(&line);
+                    on_line(&line);
+                }
+                Err(_) => break,
+            }
+            if started.elapsed() > timeout {
+                kill_pid_tree(pid);
+                break;
+            }
+        }
+    }
+
+    let status = child.wait().ok();
+    if let Some((map, key)) = pid_key {
+        if let Ok(mut g) = map.lock() {
+            g.remove(key);
+        }
+    }
+    let stderr_all = stderr_handle.join().unwrap_or_default();
+    let code = status.and_then(|s| s.code()).unwrap_or(-1);
+    Ok((code, stdout_all, stderr_all))
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_chat_streaming(
+    app: &AppHandle,
+    session_id: &str,
+    state: &AppState,
+    resolved: Option<&ResolvedModel>,
+    mode: &str,
+    prompt: &str,
+    workspace: Option<&Path>,
+    auto_approve: bool,
+    attachments: &[PathBuf],
+) -> Result<ChatRunOutput> {
+    let (exe, _source) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found. Reinstall Ionity Fusion or set the engine path in Settings → Agent."))?;
+    let settings = state.load_settings();
+    if let Some(r) = resolved {
+        if !r.via_opencode && r.style != "opencode" && r.model.trim().is_empty() {
+            return Err(anyhow!("No model is selected for this role. Open Connections → AI Providers to choose one."));
+        }
+    }
+    let (mut config, model_ref, grants, db_profiles) = state
+        .vault_read(|vault| {
+            let (config, model_ref) = build_turn_config(state, vault, resolved, mode);
+            Ok((config, model_ref, vault.path_grants.clone(), vault.db_profiles.clone()))
+        })
+        .map_err(|e| anyhow!(e))?;
+    let read_only = mode == "answer" || (mode == "aedi" && workspace.is_none());
+    let agent_override = if read_only { Some("fusion-answer") } else { None };
+    if read_only {
+        if let Value::Object(map) = &mut config {
+            map.remove("mcp");
+        }
+    }
+    let mut perm_roots: Vec<(String, bool)> = Vec::new();
+    if let Some(ws) = workspace.and_then(canonical_root) {
+        perm_roots.push((perm_root_string(&ws), !read_only));
+    }
+    for grant in &grants {
+        if let Some(root) = canonical_root(Path::new(&grant.path)) {
+            perm_roots.push((perm_root_string(&root), !read_only && grant.mode.eq_ignore_ascii_case("write")));
+        }
+    }
+    if let Some(dl) = canonical_root(&state.download_dir()) {
+        perm_roots.push((perm_root_string(&dl), !read_only));
+    }
+    append_permission_rules(&mut config, &perm_roots);
+    if !read_only && auto_approve {
+        append_shell_rules(&mut config);
+    }
+    if crate::sandbox::machine_scope_active(state) {
+        append_machine_rules(&mut config);
+    }
+    let config_hash = crate::util::sha256_hex_str(&config.to_string());
+    let server = ensure_engine_server(state, &exe, &config, &config_hash);
+    let model = model_ref.or_else(|| Some(settings.agent_model.trim().to_string()).filter(|s| !s.is_empty()));
+
+    let mut args: Vec<String> = vec!["run".into()];
+    if let Some((port, _)) = &server {
+        args.push("--server".into());
+        args.push(format!("http://127.0.0.1:{port}"));
+    } else {
+        args.push("--standalone".into());
+    }
+    args.push("--format".into());
+    args.push("json".into());
+    if let Some(model) = &model {
+        args.push("--model".into());
+        args.push(model.clone());
+    }
+    if let Some(agent) = agent_override {
+        args.push("--agent".into());
+        args.push(agent.into());
+    }
+    if auto_approve {
+        args.push("--auto".into());
+    }
+    for file in attachments.iter().take(8) {
+        args.push("--file".into());
+        args.push(display_path(file));
+    }
+    args.push("--".into());
+    args.push(prompt.to_string());
+
+    let mut envs: BTreeMap<String, String> = crate::cliproviders::env_for_runs(state);
+    for (k, v) in crate::sandbox::active_env(state) {
+        envs.insert(k, v);
+    }
+    envs.insert("OPENCODE_CONFIG_CONTENT".into(), config.to_string());
+    envs.insert("OPENCODE_CLIENT".into(), "ionity-fusion".into());
+    if let Some((_, password)) = &server {
+        envs.insert("OPENCODE_PASSWORD".into(), password.clone());
+    }
+    let downloads = state.download_dir();
+    let cwd = match workspace.filter(|p| p.is_dir()) {
+        Some(ws) => ws.to_path_buf(),
+        None => {
+            if read_only {
+                let sandbox = state.dir.join("runtime").join("chat-sandbox");
+                let _ = std::fs::create_dir_all(&sandbox);
+                sandbox
+            } else {
+                downloads.clone()
+            }
+        }
+    };
+    if let Some(ws) = workspace.filter(|p| p.is_dir()) {
+        envs.insert("IONITY_WORKSPACE".into(), display_path(ws));
+    } else if !read_only {
+        envs.insert("IONITY_WORKSPACE".into(), display_path(&downloads));
+    }
+    if settings.agent_read_downloads || !read_only {
+        envs.insert("IONITY_DOWNLOAD_DIR".into(), display_path(&downloads));
+        envs.insert("IONITY_CACHE_DIR".into(), display_path(&downloads.join("npm-cache")));
+    }
+    if !grants.is_empty() {
+        if let Ok(json) = serde_json::to_string(&grants) {
+            envs.insert("IONITY_PATH_GRANTS".into(), json);
+        }
+    }
+    for (idx, profile) in db_profiles.iter().filter(|p| p.enabled).enumerate() {
+        let slug = crate::envscan::env_slug(&profile.name);
+        if !slug.is_empty() {
+            envs.insert(format!("IONITY_DB_{slug}_URL"), profile.dsn.clone());
+        }
+        if idx == 0 {
+            envs.insert("IONITY_DATABASE_URL".into(), profile.dsn.clone());
+        }
+    }
+
+    let allowed_roots = path_roots(state, workspace, &grants);
+    let ws_root = workspace.and_then(canonical_root).or_else(|| workspace.map(|p| p.to_path_buf()));
+    let _ = app.emit("chat-stream", ChatStreamEvent { session_id: session_id.into(), kind: "status".into(), text: Some("Engine started…".into()), tool: None });
+
+    let mut seq = 0usize;
+    let (code, stdout, stderr) = run_capture_streaming(
+        &exe,
+        &args,
+        &cwd,
+        &envs,
+        Duration::from_secs(600),
+        Some((active_chat_pids(), session_id)),
+        |raw_line| {
+            let line = strip_ansi(raw_line);
+            let trimmed = line.trim();
+            if trimmed.is_empty() { return; }
+            if let Ok(value) = serde_json::from_str::<Value>(trimmed) {
+                let kind = value.get("type").and_then(|v| v.as_str()).unwrap_or("");
+                let part = value.get("part").cloned().unwrap_or(Value::Null);
+                match kind {
+                    "text" => {
+                        if let Some(t) = part.get("text").and_then(|v| v.as_str()) {
+                            let _ = app.emit("chat-stream", ChatStreamEvent { session_id: session_id.into(), kind: "text".into(), text: Some(t.to_string()), tool: None });
+                        }
+                    }
+                    "tool_use" => {
+                        seq += 1;
+                        let mut act = tool_activity_from_part(&part, workspace, &allowed_roots, ws_root.as_deref());
+                        if act.id.is_empty() { act.id = format!("tool-{seq}"); }
+                        let _ = app.emit("chat-stream", ChatStreamEvent { session_id: session_id.into(), kind: "tool".into(), text: None, tool: Some(act) });
+                    }
+                    _ => {}
+                }
+            }
+        },
+    )?;
+
+    let stderr_clean = strip_ansi(&stderr);
+    let parsed = parse_chat_events(&stdout, workspace, &allowed_roots);
+    let _ = app.emit("chat-stream", ChatStreamEvent { session_id: session_id.into(), kind: "done".into(), text: None, tool: None });
+    if code != 0 {
+        let detail = if !stderr_clean.trim().is_empty() { stderr_clean.trim().to_string() } else { truncate_chars(stdout.trim(), 1200) };
+        return Err(anyhow!("OpenCode engine exited with code {code}. {}", truncate_chars(&detail, 1200)));
+    }
+    if parsed.text.trim().is_empty() {
+        let detail = if !stderr_clean.trim().is_empty() { stderr_clean.trim() } else { "The engine returned no text." };
+        return Err(anyhow!("OpenCode engine finished without a reply. {}", truncate_chars(detail, 600)));
+    }
+    Ok(parsed)
+}
+
+#[allow(clippy::too_many_arguments)]
+pub fn run_mission_process(
+    app: &AppHandle,
+    mission_id: &str,
+    exe: &Path,
+    config: &Value,
+    model: Option<&str>,
+    mode: &str,
+    auto_approve: bool,
+    workspace: &Path,
+    downloads: &Path,
+    grants: &[PathGrant],
+    prompt: &str,
+    pid_map: &Mutex<HashMap<String, u32>>,
+) -> std::result::Result<ChatRunOutput, String> {
+    let mut cfg = config.clone();
+    let read_only = mode == "answer";
+    let mut perm_roots = vec![(perm_root_string(workspace), !read_only), (perm_root_string(downloads), !read_only)];
+    for g in grants {
+        if let Some(root) = canonical_root(Path::new(&g.path)) {
+            perm_roots.push((perm_root_string(&root), !read_only && g.mode.eq_ignore_ascii_case("write")));
+        }
+    }
+    append_permission_rules(&mut cfg, &perm_roots);
+    if !read_only && auto_approve {
+        append_shell_rules(&mut cfg);
+    }
+
+    let mut args = vec!["run".into(), "--standalone".into(), "--format".into(), "json".into()];
+    if let Some(m) = model.filter(|s| !s.trim().is_empty()) {
+        args.push("--model".into());
+        args.push(m.to_string());
+    }
+    if read_only {
+        args.push("--agent".into());
+        args.push("fusion-answer".into());
+    }
+    if auto_approve {
+        args.push("--auto".into());
+    }
+    args.push("--".into());
+    args.push(prompt.to_string());
+
+    let mut envs = BTreeMap::new();
+    envs.insert("OPENCODE_CONFIG_CONTENT".into(), cfg.to_string());
+    envs.insert("OPENCODE_CLIENT".into(), "ionity-fusion-mission".into());
+    envs.insert("IONITY_WORKSPACE".into(), display_path(workspace));
+
+    let mut allowed = vec![workspace.to_path_buf(), downloads.to_path_buf()];
+    for g in grants {
+        if let Some(root) = canonical_root(Path::new(&g.path)) {
+            allowed.push(root);
+        }
+    }
+    let ws_root = canonical_root(workspace).or_else(|| Some(workspace.to_path_buf()));
+    let mut seq = 0usize;
+    let (code, stdout, stderr) = run_capture_streaming(
+        exe,
+        &args,
+        workspace,
+        &envs,
+        Duration::from_secs(600),
+        Some((pid_map, mission_id)),
+        |raw_line| {
+            let cleaned = strip_ansi(raw_line);
+            let trimmed = cleaned.trim();
+            if let Ok(v) = serde_json::from_str::<Value>(trimmed) {
+                let kind = v.get("type").and_then(|x| x.as_str()).unwrap_or("");
+                let part = v.get("part").cloned().unwrap_or(Value::Null);
+                if kind == "text" {
+                    if let Some(t) = part.get("text").and_then(|x| x.as_str()) {
+                        let _ = app.emit("mission-stream", json!({ "id": mission_id, "kind": "text", "text": t }));
+                    }
+                } else if kind == "tool_use" {
+                    seq += 1;
+                    let mut act = tool_activity_from_part(&part, Some(workspace), &allowed, ws_root.as_deref());
+                    if act.id.is_empty() { act.id = format!("tool-{seq}"); }
+                    let _ = app.emit("mission-stream", json!({ "id": mission_id, "kind": "tool", "tool": act }));
+                }
+            }
+        },
+    ).map_err(|e| format!("{e:#}"))?;
+    let parsed = parse_chat_events(&stdout, Some(workspace), &allowed);
+    if code != 0 && parsed.text.trim().is_empty() {
+        return Err(truncate_chars(strip_ansi(&stderr).trim(), 800));
     }
     Ok(parsed)
 }

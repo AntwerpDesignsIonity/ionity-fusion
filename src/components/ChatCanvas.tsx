@@ -26,6 +26,7 @@ import type { CanvasFileEntry, CanvasNode, CanvasOverview, ChatSession, CliResul
 import { basename, cls, formatBytes, truncate, workspaceLabel } from "../lib/format";
 import { Spinner, useToast } from "./ui";
 import { FileTree, isCleanTreePath, type FileTreeInput } from "./FileTree";
+import { TerminalPanel } from "./TerminalPanel";
 import { IonBrowser, IonFile, IonFileCode, IonFileImage, IonFileText, IonNote, IonOpenFile, IonReview, IonTerminal } from "./icons";
 
 export interface CanvasFileTarget {
@@ -779,7 +780,8 @@ export function ChatCanvas({
                 <button type="button" className="btn btn-soft btn-sm" onClick={() => void copyText(overview?.cli_hint ?? canvasRoot ?? "", "CLI hint")} disabled={!canvasRoot}><Copy size={13} /> Copy hint</button>
               </div>
             </div>
-            <div className="canvas-quick-cmds">
+            <TerminalPanel cwd={canvasRoot} />
+            <div className="canvas-quick-cmds mt-8">
               {quickCommands.map((cmd) => (
                 <button key={cmd} type="button" className="canvas-cmd-chip" disabled={cliBusy} onClick={() => void runCommand(cmd)}><Play size={11} /> {cmd}</button>
               ))}

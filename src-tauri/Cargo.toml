@@ -40,6 +40,7 @@ regex = "1"
 sys-locale = "0.3"
 iana-time-zone = "0.1"
 zeroize = "1"
+portable-pty = "0.8"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_Security_Cryptography", "Win32_System_Memory", "Win32_Foundation"] }
