@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { Check, CircleAlert, Copy, Info, Search, X } from "lucide-react";
+import { Check, CircleAlert, Code2, Copy, Eye, Info, Play, Search, X } from "lucide-react";
 import type { SearchHit } from "../lib/types";
+import { api } from "../lib/api";
 import { cls, renderMarkdown, scoreLabel, truncate } from "../lib/format";
 
 // ---------------------------------------------------------------------------
@@ -98,9 +99,118 @@ export function EmptyState({
   );
 }
 
+function splitFencedCode(md: string): Array<{ type: "md" | "code"; lang?: string; text: string }> {
+  const out: Array<{ type: "md" | "code"; lang?: string; text: string }> = [];
+  const re = /```([A-Za-z0-9_+-]*)[ \t]*\r?\n([\s\S]*?)```/g;
+  let last = 0;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(md))) {
+    if (m.index > last) out.push({ type: "md", text: md.slice(last, m.index) });
+    out.push({ type: "code", lang: (m[1] || "").toLowerCase(), text: m[2] });
+    last = re.lastIndex;
+  }
+  if (last < md.length) out.push({ type: "md", text: md.slice(last) });
+  return out;
+}
+
+function buildPreviewDoc(code: string): string {
+  const low = code.toLowerCase();
+  if (low.includes("<!doctype") || low.includes("<html")) return code;
+  return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;min-height:100%;}body{padding:14px;background:#071127;color:#e2e8f0;font-family:Inter,system-ui,sans-serif;}</style></head><body>${code}</body></html>`;
+}
+
+function InlineCodeBlock({ lang, code }: { lang: string; code: string }) {
+  const previewable = /^(html|htm|svg)$/i.test(lang) || /<!doctype html|<html[\s>]|<body[\s>]|<svg[\s>]|<canvas[\s>]/i.test(code);
+  const [view, setView] = useState<"code" | "preview">(previewable && code.length > 80 ? "preview" : "code");
+  const [copied, setCopied] = useState(false);
+  const [serverUrl, setServerUrl] = useState<string | null>(null);
+  const [serverBusy, setServerBusy] = useState(false);
+  const [serverErr, setServerErr] = useState("");
+  const doc = useMemo(() => buildPreviewDoc(code), [code]);
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(code);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1300);
+    } catch { /* ignore */ }
+  };
+
+  const runOnBackend = async () => {
+    if (serverBusy) return;
+    setServerBusy(true);
+    setServerErr("");
+    try {
+      const info = await api.previewHtmlInline(doc, `Chat snippet · ${lang || "html"}`);
+      setServerUrl(info.url);
+      setView("preview");
+    } catch (err) {
+      setServerErr(err instanceof Error ? err.message : String(err));
+    } finally {
+      setServerBusy(false);
+    }
+  };
+
+  return (
+    <div className="chat-code-block">
+      <div className="ccb-head">
+        <span className="ccb-lang">{lang || "code"}</span>
+        <span className="grow" />
+        {previewable ? (
+          <>
+            <button type="button" className={cls("ccb-btn", view === "preview" && "active")} onClick={() => setView("preview")}><Eye size={12} /> Preview</button>
+            <button type="button" className={cls("ccb-btn", view === "code" && "active")} onClick={() => setView("code")}><Code2 size={12} /> Code</button>
+            <button type="button" className="ccb-btn" disabled={serverBusy} onClick={() => void runOnBackend()} title="Run this HTML on Fusion's local backend preview server (isolated sandbox)">
+              {serverBusy ? <span className="spinner" style={{ width: 10, height: 10, borderWidth: 1.5 }} /> : <Play size={12} />} Run live
+            </button>
+          </>
+        ) : null}
+        <button type="button" className="ccb-btn" onClick={() => void copy()}>{copied ? <Check size={12} /> : <Copy size={12} />} {copied ? "Copied" : "Copy"}</button>
+      </div>
+      {serverErr ? <div className="banner error" style={{ margin: "6px 8px", fontSize: 11.5 }}>{serverErr}</div> : null}
+      {view === "preview" && previewable ? (
+        <div className="ccb-preview">
+          {serverUrl ? (
+            <iframe
+              key={serverUrl}
+              className="ccb-frame"
+              title="Live HTML preview (backend)"
+              src={serverUrl}
+              sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+            />
+          ) : (
+            <iframe
+              key={doc.length}
+              className="ccb-frame"
+              title="Isolated HTML preview"
+              sandbox="allow-scripts allow-modals allow-forms allow-popups"
+              srcDoc={doc}
+            />
+          )}
+        </div>
+      ) : (
+        <pre className="ccb-pre"><code>{code}</code></pre>
+      )}
+    </div>
+  );
+}
+
 export function Markdown({ content }: { content: string }) {
-  const html = useMemo(() => renderMarkdown(content), [content]);
-  return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />;
+  const parts = useMemo(() => splitFencedCode(content), [content]);
+  const hasFence = parts.some((p) => p.type === "code");
+  if (!hasFence) {
+    const html = renderMarkdown(content);
+    return <div className="md" dangerouslySetInnerHTML={{ __html: html }} />;
+  }
+  return (
+    <div className="md md-rich">
+      {parts.map((part, idx) => part.type === "code" ? (
+        <InlineCodeBlock key={idx} lang={part.lang ?? ""} code={part.text} />
+      ) : (
+        <div key={idx} className="md-segment" dangerouslySetInnerHTML={{ __html: renderMarkdown(part.text) }} />
+      ))}
+    </div>
+  );
 }
 
 export function CopyButton({ value, label = "Copy" }: { value: string; label?: string }) {

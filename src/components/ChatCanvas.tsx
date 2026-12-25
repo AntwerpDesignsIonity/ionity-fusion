@@ -22,7 +22,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../lib/api";
-import type { CanvasFileEntry, CanvasNode, CanvasOverview, ChatSession, CliResult, LocalFileView } from "../lib/types";
+import type { CanvasFileEntry, CanvasNode, CanvasOverview, ChatSession, CliResult, LocalFileView, PreviewInfo, WslStatus } from "../lib/types";
 import { basename, cls, formatBytes, truncate, workspaceLabel } from "../lib/format";
 import { Spinner, useToast } from "./ui";
 import { FileTree, isCleanTreePath, type FileTreeInput } from "./FileTree";
@@ -35,12 +35,13 @@ export interface CanvasFileTarget {
   nonce: number;
 }
 
-type CanvasTab = "files" | "images" | "relations" | "cli";
+type CanvasTab = "files" | "images" | "relations" | "preview" | "cli";
 
 const TABS: { id: CanvasTab; label: string; icon: typeof FileText }[] = [
   { id: "files", label: "Files", icon: FileText },
   { id: "images", label: "Images", icon: ImageIcon },
   { id: "relations", label: "Relations", icon: Network },
+  { id: "preview", label: "Preview", icon: Globe },
   { id: "cli", label: "CLI", icon: Terminal },
 ];
 
@@ -231,6 +232,50 @@ export function ChatCanvas({
   const [cliEntries, setCliEntries] = useState<{ id: number; command: string; result?: CliResult; error?: string; running: boolean }[]>([]);
   const [showActions, setShowActions] = useState<boolean>(() => !(session?.messages?.length));
   const [reviewBusy, setReviewBusy] = useState(false);
+  // Backend live preview app (native static server + optional WSL/Linux server)
+  const [previewRel, setPreviewRel] = useState("");
+  const [liveInfo, setLiveInfo] = useState<PreviewInfo | null>(null);
+  const [liveBusy, setLiveBusy] = useState(false);
+  const [liveErr, setLiveErr] = useState("");
+  const [wsl, setWsl] = useState<WslStatus | null>(null);
+  // Per-file live HTML preview inside Canvas
+  const [fileLiveUrl, setFileLiveUrl] = useState<string | null>(null);
+  const [fileLiveBusy, setFileLiveBusy] = useState(false);
+  const [fileLiveErr, setFileLiveErr] = useState("");
+  const [fileViewMode, setFileViewMode] = useState<"code" | "live">("code");
+
+  const isHtmlPreview = !!preview && ( /\.(html?|svg)$/i.test(preview.name) || /<!doctype html|<html[\s>]/i.test(preview.content) );
+
+  const startLivePreview = useCallback(async (useWsl: boolean, relOverride?: string) => {
+    setLiveBusy(true);
+    setLiveErr("");
+    try {
+      const rel = relOverride !== undefined ? relOverride : previewRel;
+      const info = useWsl ? await api.previewWslStart(rel || null) : await api.previewStart(rel || null);
+      setLiveInfo(info);
+      toast("success", useWsl ? `WSL/Linux preview live at ${info.url}` : `Backend preview live at ${info.url}`);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      setLiveErr(message);
+      toast("error", message);
+    } finally {
+      setLiveBusy(false);
+    }
+  }, [previewRel, toast]);
+
+  const stopLivePreview = useCallback(async () => {
+    await api.previewStop().catch(() => {});
+    await api.previewWslStop().catch(() => {});
+    setLiveInfo(null);
+    toast("info", "Preview servers stopped.");
+  }, [toast]);
+
+  useEffect(() => {
+    if (tab !== "preview") return;
+    if (wsl === null) {
+      api.wslStatus().then(setWsl).catch(() => setWsl({ available: false, distros: [] }));
+    }
+  }, [tab, wsl]);
 
   const inPreview = previewLoading || !!preview || !!previewError;
   const selectedRelativePath = preview?.relative_path ?? null;
@@ -269,6 +314,9 @@ export function ChatCanvas({
     setPreviewLoading(true);
     setPreviewError("");
     setPreviewNoteView("rendered");
+    setFileLiveUrl(null);
+    setFileLiveErr("");
+    setFileViewMode("code");
     try {
       const view = await api.readLocalFile(path);
       setPreview(view);
@@ -279,6 +327,22 @@ export function ChatCanvas({
       setPreviewLoading(false);
     }
   }, []);
+
+  const startFileLivePreview = useCallback(async () => {
+    if (!preview) return;
+    setFileViewMode("live");
+    if (fileLiveUrl) return;
+    setFileLiveBusy(true);
+    setFileLiveErr("");
+    try {
+      const info = await api.previewStart(preview.abs_path);
+      setFileLiveUrl(info.url);
+    } catch (err) {
+      setFileLiveErr(err instanceof Error ? err.message : String(err));
+    } finally {
+      setFileLiveBusy(false);
+    }
+  }, [preview, fileLiveUrl]);
 
   useEffect(() => {
     if (!fileTarget?.path) return;
@@ -546,6 +610,36 @@ export function ChatCanvas({
                     ) : (
                       <div className="canvas-state"><ImageIcon size={22} /><p>Image is too large for inline preview. Use “Open in default app”.</p></div>
                     )
+                  ) : isHtmlPreview && preview.kind !== "note" ? (
+                    <>
+                      <div className="row-between" style={{ marginBottom: 8 }}>
+                        <div className="segmented">
+                          <button type="button" className={fileViewMode === "code" ? "active" : ""} onClick={() => setFileViewMode("code")}>Code</button>
+                          <button type="button" className={fileViewMode === "live" ? "active" : ""} onClick={() => void startFileLivePreview()}>Live Preview</button>
+                        </div>
+                        {fileViewMode === "live" ? (
+                          <button type="button" className="btn btn-soft btn-sm" onClick={() => void startFileLivePreview()} disabled={fileLiveBusy} title="Serve on the local backend server with same-origin scripts and external assets">
+                            {fileLiveBusy ? <Spinner /> : <Play size={12} />} Restart server
+                          </button>
+                        ) : null}
+                      </div>
+                      {fileLiveErr ? <div className="banner error" style={{ fontSize: 11.5 }}>{fileLiveErr}</div> : null}
+                      {fileViewMode === "live" ? (
+                        fileLiveBusy && !fileLiveUrl ? (
+                          <div className="canvas-state compact"><Spinner /> Starting backend preview server…</div>
+                        ) : (
+                          <iframe
+                            key={fileLiveUrl ?? preview.abs_path}
+                            className="note-iframe canvas-live-frame"
+                            title={`Live preview: ${preview.name}`}
+                            src={fileLiveUrl ?? undefined}
+                            sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+                          />
+                        )
+                      ) : (
+                        <pre className="canvas-code">{preview.content}</pre>
+                      )}
+                    </>
                   ) : preview.kind === "note" ? (
                     <>
                       <div className="segmented" style={{ marginBottom: 8 }}>
@@ -766,6 +860,62 @@ export function ChatCanvas({
                 </div>
                 <p className="small muted" style={{ marginTop: 8 }}>Click a file or note node to preview it. The graph combines folders, .ionity.ai notes, saved memories, related files and files opened in this chat.</p>
               </>
+            )}
+          </div>
+        ) : tab === "preview" ? (
+          <div className="canvas-tab-body col gap-10">
+            <div className="card card-pad col gap-8">
+              <div className="row-between">
+                <div className="card-title"><span className="head-ico"><Globe size={13} /></span><span className="glare-head">Live Preview Apps (Backend)</span></div>
+                {wsl ? (
+                  <span className={cls("badge", wsl.available ? "badge-green" : "")} title={wsl.distros.join(", ") || "WSL not installed"}>
+                    {wsl.available ? `WSL/Linux: ${wsl.distros[0] || "ready"}` : "WSL not detected"}
+                  </span>
+                ) : null}
+              </div>
+              <input
+                className="input mono"
+                style={{ fontSize: 12 }}
+                placeholder="Folder or HTML file inside workspace (blank = workspace root)…"
+                value={previewRel}
+                onChange={(e) => setPreviewRel(e.target.value)}
+              />
+              <div className="row wrap gap-6">
+                <button type="button" className="btn btn-primary btn-sm" onClick={() => void startLivePreview(false)} disabled={liveBusy}>
+                  {liveBusy ? <Spinner /> : <Play size={12} />} Start backend preview
+                </button>
+                <button type="button" className="btn btn-secondary btn-sm" onClick={() => void startLivePreview(true)} disabled={liveBusy} title="Run static server inside WSL/Linux (python3/npx) — falls back with message if WSL is absent">
+                  <Terminal size={12} /> Run on WSL / Linux
+                </button>
+                <button type="button" className="btn btn-ghost btn-sm" onClick={() => void stopLivePreview()} disabled={!liveInfo && !liveBusy}>Stop</button>
+                {liveInfo ? (
+                  <>
+                    <button type="button" className="btn btn-soft btn-sm" onClick={() => void api.openExternal(liveInfo.url).catch(() => {})}>Open externally</button>
+                    <button type="button" className="btn btn-ghost btn-sm" onClick={() => { setLiveInfo({ ...liveInfo }); }} title="Reload iframe"><RefreshCw size={12} /></button>
+                  </>
+                ) : null}
+              </div>
+              {liveInfo ? (
+                <div className="small muted mono" style={{ overflowWrap: "anywhere" }}>
+                  {liveInfo.url} · {liveInfo.root} · {liveInfo.wsl ? "WSL/Linux process" : "native Rust backend"} · {liveInfo.note}
+                </div>
+              ) : null}
+              {liveErr ? <div className="banner error" style={{ fontSize: 11.5 }}><CircleAlert size={13} /> <span>{liveErr}</span></div> : null}
+            </div>
+            {liveInfo ? (
+              <iframe
+                key={liveInfo.url + liveInfo.id}
+                className="canvas-live-frame"
+                title="Backend preview app"
+                src={liveInfo.url}
+                sandbox="allow-scripts allow-same-origin allow-forms allow-modals allow-popups"
+              />
+            ) : (
+              <div className="canvas-state compact">
+                <Globe size={22} />
+                <b>Preview HTML apps &amp; folders right in the Canvas</b>
+                <p className="small muted">Runs on Fusion&apos;s local backend server (no external hosting), with optional WSL/Linux execution for dev servers. Relative assets, JS and CSS work inside the sandboxed frame.</p>
+              </div>
             )}
           </div>
         ) : (

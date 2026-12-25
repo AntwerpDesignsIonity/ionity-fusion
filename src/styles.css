@@ -5435,6 +5435,48 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 .mention-ico { color: var(--brand); display: inline-grid; place-items: center; flex: none; }
 .mention-detail { color: var(--muted); font-size: 11px; margin-left: auto; max-width: 56%; }
 
+/* In-chat code blocks with sandboxed HTML preview + backend live runner */
+.md-rich { display: flex; flex-direction: column; gap: 8px; }
+.md-segment > :first-child { margin-top: 0; }
+.md-segment > :last-child { margin-bottom: 0; }
+.chat-code-block {
+  border-radius: 11px;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, #6366f1 24%, var(--line));
+  background: #071127;
+}
+.ccb-head {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 8px;
+  background: linear-gradient(90deg, rgba(15, 23, 42, 0.96), rgba(30, 41, 74, 0.9));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+}
+.ccb-lang { font-family: var(--mono); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #93c5fd; padding: 0 4px; }
+.ccb-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 7px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 10.5px;
+  font-weight: 620;
+  cursor: pointer;
+}
+.ccb-btn:hover { color: #f8fafc; background: rgba(255, 255, 255, 0.08); }
+.ccb-btn.active { color: #fff; background: linear-gradient(135deg, rgba(37, 99, 235, 0.45), rgba(124, 58, 237, 0.35)); border-color: rgba(96, 165, 250, 0.42); }
+.ccb-pre { margin: 0; padding: 11px 12px; font-family: var(--mono); font-size: 11.5px; line-height: 1.55; color: #dbe7f8; overflow: auto; max-height: 320px; white-space: pre; }
+.ccb-preview { background: #fff; }
+.ccb-frame { width: 100%; height: 280px; border: 0; display: block; background: #071127; }
+
+/* Canvas live preview frame */
+.canvas-live-frame { width: 100%; height: 460px; border: 1px solid var(--line); border-radius: 11px; background: #071127; display: block; }
+.canvas-preview-content .canvas-live-frame { height: min(58vh, 520px); }
+
 /* Effort Force selector + Ionity Horse persistent turbo toggle */
 .composer-effort-picker {
   display: inline-flex;

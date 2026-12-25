@@ -14,7 +14,8 @@ export type ViewId =
   | "scope"
   | "missions"
   | "report"
-  | "index";
+  | "index"
+  | "dropzone";
 
 export interface GeoInfo {
   status: string;
@@ -947,6 +948,60 @@ export interface IndexFolderNode {
   has_aedi_folder: boolean;
   last_updated: string | null;
   indexed_files: number;
+}
+
+export interface PreviewInfo {
+  id: string;
+  url: string;
+  port: number;
+  root: string;
+  entry: string;
+  wsl: boolean;
+  note: string;
+}
+
+export interface WslStatus {
+  available: boolean;
+  distros: string[];
+}
+
+export interface DropzoneFinding {
+  severity: "critical" | "high" | "medium" | "low" | string;
+  category: string;
+  title: string;
+  detail: string;
+  evidence: string[];
+}
+
+export interface DropzoneReport {
+  id: string;
+  name: string;
+  path: string;
+  sha256: string;
+  size: number;
+  kind: string;
+  verdict: "Malicious" | "Suspicious" | "Clean" | string;
+  risk_score: number;
+  findings: DropzoneFinding[];
+  quarantined_path: string;
+  firebase_path: string;
+  firebase_mirror_path: string;
+  scope_format: string | null;
+  scope_risk: string | null;
+  inspected_at: string;
+}
+
+export interface DropzoneTestResult {
+  id: string;
+  interpreter: string;
+  exit_code: number | null;
+  timed_out: boolean;
+  stopped: boolean;
+  duration_ms: number;
+  stdout: string;
+  stderr: string;
+  isolated_dir: string;
+  executed_at: string;
 }
 
 export interface PathWeight {

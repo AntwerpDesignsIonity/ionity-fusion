@@ -6,6 +6,7 @@ mod chat_report;
 mod cloud;
 mod crypto;
 mod device_key;
+mod dropzone;
 mod envscan;
 mod gitops;
 mod indexer;
@@ -13,6 +14,7 @@ mod ionity_index;
 mod mcp;
 mod missions;
 mod ml;
+mod preview;
 mod projects;
 mod cliproviders;
 mod sandbox;
@@ -3640,6 +3642,15 @@ pub fn run() {
             projects::index_ensure_folder_note,
             chat_report::chat_report_get,
             chat_report::chat_report_save_file,
+            preview::preview_start,
+            preview::preview_stop,
+            preview::preview_html_inline,
+            preview::preview_wsl_start,
+            preview::preview_wsl_stop,
+            preview::wsl_status,
+            dropzone::dropzone_inspect,
+            dropzone::dropzone_test_script,
+            dropzone::dropzone_stop_test,
             read_workspace_file,
             read_ionity_file,
             read_folder_note,

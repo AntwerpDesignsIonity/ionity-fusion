@@ -23,6 +23,7 @@ import { MissionControl } from "./components/MissionControl";
 import { GitPanel } from "./components/GitPanel";
 import { ReportPage } from "./components/ReportPage";
 import { IndexExplorer } from "./components/IndexExplorer";
+import { DropzonePage } from "./components/DropzonePage";
 import { SettingsHub } from "./components/SettingsPage";
 import { BrowserPage } from "./components/Browser";
 import { LegalModal, NoteViewer } from "./components/Modals";
@@ -479,6 +480,7 @@ export default function App() {
     if (view === "missions") return "Mission Control · Parallel Agents";
     if (view === "report") return "Chat Report · Audit & Screen Control";
     if (view === "index") return "Index Map · RAG Speed & .ionity.ai";
+    if (view === "dropzone") return "Dropzone · Isolated Security";
     return viewAccent(view);
   }, [bootstrap, dashboard, view]);
 
@@ -694,6 +696,8 @@ export default function App() {
             <ReportPage />
           ) : view === "index" ? (
             <IndexExplorer dashboard={dashboard} onRefresh={refreshAll} />
+          ) : view === "dropzone" ? (
+            <DropzonePage />
           ) : view === "connectors" ? (
             <ConnectionsHub bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} refreshTick={mcpTick} />
           ) : view === "scope" ? (
