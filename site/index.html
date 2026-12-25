@@ -25,6 +25,7 @@
   body {
     margin: 0; font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     color: var(--ink); background: var(--white); line-height: 1.55; -webkit-font-smoothing: antialiased;
+    overflow-x: hidden;
   }
   a { color: var(--blue); text-decoration: none; }
   a:hover { text-decoration: underline; }
@@ -33,73 +34,125 @@
 
   /* Header */
   header.site {
-    position: sticky; top: 0; z-index: 30;
-    background: rgba(255,255,255,.9); backdrop-filter: blur(14px);
+    position: sticky; top: 0; z-index: 40;
+    background: rgba(255,255,255,.88); backdrop-filter: blur(16px) saturate(1.2);
     border-bottom: 1px solid var(--line);
   }
   .nav { display: flex; align-items: center; gap: 20px; height: 64px; }
   .brand { display: inline-flex; align-items: center; gap: 8px; color: var(--navy); }
   .brand img { height: 22px; width: auto; display: block; }
   .nav-links { display: flex; align-items: center; gap: 22px; margin-left: auto; }
-  .nav-links a { color: var(--ink-2); font-size: 13.5px; font-weight: 550; }
-  .nav-links a:hover { color: var(--blue); text-decoration: none; }
+  .nav-links a { color: var(--ink-2); font-size: 13.5px; font-weight: 550; position: relative; }
+  .nav-links a:not(.btn)::after {
+    content: ""; position: absolute; left: 0; right: 0; bottom: -5px; height: 2px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--blue), var(--cyan)); transform: scaleX(0); transform-origin: left;
+    transition: transform .2s ease;
+  }
+  .nav-links a:not(.btn):hover { color: var(--blue); text-decoration: none; }
+  .nav-links a:not(.btn):hover::after { transform: scaleX(1); }
 
   .btn {
     display: inline-flex; align-items: center; justify-content: center; gap: 8px;
     padding: 10px 17px; border-radius: 11px; font-weight: 650; font-size: 13.5px;
     border: 1px solid transparent; cursor: pointer; text-decoration: none !important;
-    line-height: 1.2; transition: transform .12s ease, box-shadow .15s ease, background .15s ease, border-color .15s ease;
+    line-height: 1.2; transition: transform .14s ease, box-shadow .2s ease, background .2s ease, border-color .2s ease;
   }
   .btn:hover { transform: translateY(-1px); }
+  .btn:active { transform: translateY(0) scale(.99); }
   .btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 9px; }
   .btn-primary {
-    background: linear-gradient(120deg, var(--blue) 0%, #1976d2 55%, var(--cyan) 100%);
-    color: #fff; box-shadow: 0 10px 24px -12px rgba(21,101,192,.7);
+    background: linear-gradient(120deg, var(--blue) 0%, #1976d2 52%, var(--cyan) 100%);
+    background-size: 180% 100%; color: #fff; box-shadow: 0 10px 24px -12px rgba(21,101,192,.7);
+    animation: btnGlow 3.6s ease-in-out infinite;
   }
-  .btn-primary:hover { box-shadow: 0 14px 28px -12px rgba(0,168,232,.7); }
+  .btn-primary:hover { background-position: 100% 0; box-shadow: 0 14px 28px -12px rgba(0,168,232,.7); }
+  @keyframes btnGlow { 0%,100% { box-shadow: 0 10px 24px -12px rgba(21,101,192,.7); } 50% { box-shadow: 0 14px 30px -10px rgba(0,168,232,.85); } }
   .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line-2); }
   .btn-ghost:hover { border-color: #b9cce6; background: #f8fbff; }
   .btn-soft { background: var(--soft-2); color: var(--blue-dark); border-color: #d6e4f7; }
 
   /* Hero */
   .hero {
-    padding: 64px 0 32px; text-align: center;
-    background:
-      radial-gradient(840px 400px at 50% -8%, rgba(21,101,192,.10), transparent 65%),
-      linear-gradient(180deg, #f8fbff 0%, #ffffff 88%);
+    position: relative; padding: 74px 0 36px; text-align: center; overflow: hidden;
+    background: linear-gradient(180deg, #f7fbff 0%, #ffffff 86%);
+    --px: 50%; --py: 35%;
   }
+  .hero::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background:
+      radial-gradient(560px 300px at var(--px) var(--py), rgba(0,168,232,.11), transparent 65%),
+      radial-gradient(820px 360px at 50% -10%, rgba(21,101,192,.10), transparent 68%);
+    transition: background .12s linear;
+  }
+  .hero::after {
+    content: ""; position: absolute; inset: 0; pointer-events: none; opacity: .55;
+    background-image: linear-gradient(rgba(21,101,192,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(21,101,192,.045) 1px, transparent 1px);
+    background-size: 44px 44px;
+    -webkit-mask-image: radial-gradient(650px 420px at 50% 24%, #000 18%, transparent 76%);
+    mask-image: radial-gradient(650px 420px at 50% 24%, #000 18%, transparent 76%);
+  }
+  #heroFx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .85; }
+  .hero > .wrap { position: relative; z-index: 2; }
+
   .hero-lockup {
     display: inline-flex; align-items: center; gap: 9px; padding: 7px 14px;
-    border: 1px solid var(--line); border-radius: 999px; background: #fff;
-    box-shadow: var(--shadow-sm); margin-bottom: 20px;
+    border: 1px solid var(--line); border-radius: 999px; background: rgba(255,255,255,.88);
+    box-shadow: var(--shadow-sm); margin-bottom: 20px; backdrop-filter: blur(8px);
   }
   .hero-lockup img { height: 20px; width: auto; }
   .hero-lockup span { font-size: 12.5px; font-weight: 600; color: var(--muted); }
-  h1 {
-    font-size: clamp(36px, 5.2vw, 58px); line-height: 1.06; letter-spacing: -.035em;
-    margin: 0 0 10px; font-weight: 830; color: var(--navy);
-    background-image: linear-gradient(100deg, var(--navy) 0%, var(--navy) 38%, var(--blue) 46%, var(--cyan) 50%, var(--blue) 54%, var(--navy) 62%, var(--navy) 100%);
-    background-size: 260% 100%; background-position: 130% 0;
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: headGlare 8.5s ease-in-out infinite;
+
+  /* Magnetic heading — follows the mouse */
+  .hero-title {
+    margin: 0 0 10px; padding: 0 4px; font-size: clamp(36px, 5.6vw, 62px); line-height: 1.06;
+    letter-spacing: -.035em; font-weight: 840; color: var(--navy);
+    perspective: 900px; transform-style: preserve-3d; will-change: transform;
+    cursor: default; user-select: none; -webkit-user-select: none;
   }
-  @keyframes headGlare { 0%, 55% { background-position: 130% 0; } 82%, 100% { background-position: -130% 0; } }
+  .mag-inner { display: inline-block; transform-style: preserve-3d; will-change: transform; }
+  .mword { display: inline-block; white-space: nowrap; }
+  .mchar {
+    display: inline-block; will-change: transform, color, text-shadow;
+    transform-origin: 50% 60%; transition: color .12s linear;
+  }
   .hero-claim {
     font-size: clamp(16px, 2vw, 19px); font-weight: 700; margin: 0 0 12px;
     background: linear-gradient(100deg, #0d47a1, #1976d2 42%, #00a8e8 52%, #1976d2 62%, #0d47a1);
     background-size: 240% 100%; -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: headGlare 9s ease-in-out infinite;
+    animation: claimGlare 9s ease-in-out infinite;
+    display: inline-block; will-change: transform;
   }
+  @keyframes claimGlare { 0%, 55% { background-position: 130% 0; } 85%, 100% { background-position: -130% 0; } }
   .hero .sub { font-size: 16px; color: var(--ink-2); max-width: 640px; margin: 0 auto 24px; }
-  .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 14px; }
+  .hero-cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; margin-bottom: 16px; }
   .hero-note { font-size: 12px; color: var(--muted); }
   .hero-note b { color: var(--ink-2); font-weight: 600; }
 
-  /* Compact app preview */
-  .mock {
-    margin: 38px auto 0; max-width: 860px; border: 1px solid var(--line); border-radius: 16px;
-    background: #fff; box-shadow: var(--shadow); overflow: hidden; text-align: left;
+  .stats {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 20px auto 0; max-width: 760px;
   }
+  .stat-pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
+    background: rgba(255,255,255,.86); border: 1px solid var(--line); font-size: 11.5px; font-weight: 600; color: var(--ink-2);
+    box-shadow: 0 4px 12px -10px rgba(15,50,100,.3);
+  }
+  .stat-pill i { width: 6px; height: 6px; border-radius: 50%; background: linear-gradient(135deg, var(--blue), var(--cyan)); flex: none; }
+
+  /* Interactive hero preview */
+  .mock-wrap { perspective: 1200px; margin: 36px auto 0; max-width: 860px; }
+  .mock {
+    border: 1px solid var(--line); border-radius: 17px; background: #fff; box-shadow: var(--shadow);
+    overflow: hidden; text-align: left; position: relative;
+    transform: perspective(1200px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
+    transition: transform .18s ease, box-shadow .2s ease;
+    will-change: transform;
+  }
+  .mock::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 3; border-radius: inherit;
+    background: radial-gradient(340px circle at var(--gx, 50%) var(--gy, 0%), rgba(0,168,232,.12), transparent 62%);
+    opacity: 0; transition: opacity .25s ease;
+  }
+  .mock:hover::before { opacity: 1; }
   .mock-bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--line); background: #f8fbff; font-size: 11.5px; color: var(--muted); }
   .mock-bar img { width: 18px; height: 18px; border-radius: 5px; }
   .mock-bar .dots { display: inline-flex; gap: 5px; margin-right: 2px; }
@@ -110,52 +163,77 @@
   .tag { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; padding: 2px 8px; border-radius: 99px; border: 1px solid #d5e3f6; background: #f1f7ff; color: #0d4e9c; }
   .tag.green { border-color: #c4e8d7; background: #edf9f3; color: #0c6f4d; }
   .tag.violet { border-color: #dcd3fb; background: #f4f0ff; color: #5332c9; }
-  .bubble-u { align-self: flex-end; background: linear-gradient(120deg, var(--blue), #1976d2); color: #fff; border-radius: 13px 13px 4px 13px; padding: 8px 11px; font-size: 12px; max-width: 84%; }
+  .bubble-u { align-self: flex-end; background: linear-gradient(120deg, var(--blue), #1976d2); color: #fff; border-radius: 13px 13px 4px 13px; padding: 8px 11px; font-size: 12px; max-width: 84%; box-shadow: 0 8px 18px -12px rgba(21,101,192,.6); }
   .bubble-a { background: var(--soft); border: 1px solid var(--line); border-radius: 13px 13px 13px 4px; padding: 9px 11px; font-size: 12px; color: var(--ink-2); }
   .bubble-a b { color: var(--navy); }
   .mock-right { padding: 14px; background: #fbfdff; display: flex; flex-direction: column; gap: 6px; }
   .mock-label { font-size: 9.5px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); margin: 2px 0; }
-  .qa { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 6px 9px; background: #fff; font-size: 11.5px; font-weight: 600; color: var(--ink-2); }
+  .qa { display: flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 9px; padding: 6px 9px; background: #fff; font-size: 11.5px; font-weight: 600; color: var(--ink-2); transition: border-color .15s ease, transform .15s ease, box-shadow .15s ease; }
+  .qa:hover { border-color: #b9d3f2; transform: translateX(2px); box-shadow: var(--shadow-sm); }
   .qa .dot { width: 7px; height: 7px; border-radius: 50%; background: linear-gradient(135deg, var(--blue), var(--cyan)); flex: none; }
 
   /* Sections */
-  section { padding: 52px 0; }
-  .sec-head { text-align: center; max-width: 700px; margin: 0 auto 26px; }
+  section { padding: 56px 0; position: relative; }
+  .sec-head { text-align: center; max-width: 700px; margin: 0 auto 28px; }
   .kicker { font-size: 10.5px; font-weight: 800; letter-spacing: .15em; text-transform: uppercase; color: var(--blue); margin-bottom: 8px; }
   h2 {
     font-size: clamp(24px, 3vw, 34px); letter-spacing: -.03em; line-height: 1.14; margin: 0 0 10px;
     color: var(--navy); font-weight: 800;
   }
   .lead { color: var(--ink-2); font-size: 14.5px; margin: 0; }
-  .band { background: var(--soft); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+  .band { background: linear-gradient(180deg, var(--soft) 0%, #f8fbff 100%); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
 
-  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
-  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 13px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
   .feature {
-    background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 18px 19px;
-    transition: border-color .15s ease, box-shadow .18s ease, transform .15s ease;
+    position: relative; overflow: hidden; background: #fff; border: 1px solid var(--line); border-radius: 15px; padding: 19px 20px;
+    transition: border-color .18s ease, box-shadow .2s ease, transform .18s ease;
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
+    will-change: transform;
   }
-  .feature:hover { border-color: #c4d7ef; box-shadow: var(--shadow-sm); transform: translateY(-2px); }
+  .feature::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: radial-gradient(260px circle at var(--gx, 50%) var(--gy, 0%), rgba(0,168,232,.12), transparent 62%);
+    opacity: 0; transition: opacity .25s ease; z-index: 0;
+  }
+  .feature:hover { border-color: #b9d3f2; box-shadow: 0 20px 38px -26px rgba(15,50,100,.4); --ty: -3px; }
+  .feature:hover::before { opacity: 1; }
+  .feature > * { position: relative; z-index: 1; }
   .feature .ic {
-    width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; margin-bottom: 10px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--blue) 12%, #fff), color-mix(in srgb, var(--cyan) 12%, #fff));
-    border: 1px solid #d3e3f8; color: var(--blue); font-weight: 800; font-size: 13px;
+    width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; margin-bottom: 11px;
+    background: linear-gradient(135deg, #eef5ff, #e8f7fe);
+    border: 1px solid #d3e3f8; color: var(--blue);
+    transition: transform .2s ease, background .2s ease, color .2s ease, box-shadow .2s ease;
   }
-  .feature h3 { margin: 0 0 4px; font-size: 15px; letter-spacing: -.01em; color: var(--navy); }
+  .feature:hover .ic { transform: translateY(-2px) rotate(-3deg); background: linear-gradient(135deg, var(--blue), var(--cyan)); color: #fff; box-shadow: 0 10px 20px -10px rgba(21,101,192,.65); }
+  .feature .ic svg { width: 17px; height: 17px; stroke: currentColor; fill: none; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .feature h3 { margin: 0 0 5px; font-size: 15px; letter-spacing: -.01em; color: var(--navy); }
   .feature p { margin: 0; font-size: 13px; color: var(--ink-2); }
 
+  /* Reveal on scroll (uses individual translate so 3D card transforms stay intact) */
+  .reveal { opacity: 0; translate: 0 16px; transition: opacity .55s ease, translate .55s cubic-bezier(.2,.7,.2,1); }
+  .reveal.in { opacity: 1; translate: 0 0; }
+
   /* Downloads — only Installer, Portable, Browser extension */
-  .dl-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; align-items: stretch; }
+  .dl-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; align-items: stretch; }
   .dl-tile {
-    position: relative; background: #fff; border: 1px solid var(--line); border-radius: 15px;
-    padding: 18px 18px 16px; display: flex; flex-direction: column; gap: 10px;
-    transition: border-color .15s ease, box-shadow .18s ease, transform .15s ease;
+    position: relative; overflow: visible; background: #fff; border: 1px solid var(--line); border-radius: 15px;
+    padding: 20px 18px 17px; display: flex; flex-direction: column; gap: 10px;
+    transition: border-color .18s ease, box-shadow .2s ease, transform .18s ease;
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
   }
-  .dl-tile:hover, .dl-tile:focus-within { border-color: #b9d3f2; box-shadow: var(--shadow-sm); transform: translateY(-2px); z-index: 5; }
+  .dl-tile::before {
+    content: ""; position: absolute; top: 0; left: 12px; right: 12px; height: 2.5px; border-radius: 0 0 3px 3px;
+    background: linear-gradient(90deg, var(--blue), var(--cyan)); opacity: .7; transition: opacity .2s ease;
+  }
+  .dl-tile:nth-child(2)::before { background: linear-gradient(90deg, #4f46e5, #7c3aed, #00a8e8); }
+  .dl-tile:nth-child(3)::before { background: linear-gradient(90deg, #00a8e8, #10b981); }
+  .dl-tile:hover, .dl-tile:focus-within { border-color: #b9d3f2; box-shadow: 0 22px 42px -26px rgba(15,50,100,.45); --ty: -3px; z-index: 5; }
+  .dl-tile:hover::before { opacity: 1; }
   .dl-tile h3 { margin: 0; font-size: 15px; color: var(--navy); display: flex; align-items: center; gap: 7px; }
   .dl-tile h3 .os { font-size: 9px; font-weight: 800; letter-spacing: .1em; color: var(--blue); background: #eef5ff; border: 1px solid #d3e3f8; border-radius: 5px; padding: 1px 6px; }
   .dl-tile .dl-summary { font-size: 12.5px; color: var(--ink-2); margin: 0; }
-  .dl-tile .btn { width: 100%; margin-top: auto; }
+  .dl-tile .btn { width: 100%; margin-top: auto; position: relative; }
   .dl-tile .dl-meta { font-size: 11px; color: var(--muted); text-align: center; }
 
   /* Hover description tooltip */
@@ -166,20 +244,20 @@
     width: max-content; max-width: 250px; padding: 8px 10px; border-radius: 9px;
     background: #0f172a; color: #f8fafc; font-size: 11.5px; font-weight: 500; line-height: 1.45;
     text-align: left; box-shadow: 0 14px 30px -12px rgba(2,6,23,.55);
-    opacity: 0; pointer-events: none; transition: opacity .15s ease, transform .15s ease; z-index: 20;
+    opacity: 0; pointer-events: none; transition: opacity .15s ease, transform .15s ease; z-index: 30;
   }
   .tip::before {
     content: ""; position: absolute; left: 50%; bottom: calc(100% + 4px); transform: translateX(-50%);
-    border: 6px solid transparent; border-top-color: #0f172a; opacity: 0; transition: opacity .15s ease; z-index: 21;
+    border: 6px solid transparent; border-top-color: #0f172a; opacity: 0; transition: opacity .15s ease; z-index: 31;
   }
   .tip:hover::after, .tip:focus-visible::after, .tip:hover::before, .tip:focus-visible::before { opacity: 1; transform: translate(-50%, 0); }
   .tip:hover::before, .tip:focus-visible::before { transform: translateX(-50%); }
 
-  .dl-foot { margin-top: 14px; text-align: center; font-size: 12px; color: var(--muted); }
+  .dl-foot { margin-top: 15px; text-align: center; font-size: 12px; color: var(--muted); }
   .dl-foot a { color: var(--ink-2); font-weight: 550; }
   .notice { max-width: 760px; margin: 10px auto 0; text-align: center; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 
-  footer { padding: 26px 0 34px; border-top: 1px solid var(--line); }
+  footer { padding: 26px 0 34px; border-top: 1px solid var(--line); background: #fff; }
   .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
   .foot-brand { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
   .foot-brand .brand img { height: 18px; }
@@ -192,11 +270,13 @@
     .mock-body { grid-template-columns: 1fr; }
     .mock-chat { border-right: 0; border-bottom: 1px solid var(--line); }
     .nav-links a:not(.btn) { display: none; }
-    .hero { padding-top: 44px; }
+    .hero { padding-top: 48px; }
   }
   @media (prefers-reduced-motion: reduce) {
-    h1, .hero-claim { animation: none; color: var(--navy); }
-    .btn, .feature, .dl-tile { transition: none; }
+    .hero-claim, .btn-primary { animation: none !important; }
+    .reveal { opacity: 1; transform: none; translate: none; transition: none; }
+    .btn, .feature, .dl-tile, .mock { transition: none; transform: none !important; }
+    #heroFx { display: none; }
   }
 </style>
 </head>
@@ -219,36 +299,45 @@
   </div>
 </header>
 
-<section class="hero">
+<section class="hero" id="hero">
+  <canvas id="heroFx" aria-hidden="true"></canvas>
   <div class="wrap">
     <div class="hero-lockup">
       <img src="assets/app-icon-256.png" alt="" />
       <span>Ionity Fusion · with AEDi</span>
     </div>
-    <h1>Agentic Coding &amp; Development</h1>
-    <div class="hero-claim">The Cross-System AI Programming Interface</div>
+    <h1 id="heroTitle" class="hero-title" aria-label="Agentic Coding &amp; Development">Agentic Coding &amp; Development</h1>
+    <div class="hero-claim" id="heroClaim">The Cross-System AI Programming Interface</div>
     <p class="sub">Ionity Fusion is a local-first desktop workspace where <b>Main AI</b> plans and an open-source coding <b>Agent</b> builds, fixes, tests and ships across your folders, CLIs, MCP tools, browsers and models — in one governed interface.</p>
     <div class="hero-cta">
       <a class="btn btn-primary" href="#downloads">Download Fusion</a>
       <a class="btn btn-ghost" href="#interface">Explore the interface</a>
     </div>
     <div class="hero-note"><b>Local-first desktop</b> · Local profiles · Optional Google sign-in · AES-256-GCM vault · WIPO + GDPR/POPIA guardrails</div>
+    <div class="stats">
+      <span class="stat-pill"><i></i> OpenCode agent engine</span>
+      <span class="stat-pill"><i></i> 31 MCP connectors</span>
+      <span class="stat-pill"><i></i> Local &amp; small models</span>
+      <span class="stat-pill"><i></i> No telemetry by default</span>
+    </div>
 
-    <div class="mock" aria-hidden="true">
-      <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><img src="assets/app-icon-256.png" alt="" /><span>Ionity Fusion</span><span class="mono" style="margin-left:auto">Chat · workspace</span></div>
-      <div class="mock-body">
-        <div class="mock-chat">
-          <div class="mock-chiprow"><span class="tag violet">Orchestration ON</span><span class="tag green">Main AI → Agent</span><span class="tag">Shared thread</span></div>
-          <div class="bubble-u">Fix the failing auth test and write a release checklist for this folder.</div>
-          <div class="bubble-a"><b>Main AI</b> handed the workload to the <b>Agent</b> with the full thread, workspace and folder memory.</div>
-          <div class="bubble-a">Done — patched <span class="mono">src/auth.ts</span>, created <span class="mono">RELEASE_CHECKLIST.md</span> and verified with <span class="mono">npm test</span>.</div>
-        </div>
-        <div class="mock-right">
-          <div class="mock-label">Workspace</div>
-          <div class="qa"><span class="dot"></span> .ionity.ai folder memory</div>
-          <div class="qa"><span class="dot"></span> RAG vectors &amp; ML Nest</div>
-          <div class="qa"><span class="dot"></span> MCP tools &amp; CLI Providers</div>
-          <div class="qa"><span class="dot"></span> Live preview · Git checkpoints</div>
+    <div class="mock-wrap">
+      <div class="mock" id="heroMock" aria-hidden="true">
+        <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><img src="assets/app-icon-256.png" alt="" /><span>Ionity Fusion</span><span class="mono" style="margin-left:auto">Chat · workspace</span></div>
+        <div class="mock-body">
+          <div class="mock-chat">
+            <div class="mock-chiprow"><span class="tag violet">Orchestration ON</span><span class="tag green">Main AI → Agent</span><span class="tag">Shared thread</span></div>
+            <div class="bubble-u">Fix the failing auth test and write a release checklist for this folder.</div>
+            <div class="bubble-a"><b>Main AI</b> handed the workload to the <b>Agent</b> with the full thread, workspace and folder memory.</div>
+            <div class="bubble-a">Done — patched <span class="mono">src/auth.ts</span>, created <span class="mono">RELEASE_CHECKLIST.md</span> and verified with <span class="mono">npm test</span>.</div>
+          </div>
+          <div class="mock-right">
+            <div class="mock-label">Workspace</div>
+            <div class="qa"><span class="dot"></span> .ionity.ai folder memory</div>
+            <div class="qa"><span class="dot"></span> RAG vectors &amp; ML Nest</div>
+            <div class="qa"><span class="dot"></span> MCP tools &amp; CLI Providers</div>
+            <div class="qa"><span class="dot"></span> Live preview · Git checkpoints</div>
+          </div>
         </div>
       </div>
     </div>
@@ -257,69 +346,99 @@
 
 <section id="interface">
   <div class="wrap">
-    <div class="sec-head">
+    <div class="sec-head reveal">
       <div class="kicker">What is a cross-system AI programming interface?</div>
       <h2>One AI interface across every system you build with</h2>
       <p class="lead">Local projects, terminals, cloud providers, MCP tools, browsers, databases and local models — behind one governed workspace with real memory.</p>
     </div>
     <div class="grid-3">
-      <article class="feature"><div class="ic">▣</div><h3>Local project system</h3><p>Open any folder: Fusion indexes files and writes append-only, hash-chained <span class="mono">.ionity.ai</span> memory plus a local <span class="mono">AEDi/</span> context.</p></article>
-      <article class="feature"><div class="ic">⌘</div><h3>Agentic coding engine</h3><p>Bundled open-source <b>OpenCode</b> engine reads code, edits files, runs tests, calls MCP tools and verifies results — with Main AI orchestrating.</p></article>
-      <article class="feature"><div class="ic">⛨</div><h3>Private &amp; governed</h3><p>Encrypted vault, strict/balanced/speedy permissions, sandboxed runs and always-on <b>WIPO + GDPR/POPIA</b> guardrails. Local models supported with no cloud key.</p></article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 6.5A2.5 2.5 0 0 1 5.5 4h4l2 2.5h7A2.5 2.5 0 0 1 21 9v8.5a2.5 2.5 0 0 1-2.5 2.5h-13A2.5 2.5 0 0 1 3 17.5v-11Z"/></svg></div>
+        <h3>Local project system</h3><p>Open any folder: Fusion indexes files and writes append-only, hash-chained <span class="mono">.ionity.ai</span> memory plus a local <span class="mono">AEDi/</span> context.</p>
+      </article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="m7 8-4 4 4 4M17 8l4 4-4 4M14 5l-4 14"/></svg></div>
+        <h3>Agentic coding engine</h3><p>Bundled open-source <b>OpenCode</b> engine reads code, edits files, runs tests, calls MCP tools and verifies results — with Main AI orchestrating.</p>
+      </article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 7.6 7.5 9.5 4.4-1.9 7.5-5.1 7.5-9.5V6L12 3Z"/><path d="m9 12 2 2 4-4"/></svg></div>
+        <h3>Private &amp; governed</h3><p>Encrypted vault, strict/balanced/speedy permissions, sandboxed runs and always-on <b>WIPO + GDPR/POPIA</b> guardrails. Local models supported with no cloud key.</p>
+      </article>
     </div>
   </div>
 </section>
 
 <section id="agent" class="band">
   <div class="wrap">
-    <div class="sec-head">
+    <div class="sec-head reveal">
       <div class="kicker">Open-source agent engine</div>
       <h2>An open-source coding Agent, orchestrated inside your desktop</h2>
       <p class="lead">Read → plan → act → verify → remember. Every answer is grounded in your files and folder memory; every change follows your permission mode.</p>
     </div>
     <div class="grid-3">
-      <article class="feature"><div class="ic">⇄</div><h3>Main AI ↔ Agent handoffs</h3><p>Main AI answers questions and hands hands-on workloads to the Agent with the shared thread, workspace, memory and local context.</p></article>
-      <article class="feature"><div class="ic">◈</div><h3>Local &amp; small models</h3><p>Run fully local with Ollama, LM Studio, llama.cpp, vLLM or Jan — or connect cloud accounts and API keys when you need more power.</p></article>
-      <article class="feature"><div class="ic">⚙</div><h3>Nest, skills &amp; automation</h3><p>Nested AI storage for RAG vectors and ML state, reusable skills, scheduled tasks and natural-language <span class="mono">notify</span> reminders in Chat.</p></article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M4 7h11l-3-3M20 17H9l3 3"/></svg></div>
+        <h3>Main AI ↔ Agent handoffs</h3><p>Main AI answers questions and hands hands-on workloads to the Agent with the shared thread, workspace, memory and local context.</p>
+      </article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/><circle cx="12" cy="12" r="3.5"/></svg></div>
+        <h3>Local &amp; small models</h3><p>Run fully local with Ollama, LM Studio, llama.cpp, vLLM or Jan — or connect cloud accounts and API keys when you need more power.</p>
+      </article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M4.9 6.8l2.8 2.8M16.3 14.4l2.8 2.8M3 12h4M17 12h4"/><circle cx="12" cy="12" r="4"/></svg></div>
+        <h3>Nest, skills &amp; automation</h3><p>Nested AI storage for RAG vectors and ML state, reusable skills, scheduled tasks and natural-language <span class="mono">notify</span> reminders in Chat.</p>
+      </article>
     </div>
   </div>
 </section>
 
 <section id="security">
   <div class="wrap">
-    <div class="sec-head">
+    <div class="sec-head reveal">
       <div class="kicker">Security you can explain to a client</div>
       <h2>Private by default. Explicit by design.</h2>
       <p class="lead">Your files, memory, keys and conversations stay on your PC unless you connect a cloud model or provider yourself.</p>
     </div>
     <div class="grid-2">
-      <article class="feature"><div class="ic">1</div><h3>Encrypted vault</h3><p>Memory, index, chats, connector tokens and database DSNs live in one AES-256-GCM vault with a fresh nonce per save.</p></article>
-      <article class="feature"><div class="ic">2</div><h3>Local profiles, optional Google</h3><p>Fusion opens with a local profile on this PC — no forced login. Google/Firebase sign-in and lock screen are optional.</p></article>
-      <article class="feature"><div class="ic">3</div><h3>WIPO + GDPR/POPIA guardrails</h3><p>Attribution, data minimisation, consent, redaction and data-subject rights are enforced across Main AI, AEDi and Agent runs.</p></article>
-      <article class="feature"><div class="ic">4</div><h3>No telemetry by default</h3><p>ML profile and engagement stay local. Sharing de-identified, stripped training data is strictly opt-in.</p></article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="10" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></div>
+        <h3>Encrypted vault</h3><p>Memory, index, chats, connector tokens and database DSNs live in one AES-256-GCM vault with a fresh nonce per save.</p>
+      </article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4.5 20a7.5 7.5 0 0 1 15 0"/></svg></div>
+        <h3>Local profiles, optional Google</h3><p>Fusion opens with a local profile on this PC — no forced login. Google/Firebase sign-in and lock screen are optional.</p>
+      </article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M12 3 4.5 6v5.5c0 4.4 3.1 7.6 7.5 9.5 4.4-1.9 7.5-5.1 7.5-9.5V6L12 3Z"/></svg></div>
+        <h3>WIPO + GDPR/POPIA guardrails</h3><p>Attribution, data minimisation, consent, redaction and data-subject rights are enforced across Main AI, AEDi and Agent runs.</p>
+      </article>
+      <article class="feature reveal">
+        <div class="ic"><svg viewBox="0 0 24 24"><path d="M3 12h4l2-6 4 12 2-6h6"/></svg></div>
+        <h3>No telemetry by default</h3><p>ML profile and engagement stay local. Sharing de-identified, stripped training data is strictly opt-in.</p>
+      </article>
     </div>
   </div>
 </section>
 
 <section id="downloads" class="band">
   <div class="wrap">
-    <div class="sec-head">
+    <div class="sec-head reveal">
       <div class="kicker">Download · v1.0.0</div>
       <h2>Get Ionity Fusion</h2>
       <p class="lead">Hover any option for details.</p>
     </div>
     <div class="dl-row">
-      <div class="dl-tile">
+      <div class="dl-tile reveal">
         <h3>Windows Installer <span class="os">X64</span></h3>
         <p class="dl-summary">Standard setup for this PC.</p>
         <a class="btn btn-primary tip" data-tip="Recommended: installs Ionity Fusion for your user with Start Menu shortcuts, bundled engine and all resources." title="Installs for your user with Start Menu shortcuts, bundled engine and all resources." href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_x64-setup.exe">Download installer</a>
       </div>
-      <div class="dl-tile">
+      <div class="dl-tile reveal">
         <h3>Windows Portable <span class="os">X64</span></h3>
         <p class="dl-summary">No installation needed.</p>
         <a class="btn btn-ghost tip" data-tip="Portable executable: run straight from any folder without installing. Keep the resources folder beside it for bundled tools." title="Portable executable: run straight from any folder without installing." href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/IonityFusion.exe">Download portable</a>
       </div>
-      <div class="dl-tile">
+      <div class="dl-tile reveal">
         <h3>Browser Extension</h3>
         <p class="dl-summary">Capture web pages into Fusion.</p>
         <a class="btn btn-soft tip" data-tip="Manifest V3 side-panel extension for Chrome, Edge and Brave with bundled offline OCR and a secure native bridge." title="Manifest V3 side-panel extension for Chrome, Edge and Brave with bundled offline OCR." href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/IonityFusion-chrome-extension.zip">Download extension</a>
@@ -340,11 +459,295 @@
     <div class="foot-links">
       <a href="https://github.com/AntwerpDesignsIonity/ionity-fusion" target="_blank" rel="noopener">GitHub</a>
       <a href="https://www.ionity.co.za" target="_blank" rel="noopener">ionity.co.za</a>
-      <a href="https://index.ionity.co.za" target="_blank" rel="noopener">Ionity Index</a>
+      <a href="https://index.ionity.co.za" target="_blank" rel="noopener">Index</a>
       <a href="references.pdf">References</a>
     </div>
   </div>
 </footer>
 
+<script>
+(function () {
+  "use strict";
+  const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const fine = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+
+  /* ---------- 1. Magnetic headline: letters follow the mouse ---------- */
+  const title = document.getElementById("heroTitle");
+  const claim = document.getElementById("heroClaim");
+  const hero = document.getElementById("hero");
+  const pointer = { x: -9999, y: -9999, active: false, seenAt: 0 };
+  let chars = [];
+  let heroVisible = true;
+  let titleRaf = null;
+
+  if (title) {
+    const raw = title.getAttribute("aria-label") || title.textContent || "Agentic Coding & Development";
+    title.textContent = "";
+    const inner = document.createElement("span");
+    inner.className = "mag-inner";
+    inner.setAttribute("aria-hidden", "true");
+    raw.split(/(\s+)/).forEach((part) => {
+      if (!part) return;
+      if (/^\s+$/.test(part)) { inner.appendChild(document.createTextNode(" ")); return; }
+      const word = document.createElement("span");
+      word.className = "mword";
+      [...part].forEach((ch) => {
+        const span = document.createElement("span");
+        span.className = "mchar";
+        span.textContent = ch;
+        word.appendChild(span);
+      });
+      inner.appendChild(word);
+    });
+    title.appendChild(inner);
+    chars = Array.from(inner.querySelectorAll(".mchar")).map((el) => ({
+      el, cx: 0, cy: 0, curX: 0, curY: 0, curR: 0, curS: 1, curGlow: 0,
+    }));
+  }
+
+  const measureChars = () => {
+    if (!title || !chars.length) return;
+    const inner = title.querySelector(".mag-inner");
+    if (inner) inner.style.transform = "none";
+    chars.forEach((c) => {
+      c.el.style.transform = "none";
+      c.el.style.color = "";
+      c.el.style.textShadow = "";
+    });
+    const rects = chars.map((c) => c.el.getBoundingClientRect());
+    chars.forEach((c, i) => {
+      c.cx = rects[i].left + rects[i].width / 2;
+      c.cy = rects[i].top + rects[i].height / 2;
+    });
+  };
+
+  const mixColor = (t) => {
+    // navy (11,27,51) -> blue (21,101,192) -> cyan (0,168,232)
+    let r, g, b;
+    if (t < 0.5) {
+      const k = t / 0.5;
+      r = 11 + (21 - 11) * k; g = 27 + (101 - 27) * k; b = 51 + (192 - 51) * k;
+    } else {
+      const k = (t - 0.5) / 0.5;
+      r = 21 + (0 - 21) * k; g = 101 + (168 - 101) * k; b = 192 + (232 - 192) * k;
+    }
+    return `rgb(${Math.round(r)},${Math.round(g)},${Math.round(b)})`;
+  };
+
+  const updateTitle = () => {
+    titleRaf = null;
+    if (!title || !chars.length || !heroVisible || document.hidden) return;
+    const inner = title.querySelector(".mag-inner");
+    const speed = 0.16;
+    let moving = false;
+    const radius = Math.max(130, Math.min(220, window.innerWidth * 0.14));
+
+    chars.forEach((c) => {
+      let tx = 0, ty = 0, tS = 1, tR = 0, tGlow = 0;
+      if (pointer.active && !reduce) {
+        const dx = pointer.x - c.cx;
+        const dy = pointer.y - c.cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < radius) {
+          const f = Math.pow(1 - dist / radius, 1.6);
+          // magnetic pull toward the cursor (letters lean toward it)
+          tx = dx * 0.24 * f;
+          ty = dy * 0.30 * f;
+          tS = 1 + 0.14 * f;
+          tR = (dx / radius) * 9 * f;
+          tGlow = Math.min(1, f * 1.25);
+        }
+      }
+      if (reduce) { tx = 0; ty = 0; tS = 1; tR = 0; tGlow = 0; }
+      c.curX += (tx - c.curX) * speed;
+      c.curY += (ty - c.curY) * speed;
+      c.curR += (tR - c.curR) * speed;
+      c.curS += (tS - c.curS) * speed;
+      c.curGlow += (tGlow - c.curGlow) * speed;
+      if (Math.abs(tx - c.curX) > 0.02 || Math.abs(ty - c.curY) > 0.02 || Math.abs(tS - c.curS) > 0.002) moving = true;
+      const lift = -c.curGlow * 2.2;
+      c.el.style.transform = `translate3d(${c.curX.toFixed(2)}px, ${(c.curY + lift).toFixed(2)}px, 0) rotate(${c.curR.toFixed(2)}deg) scale(${c.curS.toFixed(3)})`;
+      if (c.curGlow > 0.02) {
+        c.el.style.color = mixColor(c.curGlow);
+        c.el.style.textShadow = `0 0 ${(18 * c.curGlow).toFixed(1)}px rgba(0,168,232,${(0.42 * c.curGlow).toFixed(2)}), 0 6px 18px rgba(21,101,192,${(0.25 * c.curGlow).toFixed(2)})`;
+      } else {
+        c.el.style.color = "";
+        c.el.style.textShadow = "";
+      }
+    });
+
+    // Whole heading + claim subtle 3D follow/tilt
+    if (inner) {
+      let tiltX = 0, tiltY = 0;
+      if (pointer.active && !reduce && title) {
+        const r = title.getBoundingClientRect();
+        const nx = Math.max(-1, Math.min(1, ((pointer.x - (r.left + r.width / 2)) / (r.width / 2 + 140))));
+        const ny = Math.max(-1, Math.min(1, ((pointer.y - (r.top + r.height / 2)) / (r.height / 2 + 140))));
+        tiltY = nx * 5.5;
+        tiltX = -ny * 4.5;
+      }
+      inner.style.transform = `rotateX(${tiltX.toFixed(2)}deg) rotateY(${tiltY.toFixed(2)}deg) translateZ(0)`;
+    }
+    if (claim && !reduce) {
+      const r = claim.getBoundingClientRect();
+      const nx = pointer.active ? Math.max(-1, Math.min(1, (pointer.x - (r.left + r.width / 2)) / 420)) : 0;
+      claim.style.transform = `translate3d(${(nx * -7).toFixed(2)}px, 0, 0) rotate(${(nx * -0.6).toFixed(2)}deg)`;
+    }
+
+    if (moving || pointer.active) {
+      titleRaf = requestAnimationFrame(updateTitle);
+    } else {
+      titleRaf = null;
+    }
+  };
+
+  const startTitleLoop = () => {
+    if (!titleRaf) titleRaf = requestAnimationFrame(updateTitle);
+  };
+
+  if (title && !reduce) {
+    window.requestAnimationFrame(() => {
+      measureChars();
+      startTitleLoop();
+    });
+    window.addEventListener("resize", () => { measureChars(); startTitleLoop(); }, { passive: true });
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver((entries) => {
+        heroVisible = entries[0] ? entries[0].isIntersecting : true;
+        if (heroVisible) { measureChars(); startTitleLoop(); }
+      }, { threshold: 0.02 }).observe(title);
+    }
+  }
+
+  /* ---------- 2. Pointer tracking: glow, particles, 3D tilt ---------- */
+  const tiltEls = Array.from(document.querySelectorAll(".feature, .dl-tile, #heroMock"));
+  const onMove = (e) => {
+    pointer.x = e.clientX; pointer.y = e.clientY; pointer.active = true; pointer.seenAt = performance.now();
+    if (hero) {
+      const hr = hero.getBoundingClientRect();
+      const px = Math.max(0, Math.min(1, (e.clientX - hr.left) / Math.max(1, hr.width)));
+      const py = Math.max(0, Math.min(1, (e.clientY - hr.top) / Math.max(1, hr.height)));
+      hero.style.setProperty("--px", (px * 100).toFixed(1) + "%");
+      hero.style.setProperty("--py", (py * 100).toFixed(1) + "%");
+    }
+    if (fxCtx) { fxPointer.x = e.clientX; fxPointer.y = e.clientY; fxPointer.active = true; }
+    if (!reduce && fine) {
+      tiltEls.forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (e.clientX < r.left - 80 || e.clientX > r.right + 80 || e.clientY < r.top - 80 || e.clientY > r.bottom + 80) return;
+        const px = (e.clientX - r.left) / Math.max(1, r.width);
+        const py = (e.clientY - r.top) / Math.max(1, r.height);
+        el.style.setProperty("--gx", (px * 100).toFixed(1) + "%");
+        el.style.setProperty("--gy", (py * 100).toFixed(1) + "%");
+        el.style.setProperty("--rx", ((0.5 - py) * 4.5).toFixed(2) + "deg");
+        el.style.setProperty("--ry", ((px - 0.5) * 5.5).toFixed(2) + "deg");
+      });
+    }
+    if (title && !reduce) startTitleLoop();
+  };
+  const onLeave = () => {
+    pointer.active = false;
+    if (fxPointer) fxPointer.active = false;
+    if (hero) { hero.style.setProperty("--px", "50%"); hero.style.setProperty("--py", "35%"); }
+    tiltEls.forEach((el) => {
+      el.style.setProperty("--rx", "0deg"); el.style.setProperty("--ry", "0deg");
+      el.style.setProperty("--gx", "50%"); el.style.setProperty("--gy", "0%");
+    });
+    if (title && !reduce) startTitleLoop();
+  };
+  window.addEventListener("pointermove", onMove, { passive: true });
+  document.addEventListener("pointerleave", onLeave, { passive: true });
+  window.addEventListener("scroll", () => {
+    if (pointer.active && performance.now() - pointer.seenAt > 900) {
+      const ev = { clientX: pointer.x, clientY: pointer.y };
+      // keep remembered position but refresh rects when the page scrolls
+      if (title && !reduce) { measureChars(); startTitleLoop(); }
+      void ev;
+    }
+  }, { passive: true });
+
+  /* ---------- 3. Hero particle constellation ---------- */
+  let fxCtx = null;
+  const fxPointer = { x: -9999, y: -9999, active: false };
+  const fxCv = document.getElementById("heroFx");
+  if (fxCv && !reduce) {
+    const ctx = fxCv.getContext("2d");
+    fxCtx = ctx;
+    let cw = 0, ch = 0, dpr = 1, parts = [], fxRaf = null, fxVisible = true;
+    const palette = ["21,101,192", "0,168,232", "79,70,229", "14,165,233"];
+    const resizeFx = () => {
+      const r = hero ? hero.getBoundingClientRect() : { width: innerWidth, height: 560 };
+      cw = Math.max(320, r.width); ch = Math.max(380, r.height);
+      dpr = Math.min(2, window.devicePixelRatio || 1);
+      fxCv.width = Math.round(cw * dpr); fxCv.height = Math.round(ch * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const count = Math.max(26, Math.min(56, Math.round((cw * ch) / 22000)));
+      parts = Array.from({ length: count }, (_, i) => ({
+        x: Math.random() * cw, y: Math.random() * ch,
+        vx: (Math.random() - 0.5) * 0.24, vy: (Math.random() - 0.5) * 0.24,
+        r: 1 + Math.random() * 1.7, a: 0.15 + Math.random() * 0.32,
+        c: palette[i % palette.length],
+      }));
+    };
+    const drawFx = () => {
+      fxRaf = null;
+      if (!fxVisible || document.hidden) return;
+      ctx.clearRect(0, 0, cw, ch);
+      const hr = hero ? hero.getBoundingClientRect() : { left: 0, top: 0 };
+      const lx = fxPointer.active ? fxPointer.x - hr.left : -9999;
+      const ly = fxPointer.active ? fxPointer.y - hr.top : -9999;
+      for (let i = 0; i < parts.length; i++) {
+        const p = parts[i];
+        p.x += p.vx; p.y += p.vy;
+        if (p.x < -10) p.x = cw + 10; if (p.x > cw + 10) p.x = -10;
+        if (p.y < -10) p.y = ch + 10; if (p.y > ch + 10) p.y = -10;
+        const dxm = p.x - lx, dym = p.y - ly, dm = Math.hypot(dxm, dym);
+        if (dm < 130 && dm > 1) { p.x += (dxm / dm) * 0.22; p.y += (dym / dm) * 0.22; }
+        for (let j = i + 1; j < parts.length; j++) {
+          const q = parts[j];
+          const dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
+          if (d2 < 12000) {
+            const alpha = (1 - d2 / 12000) * 0.14;
+            ctx.strokeStyle = "rgba(21,101,192," + alpha.toFixed(3) + ")";
+            ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+          }
+        }
+        ctx.beginPath();
+        ctx.fillStyle = "rgba(" + p.c + "," + p.a.toFixed(2) + ")";
+        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
+        if (dm < 150) {
+          ctx.strokeStyle = "rgba(0,168,232," + ((1 - dm / 150) * 0.24).toFixed(3) + ")";
+          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(lx, ly); ctx.stroke();
+        }
+      }
+      fxRaf = requestAnimationFrame(drawFx);
+    };
+    if ("IntersectionObserver" in window && hero) {
+      new IntersectionObserver((entries) => {
+        fxVisible = entries[0] ? entries[0].isIntersecting : true;
+        if (fxVisible && !fxRaf) drawFx();
+      }, { threshold: 0.01 }).observe(hero);
+    }
+    document.addEventListener("visibilitychange", () => { if (!document.hidden && !fxRaf) drawFx(); });
+    window.addEventListener("resize", () => { resizeFx(); if (!fxRaf) drawFx(); }, { passive: true });
+    resizeFx();
+    drawFx();
+  }
+
+  /* ---------- 4. Scroll reveal ---------- */
+  const reveals = Array.from(document.querySelectorAll(".reveal"));
+  if (reduce || !("IntersectionObserver" in window)) {
+    reveals.forEach((el) => el.classList.add("in"));
+  } else {
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) { entry.target.classList.add("in"); io.unobserve(entry.target); }
+      });
+    }, { threshold: 0.1, rootMargin: "0px 0px -30px 0px" });
+    reveals.forEach((el) => io.observe(el));
+  }
+})();
+</script>
 </body>
 </html>
