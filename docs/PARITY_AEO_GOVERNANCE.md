@@ -62,7 +62,7 @@ This is the delivery map for the Tier 1–4 request. Every claim points to real 
 - Live: all 12 page URLs + AEO/governance files return **HTTP 200** (clean URLs; `.html` requests redirect to clean URLs); 11 subpages checked via CDP at desktop + mobile with **0 console / 0 network errors**; subpages have **no horizontal overflow** at 360/390/768/1440; homepage smoke passes 5 viewports; `qa/site-ui-smoke.mjs` passes **179/179** checks across 9 device sizes after enlarging the mobile Get Fusion tap target to 44 px.
 - Desktop app rebuilt with the new UI/backend (Tauri NSIS build, installer 112.4 MB), packaged (`scripts/package.ps1`) and installed at `%LOCALAPPDATA%\Ionity Fusion\ionity-fusion.exe`; Windows hashes on the Download page match the refreshed GitHub release digests.
 - CLI install was verified from the pinned release tarball (`ionity-fusion-1.0.0.tgz`, 97 KB): `npm install -g <release-tarball>` installs the `fusion` bin; `fusion --version`, `fusion plan`, `fusion --mini --local` and the real bundled-engine run all succeeded. (On Windows npm 11, `npm install -g github:...` produced a broken junction to a cleaned cache dir; the published tarball URL is the reliable install path and is what the site documents.)
-- Cloudflare Worker deployed; version `5d86afa4-e615-4159-a978-2d70c91233bf` (or newer after redeploy).
+- Cloudflare Worker deployed with the final site; version `91eb78fc-3b03-4581-9c0c-66e238fcd6c0` (Worker `ionity-fusion-ai`, custom domain `ai.ionity.co.za`). Live `security.txt` detached PGP signature verifies against the published key (`71D154DB203EABE715579A2EAE8092DC78326CBA`).
 
 ## Honest gaps / next actions
 
