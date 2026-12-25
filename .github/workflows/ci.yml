@@ -35,6 +35,13 @@ jobs:
       - name: TypeScript + Vite production build
         run: npm run build
 
+      - name: Site + Worker checks
+        shell: bash
+        run: |
+          node --check site/assets/site-app.js
+          node --check cloudflare/worker/worker.mjs
+          node qa/neumathway-test.mjs
+
       - name: Guard against committed secrets and huge binaries
         shell: pwsh
         run: |

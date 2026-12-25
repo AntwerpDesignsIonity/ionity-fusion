@@ -1,0 +1,26 @@
+{
+  "name": "Ionity Fusion — Agentic Coding & Development",
+  "short_name": "Ionity Fusion",
+  "description": "The Cross-System AI Programming Interface: local-first agentic coding, RAG, MCP tools and a governed AI workspace.",
+  "id": "/",
+  "start_url": "/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#ffffff",
+  "theme_color": "#1565c0",
+  "lang": "en-ZA",
+  "dir": "ltr",
+  "categories": ["developer", "productivity", "business"],
+  "icons": [
+    { "src": "assets/icon-180.png", "sizes": "180x180", "type": "image/png", "purpose": "any" },
+    { "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Interface", "short_name": "Interface", "url": "/#interface", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Security", "short_name": "Security", "url": "/#security", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Download", "short_name": "Download", "url": "/#downloads", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+  ]
+}

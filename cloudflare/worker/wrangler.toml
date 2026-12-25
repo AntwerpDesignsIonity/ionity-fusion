@@ -1,4 +1,5 @@
 name = "ionity-fusion-ai"
+main = "worker.mjs"
 compatibility_date = "2026-12-01"
 workers_dev = true
 
@@ -8,3 +9,5 @@ routes = [
 
 [assets]
 directory = "../../site"
+binding = "ASSETS"
+run_worker_first = ["/api/*"]

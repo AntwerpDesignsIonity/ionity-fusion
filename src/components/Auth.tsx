@@ -79,9 +79,7 @@ function AuthArt({ mode, workspaceName }: { mode: "onboard" | "lock"; workspaceN
             {[
               ["ionity.co.za", "https://www.ionity.co.za"],
               ["index.ionity.co.za", "https://index.ionity.co.za"],
-              ["ionity.today", "https://www.ionity.today"],
-              ["GitHub", "https://github.com/AntwerpDesignsIonity"],
-              ["LinkedIn", "https://www.linkedin.com/in/ionity"],
+              ["seo.ionity.co.za", "https://seo.ionity.co.za"],
             ].map(([label, url]) => (
               <button key={url} type="button" className="auth-relation" onClick={() => api.openExternal(url).catch(() => {})} title={url}>
                 <IonBrowser size={12} /> {label}

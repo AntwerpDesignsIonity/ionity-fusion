@@ -1,0 +1,38 @@
+<svg viewBox="0 0 1200 280" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid slice">
+  <defs>
+    <linearGradient id="abg" x1="0" y1="0" x2="1200" y2="280" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0B142C"/>
+      <stop offset="45%" stop-color="#172554"/>
+      <stop offset="100%" stop-color="#1E1B4B"/>
+    </linearGradient>
+    <radialGradient id="aorb1" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(260 120) scale(340 190)">
+      <stop offset="0%" stop-color="#2563EB" stop-opacity="0.34"/>
+      <stop offset="100%" stop-color="#0B142C" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="aorb2" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(940 150) scale(360 190)">
+      <stop offset="0%" stop-color="#06B6D4" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#7C3AED" stop-opacity="0.18"/>
+      <stop offset="100%" stop-color="#1E1B4B" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="beam" x1="80" y1="140" x2="1120" y2="140" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#38BDF8" stop-opacity="0"/>
+      <stop offset="22%" stop-color="#60A5FA" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#A78BFA" stop-opacity="0.65"/>
+      <stop offset="78%" stop-color="#22D3EE" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#38BDF8" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="1200" height="280" fill="url(#abg)"/>
+  <rect width="1200" height="280" fill="url(#aorb1)"/>
+  <rect width="1200" height="280" fill="url(#aorb2)"/>
+  <path d="M40 175C220 95 410 95 600 140C790 185 975 180 1160 95" stroke="url(#beam)" stroke-width="2" fill="none"/>
+  <path d="M40 125C250 195 430 195 610 140C790 85 985 90 1160 175" stroke="url(#beam)" stroke-width="1.2" stroke-opacity="0.65" fill="none"/>
+  <g>
+    <circle cx="240" cy="126" r="14" fill="#3B82F6" fill-opacity="0.22"/>
+    <circle cx="240" cy="126" r="4" fill="#DBEAFE"/>
+    <circle cx="600" cy="140" r="18" fill="#8B5CF6" fill-opacity="0.24"/>
+    <circle cx="600" cy="140" r="5" fill="#FFFFFF"/>
+    <circle cx="955" cy="134" r="15" fill="#22D3EE" fill-opacity="0.22"/>
+    <circle cx="955" cy="134" r="4.2" fill="#CFFAFE"/>
+  </g>
+</svg>

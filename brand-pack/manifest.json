@@ -1,0 +1,269 @@
+{
+  "policy": "POL 986 AED · License AED 900 · MIT core",
+  "files": [
+    {
+      "path": "README.md",
+      "bytes": 1058,
+      "sha256": "e0bf9579afd75dbd24d0347b7664ab4991b737be2b3270bf7ebc1c5074c8b118"
+    },
+    {
+      "path": "icons/favicon-32.png",
+      "bytes": 2726,
+      "sha256": "0f97d9cf13cd2e3790427743a7969e33ee53a69baaaa10342b60fa4280f48255"
+    },
+    {
+      "path": "icons/icon-180.png",
+      "bytes": 28455,
+      "sha256": "c7ff573e12e7d8a0f168b295e577bc28ac08c5c51787124222f28492bf7b35fe"
+    },
+    {
+      "path": "icons/icon-192.png",
+      "bytes": 32137,
+      "sha256": "5df8e7b10a6e31ea40c1834292ff84d32d194037877b16daec5e13c59c602ff5"
+    },
+    {
+      "path": "icons/icon-512.png",
+      "bytes": 147955,
+      "sha256": "6f567d7ae1e286a937bdc60a943e7cce20a6e4d9a9dc199aa724de0335db9810"
+    },
+    {
+      "path": "icons/og-cover.png",
+      "bytes": 69972,
+      "sha256": "7d8697b8126a6c0b7b8cb53f06d156f237f6a7a984d9a53fa63292ff87e7cfde"
+    },
+    {
+      "path": "integrations/atlassian.svg",
+      "bytes": 369,
+      "sha256": "c0aaa685c710bfe6a824b0076287f4383c85cc67bc561059814885d0d6184f39"
+    },
+    {
+      "path": "integrations/brave.svg",
+      "bytes": 2109,
+      "sha256": "8459bc225e06323efb6a48c53e92935dedaea4be5f6217b3602ed393e3f85b26"
+    },
+    {
+      "path": "integrations/canva.svg",
+      "bytes": 2751,
+      "sha256": "fef5f536c49ca8555c89523af76c9426b84d927027dec7003ff5b7347648c269"
+    },
+    {
+      "path": "integrations/confluence.svg",
+      "bytes": 721,
+      "sha256": "727c038b6cc4e909834e832e6cfc0edf8564787fc02fb5e798f221963e9438bb"
+    },
+    {
+      "path": "integrations/figma.svg",
+      "bytes": 1088,
+      "sha256": "acad15ac356ab005ed0870bbed4bdc34751101a833c04e23ae7056f19a486de9"
+    },
+    {
+      "path": "integrations/filesystem.svg",
+      "bytes": 728,
+      "sha256": "5f7ee90e9936e081bb1975b0d9a436bb5b75e3c7642fdf2fdde4a5732145a8ef"
+    },
+    {
+      "path": "integrations/github.svg",
+      "bytes": 816,
+      "sha256": "9a70094bf6f3694f061e86f6e1913f97476f1996d06f1573a9dd6381c5357f6b"
+    },
+    {
+      "path": "integrations/gmail.svg",
+      "bytes": 334,
+      "sha256": "75314627efc978ff59a6bdda182691a35d819e4ec42cb5a1dbe95e111a660fac"
+    },
+    {
+      "path": "integrations/google.svg",
+      "bytes": 451,
+      "sha256": "bd52523b7d7e1c43327f6081fe4cd4a3f207e3075cd673294da106f80b138c27"
+    },
+    {
+      "path": "integrations/googlecalendar.svg",
+      "bytes": 1195,
+      "sha256": "72ad2686caec34f6b18273d0ba00004352796601f70bbcede0045c0c97729be7"
+    },
+    {
+      "path": "integrations/googlechat.svg",
+      "bytes": 313,
+      "sha256": "60f8ddfa1818f41d0cfc5888151199ee5cc6b85896af255de869627c3b95eb23"
+    },
+    {
+      "path": "integrations/googledocs.svg",
+      "bytes": 367,
+      "sha256": "d75f7fc95dc342fe60f88a007d4da126174cd3d2d1d05ee3455faa763e2b72e3"
+    },
+    {
+      "path": "integrations/googledrive.svg",
+      "bytes": 587,
+      "sha256": "7affe74e28d114ca1e7559b32075daedf8ce9daf72e6a66cca2ebd62e0285f48"
+    },
+    {
+      "path": "integrations/googlesheets.svg",
+      "bytes": 431,
+      "sha256": "c19548bdf0a4f7fa5a787d109634bd7dd276df8acbc848ce63d3e3143265305a"
+    },
+    {
+      "path": "integrations/googleslides.svg",
+      "bytes": 351,
+      "sha256": "1ab003c549f0a21d5ceb783c450dd95e7873f4f81d7e6081071063544ab75546"
+    },
+    {
+      "path": "integrations/googletasks.svg",
+      "bytes": 635,
+      "sha256": "1a38ba84650119e23450302b9b8f8d95ef4292626d84f1ea03d431d5274d2025"
+    },
+    {
+      "path": "integrations/ionity-index.svg",
+      "bytes": 519,
+      "sha256": "4f461e96786f2e3cdb4602ec7f85b03c726fb920f817d8a5f9b3058a48e5cfe9"
+    },
+    {
+      "path": "integrations/jira.svg",
+      "bytes": 474,
+      "sha256": "82a6aebcc2eff5466ec70bdedcba22e0ae1588f3fbccd3eecbccc33c523d7423"
+    },
+    {
+      "path": "integrations/linear.svg",
+      "bytes": 447,
+      "sha256": "a8835933683a096b19bd09da235f055215f68dc4f7e1309997189eaae0386d38"
+    },
+    {
+      "path": "integrations/local-folder.svg",
+      "bytes": 703,
+      "sha256": "789bfa50bc92e85be3e1f26dbf9d2fa0addbc29dc54d6c8fa444621b86f1fc7c"
+    },
+    {
+      "path": "integrations/mcp-everything.svg",
+      "bytes": 583,
+      "sha256": "cccac788f3f5ff4efb8c5716927b7615e7a617f45e025b2374d8b633d19e3769"
+    },
+    {
+      "path": "integrations/memory-graph.svg",
+      "bytes": 765,
+      "sha256": "c8514f8febde31575ae8298e1b031afcbf43b8451959ef28cf2723dc03e157b9"
+    },
+    {
+      "path": "integrations/notion.svg",
+      "bytes": 972,
+      "sha256": "5368b8f17c510fe411e1dc50998353e52e1a18e53ba42e71e1ed41d065e28278"
+    },
+    {
+      "path": "integrations/remote-mcp.svg",
+      "bytes": 636,
+      "sha256": "27fcfb181d4bf00ff23ca5ce03e7e22f0531859c38a50d46f80689cfc8779766"
+    },
+    {
+      "path": "integrations/scope.svg",
+      "bytes": 601,
+      "sha256": "7eadcbb5914ba80baaf5dd0cbfe6c6c91b5edcc293902d6948934ccb362a19ea"
+    },
+    {
+      "path": "integrations/sentry.svg",
+      "bytes": 680,
+      "sha256": "9d7edb0a068b2cf6527aa18ca961fedff5e9a377c35ae471052a4369105a1166"
+    },
+    {
+      "path": "integrations/sequential-thinking.svg",
+      "bytes": 720,
+      "sha256": "4f2548b6fb094c4c94c4fc02c078c70ae7fee705a4289062df2f81ed0efd4788"
+    },
+    {
+      "path": "integrations/slack.svg",
+      "bytes": 1118,
+      "sha256": "a35514bed5ab097b0b3a60698eaf415a239d8d74056309c0ae42af3bcf5a09cb"
+    },
+    {
+      "path": "integrations/stripe.svg",
+      "bytes": 582,
+      "sha256": "48dc530cf084c863b47e9e694d0a7cf195b3fdd549a2edaf4fa72713e3a290ba"
+    },
+    {
+      "path": "integrations/supabase.svg",
+      "bytes": 295,
+      "sha256": "c6bc6badc56f5b2b0ad319a53b6a56c458b50166e463f8dfa7501eccac06ad43"
+    },
+    {
+      "path": "logos/aedi-art.jpg",
+      "bytes": 61854,
+      "sha256": "6fa1bd3ec9c5b3c67a4b21358f85ef6c4f8c242317799f4691e0114e097b126a"
+    },
+    {
+      "path": "logos/aedi-constellation.svg",
+      "bytes": 2323,
+      "sha256": "11ef2ff7a3dd7117f5a89cb1a49a0ef6643718d28cfc01564aae7691b813caa8"
+    },
+    {
+      "path": "logos/app-icon-256.png",
+      "bytes": 42327,
+      "sha256": "391b93d31239ef1310c595a3e09fbe5dc76dd7e604e080d3e088032a20dacc50"
+    },
+    {
+      "path": "logos/app-icon.png",
+      "bytes": 129475,
+      "sha256": "69a961b0da56e0f95f5e0db706239bf785f29a24d6666bc4c18c2ab7d5dc98c9"
+    },
+    {
+      "path": "logos/auth-backdrop.svg",
+      "bytes": 1921,
+      "sha256": "b67657b73417119afb116928e2ea5c49f6a0eb275c0a2f5b32ed7dc3119920a6"
+    },
+    {
+      "path": "logos/hero-fusion-mesh.svg",
+      "bytes": 4320,
+      "sha256": "556fefe760c5e97c7d69ded8d745e9a6ca9e50cefca7d6e953e31c0dedbadd29"
+    },
+    {
+      "path": "logos/ionity-fusion-word-white.png",
+      "bytes": 3829,
+      "sha256": "2d4f16075c78a9e9116aee7a018e1557c49e25a0e67265f78fd330ade097bf11"
+    },
+    {
+      "path": "logos/ionity-fusion-word-white.svg",
+      "bytes": 5264,
+      "sha256": "ff99cb27521a1d2486ec262cc5e67ff29435b987b4dfae80c8fbd199e7aab3bc"
+    },
+    {
+      "path": "logos/ionity-fusion-word.png",
+      "bytes": 120511,
+      "sha256": "8ec34bfa25a9d6ea11a18c4da2b43e2b1cdcfff91b60e8ce1f7d2b675ea5ebd3"
+    },
+    {
+      "path": "logos/ionity-fusion-word.svg",
+      "bytes": 160840,
+      "sha256": "41ec98d478d2b5dead557ddb963200dd54087cece5e1a7f3e18a8b17b9010b31"
+    },
+    {
+      "path": "logos/ionity-mark.png",
+      "bytes": 71732,
+      "sha256": "fbd4f27bfaf2e56c25f3c4ca9d2397941cea505a74acbf11baf18d1a44f44d8e"
+    },
+    {
+      "path": "logos/ionity-wordmark-white.png",
+      "bytes": 51182,
+      "sha256": "159a62ba3c01ce1b420b9f535e447268425e7dc3ba46023d433222f54ae884af"
+    },
+    {
+      "path": "logos/ionity-wordmark.png",
+      "bytes": 297426,
+      "sha256": "c6c634e78fc8ce9250c731b745ffa380be1d3d0e8e101fae5ce67bde6551140b"
+    },
+    {
+      "path": "site/app-icon-256.png",
+      "bytes": 42327,
+      "sha256": "391b93d31239ef1310c595a3e09fbe5dc76dd7e604e080d3e088032a20dacc50"
+    },
+    {
+      "path": "site/ionity-fusion-word.png",
+      "bytes": 120511,
+      "sha256": "8ec34bfa25a9d6ea11a18c4da2b43e2b1cdcfff91b60e8ce1f7d2b675ea5ebd3"
+    },
+    {
+      "path": "site/ionity-wordmark.png",
+      "bytes": 297426,
+      "sha256": "c6c634e78fc8ce9250c731b745ffa380be1d3d0e8e101fae5ce67bde6551140b"
+    }
+  ],
+  "name": "Ionity Fusion Brand Asset Pack",
+  "owner": "Ionity Global (Pty) Ltd",
+  "updated": "2026-12-25",
+  "brand": "Ionity Fusion / AEDi"
+}

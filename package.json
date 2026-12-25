@@ -13,7 +13,9 @@
     "tauri": "tauri",
     "dev:app": "tauri dev",
     "build:app": "tauri build --bundles nsis",
-    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml"
+    "test:rust": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:site": "node qa/site-smoke.mjs",
+    "test:site-ui": "node qa/site-ui-smoke.mjs"
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.4",

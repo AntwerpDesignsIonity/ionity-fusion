@@ -1,0 +1,19 @@
+# Ionity Fusion — Agentic Coding & Development
+
+Ionity Fusion is a local-first agentic coding and development workspace by Ionity Global (Pty) Ltd, Centurion, Gauteng, South Africa.
+It is a Cross-System AI Programming Interface where Main AI plans and an open-source OpenCode Agent builds, tests and verifies across local folders, CLIs, MCP tools, browsers and models.
+
+## Capabilities
+- Agentic coding, software development, RAG folder memory and semantic vectors.
+- MCP tools and CLI providers; local and small models (Ollama, LM Studio, llama.cpp, vLLM, Jan).
+- Nested AI Nest for RAG vectors, ML state, relations and opt-in de-identified training data.
+- Encrypted AES-256-GCM vault, local profiles, optional Google sign-in, WIPO + GDPR/POPIA guardrails.
+- Installable PWA for mobile (iOS/Android) plus Windows and Linux desktop builds.
+
+## Contact
+- Website: https://www.ionity.co.za
+- Email: ai@ionity.today
+- Phone: +27 646 999 877
+- Product site: https://ai.ionity.co.za/
+- Reference: https://index.ionity.co.za/ (private/AI reference)
+- Policy 986 AED · License AED 900 · MIT core · All Rights Reserved · Proudly South African.
