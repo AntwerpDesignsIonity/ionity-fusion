@@ -1,0 +1,15 @@
+/* TEAM */
+Organisation: Ionity Global (Pty) Ltd
+Founder: Johan Wilhelm van Antwerp
+Contact: ai@ionity.today
+Security: ai@ionity.today (PGP fingerprint 71D1 54DB 203E ABE7 1557 9A2E AE80 92DC 7832 6CBA)
+Location: Centurion, Gauteng, South Africa
+Website: https://www.ionity.co.za
+Product: Ionity Fusion - https://ai.ionity.co.za/
+
+/* SITE */
+Standards: HTML5, CSS, JavaScript, JSON-LD, PWA, RFC 9116 security.txt, A2A agent card, MCP server.json, CycloneDX SBOM, llms.txt / llms-full.txt
+Components: Cloudflare Worker Static Assets, Neumathway deterministic API, local fonts, no third-party trackers beyond Cloudflare aggregate analytics
+Language: en-ZA
+Doctype: HTML5
+Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved

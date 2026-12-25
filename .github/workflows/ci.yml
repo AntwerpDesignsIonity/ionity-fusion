@@ -35,6 +35,20 @@ jobs:
       - name: TypeScript + Vite production build
         run: npm run build
 
+      - name: CLI, local server, SDKs, FIM guard, CDP verify and VS Code extension checks
+        run: |
+          node --check cli/bin/fusion.mjs
+          node --check cli/lib/engine.mjs
+          node --check cli/lib/server.mjs
+          node --check cli/lib/cdp.mjs
+          node --check cli/lib/fim.mjs
+          node qa/neumathway-test.mjs
+          node qa/cli-test.mjs
+          node qa/vscode-extension-test.mjs
+          node qa/aeo-test.mjs
+          node scripts/generate-sbom.mjs
+          node scripts/build-vscode-extension.mjs
+
       - name: Site + Worker checks
         shell: bash
         run: |

@@ -1,8 +1,19 @@
-/* Ionity Fusion — offline shell service worker (Cloudflare Worker static assets) */
-const CACHE = "ionity-fusion-shell-v2";
+/* Ionity Fusion - offline shell service worker (Cloudflare Worker static assets) */
+const CACHE = "ionity-fusion-shell-v3";
 const CORE = [
   "/",
   "/index.html",
+  "/download",
+  "/agent-manager",
+  "/pricing",
+  "/faq",
+  "/compare",
+  "/trust",
+  "/changelog",
+  "/cli",
+  "/local-memory",
+  "/vault",
+  "/mcp",
   "/assets/site-app.js",
   "/assets/ionity-wordmark.png",
   "/assets/ionity-fusion-word.png",
@@ -14,10 +25,13 @@ const CORE = [
   "/assets/fonts/inter-latin-wght-normal.woff2",
   "/assets/fonts/jetbrains-mono-latin-wght-normal.woff2",
   "/manifest.webmanifest",
+  "/offline.html",
 ];
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(CORE)).catch(() => {}).then(() => self.skipWaiting()));
+  event.waitUntil(
+    caches.open(CACHE).then((cache) => Promise.all(CORE.map((url) => cache.add(url).catch(() => null)))).then(() => self.skipWaiting())
+  );
 });
 
 self.addEventListener("activate", (event) => {
@@ -31,14 +45,24 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.pathname.startsWith("/api/")) return;
 
   if (req.mode === "navigate") {
     event.respondWith(
       fetch(req).then((res) => {
-        const copy = res.clone();
-        caches.open(CACHE).then((cache) => cache.put("/index.html", copy)).catch(() => {});
+        if (res && res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then((cache) => {
+            cache.put(req, copy).catch(() => {});
+            // Keep a copy keyed by clean path so extensionless offline navigation works too.
+            if (url.pathname !== "/") cache.put(new Request(url.pathname), res.clone()).catch(() => {});
+          }).catch(() => {});
+        }
         return res;
-      }).catch(() => caches.match("/index.html"))
+      }).catch(async () => {
+        const cache = await caches.open(CACHE);
+        return (await cache.match(req)) || (await cache.match(url.pathname)) || (await cache.match("/index.html")) || (await cache.match("/offline.html"));
+      })
     );
     return;
   }

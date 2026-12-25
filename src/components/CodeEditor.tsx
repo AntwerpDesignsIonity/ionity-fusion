@@ -55,6 +55,10 @@ export function CodeEditor({
   const [instruction, setInstruction] = useState("");
   const [aiBusy, setAiBusy] = useState(false);
   const [proposal, setProposal] = useState<{ from: number; to: number; original: string; replacement: string } | null>(null);
+  const proposalRef = useRef(proposal);
+  proposalRef.current = proposal;
+  const runAiRef = useRef<(promptText: string) => void>(() => {});
+  const acceptRef = useRef<() => void>(() => {});
 
   const isDark = typeof document !== "undefined" && document.documentElement.getAttribute("data-theme") === "dark";
 
@@ -75,10 +79,18 @@ export function CodeEditor({
         ...languageFor(filePath),
         isDark ? oneDark : syntaxHighlighting(defaultHighlightStyle),
         keymap.of([
+          // Tab accepts an active AI/FIM proposal; otherwise it falls through to indentWithTab.
+          {
+            key: "Tab",
+            run: () => {
+              if (!proposalRef.current) return false;
+              acceptRef.current();
+              return true;
+            },
+          },
           ...defaultKeymap,
           ...historyKeymap,
           ...searchKeymap,
-          indentWithTab,
           {
             key: "Mod-s",
             run: () => {
@@ -97,10 +109,18 @@ export function CodeEditor({
           {
             key: "Alt-Space",
             run: () => {
-              void runAiAssist("");
+              runAiRef.current("");
               return true;
             },
           },
+          {
+            key: "Ctrl-Space",
+            run: () => {
+              runAiRef.current("");
+              return true;
+            },
+          },
+          indentWithTab,
         ]),
         EditorView.updateListener.of((update) => {
           if (update.docChanged) {
@@ -168,8 +188,10 @@ export function CodeEditor({
     setProposal(null);
     setInlineOpen(false);
     setInstruction("");
-    toast("success", "Inline AI edit applied — press Ctrl+S to save.");
+    toast("success", "Proposed edit applied - press Ctrl+S to save.");
   };
+  runAiRef.current = (promptText: string) => { void runAiAssist(promptText); };
+  acceptRef.current = acceptProposal;
 
   return (
     <div className="cm-shell">
@@ -179,8 +201,8 @@ export function CodeEditor({
           <button type="button" className="btn btn-soft btn-sm" onClick={() => { setInlineOpen((v) => !v); setProposal(null); }} title="Inline AI edit (Ctrl+I)">
             <Sparkles size={12} /> Inline AI <kbd>Ctrl+I</kbd>
           </button>
-          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void runAiAssist("")} disabled={aiBusy} title="AI Tab-complete at cursor (Alt+Space)">
-            {aiBusy ? <span className="spinner" /> : <Wand2 size={12} />} Complete <kbd>Alt+Space</kbd>
+          <button type="button" className="btn btn-secondary btn-sm" onClick={() => void runAiAssist("")} disabled={aiBusy} title="FIM completion at cursor: local models get a fast local fill-in-the-middle request; otherwise the configured model completes. Ctrl+Space or Alt+Space; Tab accepts a proposal.">
+            {aiBusy ? <span className="spinner" /> : <Wand2 size={12} />} Complete (FIM) <kbd>Alt+Space</kbd>
           </button>
         </div>
       </div>
@@ -208,15 +230,17 @@ export function CodeEditor({
 
       {proposal ? (
         <div className="cm-proposal">
-          <div className="row-between mb-6">
-            <b style={{ fontSize: 12 }}>AI Proposed Edit</b>
+          <div className="row-between mb-6" style={{ alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <b style={{ fontSize: 12 }}>Diff review · approval gate <span className="badge" style={{ marginLeft: 4, fontWeight: 600 }}>not applied yet</span></b>
             <div className="row gap-6">
-              <button type="button" className="btn btn-primary btn-sm" onClick={acceptProposal}><Check size={12} /> Accept</button>
-              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProposal(null)}><X size={12} /> Reject</button>
+              <button type="button" className="btn btn-primary btn-sm" onClick={acceptProposal} title="Apply this proposed edit to the editor buffer (press Ctrl+S to save)"><Check size={12} /> Accept edit</button>
+              <button type="button" className="btn btn-ghost btn-sm" onClick={() => setProposal(null)} title="Discard the proposal; the file is unchanged"><X size={12} /> Reject</button>
             </div>
           </div>
-          {proposal.original ? <pre className="cm-prop-del">{proposal.original}</pre> : null}
-          <pre className="cm-prop-add">{proposal.replacement}</pre>
+          {proposal.original ? <div className="cm-prop-label">Remove / replace</div> : null}
+          {proposal.original ? <pre className="cm-prop-del">{proposal.original.split("\n").map((l) => `- ${l}`).join("\n")}</pre> : <div className="cm-prop-label">Insert at cursor</div>}
+          <div className="cm-prop-label">Proposed replacement</div>
+          <pre className="cm-prop-add">{proposal.replacement.split("\n").map((l) => `+ ${l}`).join("\n")}</pre>
         </div>
       ) : null}
 

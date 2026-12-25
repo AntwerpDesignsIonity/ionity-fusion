@@ -33,6 +33,7 @@ jobs:
           node --check site/assets/site-app.js
           node --check cloudflare/worker/worker.mjs
           node qa/neumathway-test.mjs
+          node qa/aeo-test.mjs
 
       - name: Deploy ai.ionity.co.za Worker + Static Assets
         if: env.CF_API_TOKEN != ''

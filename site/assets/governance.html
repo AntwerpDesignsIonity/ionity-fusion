@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Fusion Governance Statement v1.0 — Ionity Global</title>
+<style>
+  @page { size: A4; margin: 16mm 16mm 18mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #13233b; font-size: 10.5pt; line-height: 1.5; }
+  header { border-bottom: 3px solid #1565c0; padding-bottom: 10px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: flex-end; }
+  header h1 { margin: 0; font-size: 20pt; color: #0b1b33; letter-spacing: -0.02em; }
+  header .sub { color: #1565c0; font-weight: 700; font-size: 10pt; text-transform: uppercase; letter-spacing: .08em; }
+  .meta { font-size: 8.5pt; color: #64748b; text-align: right; }
+  h2 { font-size: 12.5pt; color: #0b1b33; margin: 14px 0 5px; border-left: 4px solid #00a8e8; padding-left: 8px; }
+  p, li { font-size: 9.8pt; color: #334155; }
+  ul { margin: 4px 0 8px 18px; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 6px 0 10px; font-size: 9pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 5px 7px; text-align: left; vertical-align: top; }
+  th { background: #eef5ff; color: #0b1b33; }
+  .box { background: #f6f9fd; border: 1px solid #cbd5e1; border-radius: 6px; padding: 9px 11px; margin: 8px 0; }
+  footer { margin-top: 16px; border-top: 1px solid #cbd5e1; padding-top: 8px; font-size: 8.5pt; color: #64748b; }
+  .flow { display: flex; gap: 8px; align-items: stretch; margin: 8px 0; }
+  .flow div { flex: 1; border: 1px solid #b9d3f2; background: #f6f9fd; border-radius: 6px; padding: 7px 8px; font-size: 8.8pt; }
+  .flow b { display: block; color: #0b1b33; margin-bottom: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="sub">Ionity Global (Pty) Ltd</div>
+    <h1>Fusion Governance Statement</h1>
+  </div>
+  <div class="meta">Version 1.0 · 2026-12-26<br/>Policy 986 AED · License AED 900<br/>Centurion, Gauteng, South Africa</div>
+</header>
+
+<p>This statement describes how <b>Ionity Fusion</b> handles data, enforces privacy guardrails, and supports responsible AI use. It is issued by Ionity Global (Pty) Ltd for users, clients and regulators reviewing our local-first agentic workspace.</p>
+
+<h2>1. Purpose and lawful basis</h2>
+<p>Fusion processes project files, prompts, memories and connector credentials to provide an agentic coding and development workspace. Processing is purpose-limited to the user's workspace, based on consent and legitimate use of the software on the user's own device. Personal information is minimised and de-identified where possible.</p>
+
+<h2>2. Data-flow boundary</h2>
+<div class="flow">
+  <div><b>Your PC · local</b>AES-256-GCM vault, .ionity.ai folder memory, AI Nest (RAG vectors, ML state, relations), local tools.</div>
+  <div><b>Ionity Fusion app</b>Main AI, Agent, WIPO + GDPR/POPIA guardrails, de-identification helpers, permission modes.</div>
+  <div><b>Chosen cloud model</b>Receives only what you send to a provider you configure. Optional; not required for local models.</div>
+  <div><b>Opt-in ML outbox</b>De-identified, stripped examples only when the user enables sharing; used for SFT/LoRA improvement.</div>
+</div>
+<table>
+  <tr><th>Data</th><th>Default</th><th>When it can leave the PC</th></tr>
+  <tr><td>Project files, folder memory, chats</td><td>Stay local</td><td>Only if you send context to a cloud AI provider you configured</td></tr>
+  <tr><td>API keys, connector tokens, DB DSNs</td><td>Encrypted vault</td><td>Injected only into the local child process that needs them; excluded from exports</td></tr>
+  <tr><td>ML feedback examples</td><td>Local AI Nest</td><td>Only when "Allow sharing de-identified ML telemetry" is explicitly ON and no-network mode is OFF</td></tr>
+  <tr><td>Website analytics</td><td>Aggregate Cloudflare beacon</td><td>Public site only; no app data, no identifying cookies set by Fusion</td></tr>
+</table>
+
+<h2>3. Security controls</h2>
+<ul>
+  <li><b>Vault:</b> AES-256-GCM with a fresh 96-bit nonce per save; Argon2id key derivation in passphrase mode or random 256-bit key protected by the OS keyring in device-key mode.</li>
+  <li><b>Folder memory:</b> append-only <code>.ionity.ai</code> entries hash-chained with SHA-256; integrity verification built in.</li>
+  <li><b>Agent permissions:</b> Strict, Balanced and Speedy modes; explicit path grants; sandbox scope (sandbox-only, extra folders, whole machine with explicit confirmation).</li>
+  <li><b>De-identification:</b> emails, tokens and phone numbers redacted before any ML dataset write; raw AI logs are stored separately and never used for training.</li>
+  <li><b>No-network mode (opt-in):</b> backend-enforced switch in Settings &rarr; Vault &amp; privacy that refuses non-local model routes for chat, agent runs, sub-agents and background missions, turns off ML sharing, MCP auto-connect, approximate location lookups and Autopilot, and rejects conflicting preference changes. Local runtimes keep working; firewall guidance is published at ai.ionity.co.za/trust.</li>
+  <li><b>Review gates:</b> desktop inline AI/FIM edits require Accept/Reject; structured artifacts require an explicit reviewed checkbox before approval; the VS Code extension opens a native diff and asks Apply/Reject before writing.</li>
+  <li><b>Supply chain:</b> MIT core, CycloneDX SBOM and SHA-256 checksums published with releases; keyless Sigstore cosign signing is wired for the next tagged release; Windows binaries, the VSIX and browser zip are not yet Authenticode-signed and this is disclosed plainly.</li>
+  <li><b>Web security:</b> HTTPS/HSTS, strict Content-Security-Policy, no third-party trackers beyond Cloudflare aggregate analytics on the public site.</li>
+</ul>
+
+<h2>4. POPIA / GDPR roles and DPO</h2>
+<p>Ionity Global (Pty) Ltd is the responsible party for the Fusion product. Users remain responsible for their own workspaces and for third-party data they choose to process. Data-subject requests (access, correction, deletion, objection) and security reports are handled by the DPO at <b>ai@ionity.today</b> or +27 646 999 877. Cross-border transfers occur only when the user enables a cloud model or cloud backup with a provider; local-only operation is supported.</p>
+
+<h2>5. Retention and deletion</h2>
+<ul>
+  <li>Local files and AI Nest data remain until the user deletes them; checkpoints are capped and can be removed in Settings.</li>
+  <li>Opt-in de-identified ML shards are retained only for model improvement and can be cleared by removing the AI Nest telemetry folder and disabling sharing.</li>
+  <li>Exported bundles remain under the user's control.</li>
+</ul>
+
+<h2>6. Machine learning and knowledge distillation</h2>
+<p>On-device feedback tunes retrieval weights locally. Opt-in SFT/LoRA/QLoRA distillation runs offline from the de-identified AI Nest dataset; raw RAAW AI logs are kept in a separate restricted store and are never mixed into the training dataset. No training occurs in the request path, so chat latency is unaffected.</p>
+
+<h2>7. Licensing and attribution</h2>
+<p>MIT-licensed core (including OpenCode and open-source dependencies, which retain their notices) · Ionity connector and governance expansions under <b>License AED 900</b> and <b>Policy 986 AED</b> · All Rights Reserved. Third-party trademarks remain the property of their owners.</p>
+
+<footer>
+  Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · ai@ionity.today · +27 646 999 877 · https://www.ionity.co.za<br/>
+  Fusion Governance Statement v1.0 · Generated 2026-12-26 · © 2018–2026 Ionity Global (Pty) Ltd. Proudly South African.
+</footer>
+</body>
+</html>

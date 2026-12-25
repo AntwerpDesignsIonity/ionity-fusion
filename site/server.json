@@ -1,0 +1,53 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "za.co.ionity/mcp-hub",
+  "title": "Ionity MCP Hub",
+  "description": "Ionity MCP Hub: PDFPilot plus federated SEO, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCP tools.",
+  "version": "1.0.1",
+  "websiteUrl": "https://mcp.ionity.co.za/",
+  "repository": {
+    "url": "https://github.com/AntwerpDesignsIonity/ionity-fusion",
+    "source": "github",
+    "subfolder": "mcp"
+  },
+  "icons": [
+    {
+      "src": "https://ai.ionity.co.za/assets/icon-512.png",
+      "mimeType": "image/png",
+      "sizes": [
+        "512x512"
+      ],
+      "theme": "light"
+    }
+  ],
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.ionity.co.za/pdfpilot/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.ionity.co.za/seo/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.ionity.co.za/scope/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.ionity.co.za/sky/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.ionity.co.za/nft/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.ionity.co.za/taxpilot/mcp"
+    },
+    {
+      "type": "streamable-http",
+      "url": "https://mcp.ionity.co.za/scraper/mcp"
+    }
+  ]
+}

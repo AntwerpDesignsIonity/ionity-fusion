@@ -8,6 +8,19 @@ Ionity Fusion is a branded desktop application built on the MIT-licensed OpenCod
 carries an append-only, hash-chained `.ionity.ai` memory, a hybrid semantic index and an encrypted
 memory vault; MCP connectors and skills extend what the agent can do.
 
+## Parity, AEO, governance & IDE update (2026-12-26)
+
+- **Proof & downloads:** `site/download.html` lists every asset with SHA-256, size, date and code-signing status (Windows installer/portable, Linux AppImage/.deb/tarball/binary, browser extension, VS Code VSIX, SBOM, macOS "not yet published"). Release assets now include `ionity-fusion-1.0.0.vsix`, `SBOM.cdx.json` (CycloneDX 1.5, 624 npm/Cargo components) and its checksum.
+- **CLI + local API + SDKs:** `cli/` provides `fusion run`, `fusion --mini`, `fusion plan`, `fusion serve` (HTTP + NDJSON streaming + WebSocket + local-only FIM) and `fusion verify` (CDP browser-agent verify loop). `sdk/python` and `sdk/typescript` are zero-dependency clients. Root `package.json` exposes the `fusion` bin.
+- **VS Code extension:** `extensions/vscode/` (VSIX in `dist/ionity-fusion-1.0.0.vsix`) adds an Agent Panel, Explain Selection, Propose Patch with native diff + Apply/Reject gate, local FIM Tab autocomplete, LSP diagnostics status/command, CDP Verify Page and server health. JetBrains is planned next.
+- **Desktop UI:** Mission Control is now an **Agent Manager canvas** (live parallel-agent cards); Artifact Reviewer exports Markdown/standalone HTML, lists evidence (edits/commands/tests/screenshots/recordings/files) and gates approval behind a reviewed checkbox; inline AI/FIM proposals show red/green diffs with Accept/Reject (Tab accepts). Local FIM runs against local model runtimes when assigned.
+- **No-network mode:** opt-in backend-enforced toggle in Settings → Vault & privacy (blocks non-local model routes for chat/agents/sub-agents/missions and disables ML sharing, MCP auto-connect, geolocation and Autopilot). See `site/trust.html`.
+- **AEO & governance:** `site/llms-full.txt`, `.well-known/security.txt` (RFC 9116, PGP fingerprint `71D154DB203EABE715579A2EAE8092DC78326CBA`, key + detached signature), `.well-known/agent.json` / `agent-card.json`, `server.json` (MCP registry manifest, validated with `mcp-publisher`), `humans.txt`, `sitemap.xml`, `pricing.html`, `faq.html`, `compare.html`, `agent-manager.html`, `local-memory.html`, `vault.html`, `mcp.html`, `trust.html`, `changelog.html`, `cli.html`, deeper homepage `sameAs` JSON-LD.
+- **Governance PDFs:** `site/assets/Fusion-Governance-Statement-v1.0.pdf` and `site/assets/Fusion-Vault-Crypto-Spec-v1.0.pdf` (source `docs/VAULT_CRYPTO_SPEC.md`, exact Argon2id params, AES-256-GCM nonce discipline and `.ionity.ai` chain rule).
+- **Signing/SBOM:** `scripts/generate-sbom.mjs` builds the SBOM; keyless Sigstore `cosign` signing is wired into `.github/workflows/release.yml` for the next tag. Existing v1.0.0 assets are unsigned (stated on the Download page) and ship with SHA-256 + SBOM only.
+- **Build the site pages:** `python scripts/build_site_pages.py`; verify with `node qa/aeo-test.mjs`, `node qa/cli-test.mjs`, `node qa/vscode-extension-test.mjs`, `node qa/site-smoke.mjs`.
+- **Registry note:** `server.json` is published at `https://ai.ionity.co.za/server.json` and validated by `mcp-publisher validate`; listing in the public MCP registry still requires the owner's registry login (not yet performed).
+
 > **Live site:** <https://ai.ionity.co.za> (Cloudflare Worker Static Assets, custom domain on `ionity.co.za`; landing page, downloads, quick-actions preview and references PDF) · deploy with `pwsh scripts\deploy-site.ps1`.
 >
 > **Status:** Windows x64 release 1.0.0 · Legal pack `IF-LEGAL-2026.1` · Policy 986 AED · Licence AED 900

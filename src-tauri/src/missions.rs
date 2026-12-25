@@ -124,6 +124,13 @@ pub fn mission_spawn(
         return Err("Provide a task prompt for the background agent.".into());
     }
     let settings = state.load_settings();
+    if settings.no_network_mode {
+        let probe_role = if mode.as_deref() == Some("answer") { "orchestrator" } else { "aedi" };
+        let probe = state.vault_read(|v| Ok(providers::resolve_role(v, &settings, probe_role)))?;
+        if !probe.is_local_only() {
+            return Err("No-network mode is ON. Background missions need a local model route (Ollama, LM Studio, llama.cpp, vLLM or Jan). Pick one in Connections -> AI Providers or turn off no-network mode in Settings -> Vault & privacy.".into());
+        }
+    }
     let base_ws = settings
         .active_workspace
         .as_deref()

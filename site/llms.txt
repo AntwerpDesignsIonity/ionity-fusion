@@ -1,19 +1,42 @@
-# Ionity Fusion — Agentic Coding & Development
+# Ionity Fusion - Agentic Coding & Development
 
-Ionity Fusion is a local-first agentic coding and development workspace by Ionity Global (Pty) Ltd, Centurion, Gauteng, South Africa.
-It is a Cross-System AI Programming Interface where Main AI plans and an open-source OpenCode Agent builds, tests and verifies across local folders, CLIs, MCP tools, browsers and models.
+> Ionity Fusion by Ionity Global (Pty) Ltd is a local-first agentic coding and development workspace and Cross-System AI Programming Interface. Main AI plans; an open-source OpenCode Agent reads code, edits files, runs tests, calls MCP tools and verifies deliverables. Runs on Windows/Linux desktop, as an installable PWA (iOS/Android), as a CLI + local API, and as a VS Code extension.
 
-## Capabilities
-- Agentic coding, software development, RAG folder memory and semantic vectors.
-- MCP tools and CLI providers; local and small models (Ollama, LM Studio, llama.cpp, vLLM, Jan).
-- Nested AI Nest for RAG vectors, ML state, relations and opt-in de-identified training data.
-- Encrypted AES-256-GCM vault, local profiles, optional Google sign-in, WIPO + GDPR/POPIA guardrails.
-- Installable PWA for mobile (iOS/Android) plus Windows and Linux desktop builds.
+Canonical: https://ai.ionity.co.za/ · Full context: https://ai.ionity.co.za/llms-full.txt · Contact: ai@ionity.today · +27 646 999 877 · Centurion, Gauteng, South Africa
 
-## Contact
-- Website: https://www.ionity.co.za
-- Email: ai@ionity.today
-- Phone: +27 646 999 877
-- Product site: https://ai.ionity.co.za/
-- Reference: https://index.ionity.co.za/ (private/AI reference)
-- Policy 986 AED · License AED 900 · MIT core · All Rights Reserved · Proudly South African.
+## Core capabilities
+- Local folder memory: append-only SHA-256 hash-chained `.ionity.ai` note per folder; nested AI Nest (`rag`, `vectors`, `ml`, `datasets`, `relations`, `telemetry`, `presets`, `documents`, `snapshots`).
+- Hybrid local RAG with citations; 31 MCP connectors including GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace, Ionity Index and Scope.
+- Agent Manager canvas (Mission Control): parallel background agents as live cards, optional Git worktree isolation, shared Main AI handoff.
+- Artifacts viewer: plans, task lists, walkthroughs/changes, test reports, screenshots/recordings evidence, inline comments, Markdown/HTML export, explicit reviewed approval gate.
+- Diff review: desktop inline AI/FIM proposals with Accept/Reject (Tab accepts); VS Code Propose Patch native diff + Apply/Reject modal.
+- Tab autocomplete (FIM) with local models only (Ollama / LM Studio / llama.cpp / vLLM / Jan); LSP diagnostics in VS Code (status-bar counter + Show Language Diagnostics).
+- CDP browser-agent verify loop: `fusion verify --url <url> --expect <text> --screenshot proof.png --json` (headless Edge/Chrome, console/network errors, assertions, non-zero exit on failure).
+- CLI: `fusion run`, `fusion --mini`, `fusion plan`, `fusion serve` (HTTP + NDJSON + WebSocket + local FIM), `fusion verify`. Python + TypeScript SDKs.
+- VS Code extension v1.0.0 VSIX: Agent Panel, Run Prompt, Explain Selection, Propose Patch (diff review), local FIM Tab completions, LSP diagnostics, CDP Verify Page, server health. JetBrains planned next.
+- Security: AES-256-GCM vault (fresh 96-bit nonce per save, Argon2id m=19456 KiB/t=2/p=1 or OS device-key mode); no telemetry by default; opt-in de-identified ML sharing; POPIA/GDPR guardrails; DPO ai@ionity.today.
+- No-network mode: opt-in backend-enforced toggle; blocks non-local model routes and network-capable opt-ins; local runtimes/features keep working.
+- Neumathway: deterministic neuro-symbolic planner at https://ai.ionity.co.za/api/neumathway/plan (GAT-lite graph attention, POPIA de-identification previews).
+
+## Proof pages
+- Download + SHA-256 + signing status + SBOM: https://ai.ionity.co.za/download
+- Agents & IDE parity (Agent Manager, Artifacts, diff gates, FIM/LSP, VS Code, CDP): https://ai.ionity.co.za/agent-manager
+- CLI, local server, SDKs, VS Code: https://ai.ionity.co.za/cli
+- Local memory & RAG: https://ai.ionity.co.za/local-memory
+- Encrypted vault & POPIA/GDPR: https://ai.ionity.co.za/vault
+- MCP tools & connectors: https://ai.ionity.co.za/mcp
+- Trust centre, data flow, no-network mode: https://ai.ionity.co.za/trust
+- Pricing: https://ai.ionity.co.za/pricing · FAQ: https://ai.ionity.co.za/faq · Compare: https://ai.ionity.co.za/compare · Changelog: https://ai.ionity.co.za/changelog
+
+## Governance & discovery files
+- Governance Statement v1.0 PDF: https://ai.ionity.co.za/assets/Fusion-Governance-Statement-v1.0.pdf
+- Vault & Folder-Memory Crypto Spec v1.0 PDF: https://ai.ionity.co.za/assets/Fusion-Vault-Crypto-Spec-v1.0.pdf
+- Security contact (RFC 9116, PGP fingerprint 71D154DB203EABE715579A2EAE8092DC78326CBA): https://ai.ionity.co.za/.well-known/security.txt · PGP key: https://ai.ionity.co.za/assets/ionity-security-pgp.asc
+- A2A agent card: https://ai.ionity.co.za/.well-known/agent.json
+- MCP registry manifest (za.co.ionity/mcp-hub): https://ai.ionity.co.za/server.json
+- SBOM (CycloneDX 1.5): https://ai.ionity.co.za/assets/SBOM.cdx.json
+- Humans: https://ai.ionity.co.za/humans.txt · Sitemap: https://ai.ionity.co.za/sitemap.xml
+
+## Contact & licence
+Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · ai@ionity.today · +27 646 999 877 · https://www.ionity.co.za
+MIT core · License AED 900 · Policy 986 AED · All Rights Reserved · Proudly South African.

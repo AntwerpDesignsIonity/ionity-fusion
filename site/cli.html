@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>CLI & SDK — Ionity Fusion headless, fusion run, fusion serve</title>
+<meta name="description" content="Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Neumathway routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs." />
+<meta name="author" content="Ionity Global (Pty) Ltd" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="geo.region" content="ZA-GT" />
+<meta name="theme-color" content="#1565c0" />
+<link rel="canonical" href="https://ai.ionity.co.za/cli" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
+<link rel="alternate" type="text/plain" title="LLMs guide" href="llms.txt" />
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<meta property="og:title" content="CLI & SDK — Ionity Fusion headless, fusion run, fusion serve" />
+<meta property="og:description" content="Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Neumathway routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://ai.ionity.co.za/cli" />
+<meta property="og:image" content="https://ai.ionity.co.za/assets/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<style>
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--blue:#1565c0;--blue-dark:#0d47a1;--cyan:#00a8e8;--navy:#0b1b33;--ink:#13233b;--ink-2:#3c4f6b;--muted:#64748b;--line:#e2e9f3;--line-2:#cfdbeb;--soft:#f6f9fd;--soft-2:#eef4fc;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;background-image:radial-gradient(760px 340px at 50% -90px,rgba(21,101,192,.10),transparent 70%),radial-gradient(520px 280px at 90% 4%,rgba(0,168,232,.07),transparent 70%),radial-gradient(rgba(21,101,192,.055) 1px,transparent 1px);background-size:auto,auto,22px 22px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.82) 55%,rgba(255,255,255,.94))}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px}
+header.site{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.84);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap;padding:8px 0}
+.brand{display:inline-flex;align-items:center;gap:8px}.brand img{height:20px;width:auto;display:block}
+.links{display:flex;align-items:center;gap:16px;margin-left:auto;flex-wrap:wrap;font-size:13px;font-weight:600}
+.links a{color:var(--ink-2)}.links a:hover{color:var(--blue);text-decoration:none}.links a.active{color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:10px;font-weight:650;font-size:13px;line-height:1.2;border:1px solid transparent;transition:transform .12s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);text-decoration:none}.btn-primary{background:linear-gradient(120deg,#1565c0,#1976d2 55%,#00a8e8);color:#fff!important;box-shadow:0 10px 22px -12px rgba(21,101,192,.7)}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line-2)}.btn-soft{background:var(--soft-2);color:var(--blue-dark);border-color:#d6e4f7}
+main{padding:44px 0 20px}
+.kicker{font-size:10.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;font-weight:830;color:var(--navy)}
+h2{font-size:clamp(21px,2.6vw,28px);letter-spacing:-.025em;line-height:1.2;margin:34px 0 12px;color:var(--navy);font-weight:790}
+h3{font-size:15px;margin:20px 0 6px;color:var(--navy)}
+.lead{font-size:15.5px;color:var(--ink-2);max-width:760px;margin:0 0 18px}
+.note{font-size:12px;color:var(--muted)}
+.card{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:14px;padding:18px 19px;margin:14px 0;box-shadow:0 10px 28px -22px rgba(15,50,100,.35)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid #d5e3f6;background:#f1f7ff;color:#0d4e9c;white-space:nowrap}
+.tag.green{border-color:#c4e8d7;background:#edf9f3;color:#0c6f4d}.tag.amber{border-color:#fde3b0;background:#fff8eb;color:#92400e}.tag.red{border-color:#f7c8c3;background:#fef2f2;color:#991b1b}.tag.violet{border-color:#dcd3fb;background:#f4f0ff;color:#5332c9}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;background:var(--soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:#fff;margin:14px 0}td code,code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere;word-break:break-all}
+pre{background:#071127;color:#dbe7f8;border-radius:11px;padding:14px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.55;border:1px solid #1e293b}
+pre code{background:transparent;border:0;color:inherit;padding:0;font-size:inherit}
+details{border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px 14px;margin:9px 0}details[open]{border-color:#b9d3f2;box-shadow:0 10px 26px -22px rgba(15,50,100,.35)}
+summary{cursor:pointer;font-weight:680;color:var(--navy);font-size:14px}details p{margin:8px 0 0;color:var(--ink-2);font-size:13.5px}
+ul{padding-left:20px;margin:8px 0;color:var(--ink-2);font-size:13.5px}li{margin:4px 0}
+.hash{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;word-break:break-all;margin-top:5px}
+.dl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ref{font-size:11.5px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;background:rgba(255,255,255,.8);font-size:12px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}.foot a{color:var(--ink-2)}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media(max-width:720px){.grid,.grid-3,.dl-row{grid-template-columns:1fr}.links{gap:10px;font-size:12px}main{padding-top:28px}.wrap{padding:0 16px}header.site{position:static}.nav{gap:10px;padding:10px 0}}
+.agent-demo{border:1px solid #d7e3f5;border-radius:16px;padding:14px 15px;margin:16px 0;background:linear-gradient(135deg,rgba(21,101,192,.055),rgba(0,168,232,.035)),rgba(255,255,255,.86);box-shadow:0 18px 44px -30px rgba(15,50,100,.45)}
+.agent-demo-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.agent-demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.agent-demo-node{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fff;box-shadow:0 8px 22px -18px rgba(15,50,100,.35)}
+.agent-demo-node .row{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.agent-demo-node .dot{width:8px;height:8px;border-radius:99px;background:#94a3b8;flex:none}
+.agent-demo-node.running .dot{background:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.agent-demo-node.done .dot{background:#0c9b6e;box-shadow:0 0 0 3px rgba(12,155,110,.16)}
+.agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
+.agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+@media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion CLI & SDK", "publisher": {"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}}</script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
+    <nav class="links" aria-label="Product pages">
+      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli" class="active">CLI & SDK</a><a href="/changelog">Changelog</a>
+      <a class="btn btn-primary" href="/pricing">Get Fusion</a>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap">
+<div class="kicker">CLI &middot; local server &middot; SDK &middot; VS Code</div><h1>Run Ionity Fusion from any terminal, CI or editor</h1><p class="lead">The <code>fusion</code> CLI exposes the governed workspace headlessly: run prompts through the bundled/local OpenCode engine, print compact mini output, call the deterministic Neumathway planner, start a local HTTP/NDJSON/WebSocket API for automation and SDKs, request local FIM completions, or verify a page with the CDP browser-agent loop. The VS Code extension builds on the same engine and <code>fusion serve</code>.</p>
+<div class="badge-row"><span class="tag green">v1.0.0</span><span class="tag">Node 22+</span><span class="tag">MIT core</span><span class="tag violet">Python + TypeScript SDKs</span><span class="tag">VSIX published</span></div>
+<h2>Install &amp; run</h2>
+<pre><code># Install the fusion bin from the public repository
+npm install -g github:AntwerpDesignsIonity/ionity-fusion
+
+# Headless run (uses the bundled/local OpenCode engine, or FUSION_OPENCODE)
+fusion run "Harden the APK release pipeline" --workspace . --json
+
+# Compact mini mode for scripts and terminals
+fusion --mini "Summarise this repository"
+
+# Deterministic neuro-symbolic plan (no model call)
+fusion plan "build RAG over this folder and zip the docs"
+
+# Local HTTP + NDJSON streaming + WebSocket server (port 8791)
+fusion serve --port 8791
+
+# CDP browser-agent verify loop with proof screenshot
+fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
+<h2>Command map</h2>
+<div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th><th>Engine / network</th></tr></thead><tbody>
+<tr><td><code>fusion run "&lt;prompt&gt;"</code></td><td>Runs the prompt; returns answer, tools, engine path, model, timing. <code>--json</code> for machines; <code>--workspace</code>, <code>--model</code>, <code>--auto</code>, <code>--local</code>, <code>--strict</code>.</td><td>Bundled / PATH OpenCode engine. Falls back to the deterministic offline workspace analyst and reports <code>engine_source</code> / <code>engine_error</code>; <code>--strict</code> fails instead.</td></tr>
+<tr><td><code>fusion --mini "&lt;prompt&gt;"</code></td><td>Compact one-paragraph output for scripts or quick checks; with no prompt opens a small loop.</td><td>Same engine/fallback path.</td></tr>
+<tr><td><code>fusion plan "&lt;intent&gt;"</code></td><td>Deterministic Neumathway symbols, route, guardrails, de-identified preview and GAT-lite graph attention. <code>--remote</code> calls the live Cloudflare Worker; <code>--nodes</code>/<code>--relations</code> pass JSON or <code>@file</code>.</td><td>No model call. Local by default.</td></tr>
+<tr><td><code>fusion serve</code></td><td>Local API on <code>127.0.0.1:8791</code> (configurable) for run, stream, plan, FIM and WebSocket clients.</td><td>Engine per request; optional <code>FUSION_SERVER_TOKEN</code> bearer auth.</td></tr>
+<tr><td><code>fusion verify</code></td><td>Launches headless Edge/Chrome, drives actions over CDP, collects console/network errors, checks assertions, saves proof PNG, exits non-zero on failure.</td><td>Only the URL you pass + loopback DevTools port.</td></tr>
+</tbody></table></div>
+<h2>Local HTTP, NDJSON &amp; WebSocket API</h2>
+<pre><code>fusion serve --port 8791
+
+curl http://127.0.0.1:8791/health
+curl -X POST http://127.0.0.1:8791/v1/plan -H "content-type: application/json" -d '{"query":"zip my docs"}'
+curl -X POST http://127.0.0.1:8791/v1/run -H "content-type: application/json" -d '{"prompt":"Summarise README","workspace":"."}'
+curl -N -X POST http://127.0.0.1:8791/v1/run/stream -H "content-type: application/json" \
+  -d '{"prompt":"Summarise README","workspace":".","mini":true}'
+
+# Local FIM only: Ollama or localhost OpenAI-compatible runtime; remote hosts are refused (HTTP 400)
+curl -X POST http://127.0.0.1:8791/v1/fim -H "content-type: application/json" \
+  -d '{"prefix":"export function add(a, b) {\n","suffix":"\n}","model":"qwen2.5-coder:1.5b","style":"ollama","endpoint":"http://127.0.0.1:11434"}'</code></pre>
+<p class="note">WebSocket <code>ws://127.0.0.1:8791/v1/ws</code> accepts <code>{"id":"1","action":"plan","query":"..."}</code>, <code>{"id":"2","action":"run","prompt":"...","workspace":"."}</code> or <code>action:"fim"</code> and replies with the same <code>id</code> and typed events. The server binds loopback by default; bodies are capped at 1 MiB; set <code>FUSION_SERVER_TOKEN</code> to require <code>Authorization: Bearer &lt;token&gt;</code> on every endpoint except <code>/</code> and <code>/health</code>.</p>
+<h2>Python SDK</h2>
+<pre><code>from sdk.python.ionity_fusion import FusionClient
+
+client = FusionClient("http://127.0.0.1:8791")
+plan = client.plan("build RAG over this folder", nodes=[{"id": "n1", "label": "folder memory"}])
+print(plan["route"])
+print(client.run("Summarise README", workspace=".", mini=True)["answer"])
+for event in client.stream("Summarise README", workspace=".", mini=True):
+    if event.get("type") == "result":
+        print(event["result"]["answer"])</code></pre>
+<p class="note">Standard library only. Install with <code>pip install -e sdk/python</code> from the repository, or copy the package. <code>FusionClient(endpoint, token=None, timeout=240)</code>; <code>ws_url()</code> returns the matching WebSocket URL.</p>
+<h2>TypeScript SDK</h2>
+<pre><code>import { FusionClient } from "@ionity/fusion-sdk";  // or ./sdk/typescript/dist/index.js in the repo
+
+const fusion = new FusionClient("http://127.0.0.1:8791");
+console.log(await fusion.health());
+console.log((await fusion.plan("zip my docs")).route);
+console.log((await fusion.run("Summarise README", ".", { mini: true })).answer);
+for await (const ev of fusion.stream("Summarise README", { workspace: ".", mini: true })) {
+  if (ev.type === "result") console.log(ev.result.answer);
+}</code></pre>
+<p class="note">Zero dependencies, ESM + <code>.d.ts</code>, works in Node 18+, Bun, Deno and browsers. Source lives in <code>sdk/typescript</code>; compiled <code>dist/</code> is included for zero-build use.</p>
+<h2>VS Code extension (v1.0.0 VSIX)</h2>
+<pre><code># 1. Download ionity-fusion-1.0.0.vsix from the Download page
+# 2. VS Code -> Extensions -> ... -> Install from VSIX
+# 3. Optional: start a local server for HTTP fallback
+fusion serve --port 8791</code></pre>
+<ul>
+<li><b>Open Agent Panel</b> - chat with an Agent (edit + verify) switch; engine, tools and timing shown.</li>
+<li><b>Run Prompt</b>, <b>Explain Selection</b> (read-only preview), <b>Propose Patch for Selection (Diff Review)</b> with native VS Code diff and explicit Apply/Reject gate.</li>
+<li><b>Tab autocomplete (FIM)</b> - ghost text accepted with Tab from a local code model (<code>ionityFusion.fimModel</code>, <code>fimEndpoint</code>, <code>fimStyle</code>); non-local endpoints refused.</li>
+<li><b>LSP diagnostics</b> - VS Code language extensions provide LSP; the Fusion status-bar counter and <b>Show Language Diagnostics</b> surface errors/warnings.</li>
+<li><b>Verify Page (CDP Browser Loop)</b> - runs <code>fusion verify</code> and opens the proof screenshot.</li>
+<li><b>Check Local Server Health</b> - pings <code>fusion serve</code>.</li>
+</ul>
+<h2>Environment</h2>
+<ul><li><code>FUSION_OPENCODE</code> - path to the OpenCode executable (defaults to bundled engine, install dir or PATH).</li><li><code>FUSION_MODEL</code> - optional OpenCode model reference (e.g. <code>deepseek/deepseek-flash</code>).</li><li><code>FUSION_ENDPOINT</code> - CLI forwards <code>run</code> to a running <code>fusion serve</code> when set.</li><li><code>FUSION_SERVER_TOKEN</code> - bearer token for the local server and clients.</li><li><code>FUSION_FIM_MODEL</code>, <code>FUSION_FIM_ENDPOINT</code>, <code>FUSION_FIM_STYLE</code> - local-only FIM defaults (<code>ollama</code> or <code>openai</code>).</li><li><code>CHROME_PATH</code> - Chromium/Edge/Chrome executable for <code>fusion verify</code>.</li></ul>
+<p class="note">Source layout: <code>cli/</code> &middot; <code>sdk/</code> &middot; <code>extensions/vscode/</code>. Tests: <code>qa/cli-test.mjs</code> (HTTP, WS, Python/TS SDK, FIM guard, CDP) and <code>qa/vscode-extension-test.mjs</code>. CLI never prints secrets; engine runs inherit only the env they need. No telemetry.</p></div></main>
+<footer><div class="wrap foot">
+  <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
+  <span><a href="/">Home</a> · <a href="mailto:ai@ionity.today">ai@ionity.today</a> · <a href="tel:+27646999877">+27 646 999 877</a> · <a href="/download">Download</a> &middot; <a href="/cli">CLI &amp; SDK</a> · <a href="/trust">Trust</a></span>
+</div></footer>
+</body>
+</html>

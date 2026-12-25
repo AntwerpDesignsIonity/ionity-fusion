@@ -32,7 +32,7 @@ if (Test-Path $extDir) {
 }
 
 $sums = @()
-foreach ($file in Get-ChildItem $dist -File | Where-Object { $_.Extension -in ".exe", ".zip", ".pdf" } | Sort-Object Name) {
+foreach ($file in Get-ChildItem $dist -File | Where-Object { $_.Extension -in ".exe", ".zip", ".pdf", ".vsix" } | Sort-Object Name) {
     $hash = (Get-FileHash $file.FullName -Algorithm SHA256).Hash.ToLower()
     $sums += "$hash  $($file.Name)"
     "{0,-42} {1,10:N1} MB  {2}" -f $file.Name, ($file.Length / 1MB), $hash

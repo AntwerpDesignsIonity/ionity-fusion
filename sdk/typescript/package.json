@@ -1,0 +1,23 @@
+{
+  "name": "@ionity/fusion-sdk",
+  "version": "1.0.0",
+  "description": "TypeScript SDK for the Ionity Fusion local HTTP + NDJSON API (fusion serve).",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    }
+  },
+  "files": ["dist", "README.md"],
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "build": "tsc -p tsconfig.json"
+  },
+  "license": "MIT",
+  "author": "Ionity Global (Pty) Ltd",
+  "homepage": "https://ai.ionity.co.za/cli.html",
+  "repository": { "type": "git", "url": "https://github.com/AntwerpDesignsIonity/ionity-fusion.git", "directory": "sdk/typescript" }
+}

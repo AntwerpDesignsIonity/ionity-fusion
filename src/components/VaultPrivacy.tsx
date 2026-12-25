@@ -13,6 +13,7 @@ import {
   MapPin,
   RefreshCw,
   ShieldCheck,
+  WifiOff,
 } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, IntegrityReport, ViewId } from "../lib/types";
@@ -37,6 +38,8 @@ export function VaultPrivacy({
   const device = bootstrap.settings.device;
   const geo = device.geo;
   const geoOn = bootstrap.settings.geo_consent;
+  const noNetwork = !!bootstrap.settings.no_network_mode;
+  const [netBusy, setNetBusy] = useState(false);
   const [geoBusy, setGeoBusy] = useState(false);
   const [integrity, setIntegrity] = useState<IntegrityReport | null>(null);
   const [integrityBusy, setIntegrityBusy] = useState(false);
@@ -108,6 +111,20 @@ export function VaultPrivacy({
   }, []);
   useEffect(() => { void loadIntegrity(); }, [loadIntegrity, dashboard.workspace?.path]);
 
+  const toggleNoNetwork = async (next: boolean) => {
+    if (next && !window.confirm("Enable no-network mode? Fusion will turn off ML sharing, MCP auto-connect, location lookups and Autopilot, and will block non-local model routes (OpenCode accounts and cloud API keys). Local runtimes such as Ollama, LM Studio, llama.cpp, vLLM and Jan keep working. Folder memory, RAG, vault and local tools stay on. For a hard guarantee also block outbound traffic for Fusion at your firewall.")) return;
+    setNetBusy(true);
+    try {
+      await api.updatePreferences({ no_network_mode: next });
+      toast("success", next ? "No-network mode is ON. Only local model routes and local tools can run." : "No-network mode is off. Cloud routes and opt-in services are available again.");
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setNetBusy(false);
+    }
+  };
+
   const toggleGeo = async (next: boolean) => {
     setGeoBusy(true);
     try {
@@ -155,6 +172,24 @@ export function VaultPrivacy({
       </div>
 
       <div className="grid-2">
+        <section className="card section-card" style={{ gridColumn: "1 / -1" }}>
+          <div className="section-title"><WifiOff size={17} /> No-network mode <span className="badge badge-blue" style={{ marginLeft: 6 }}>{noNetwork ? "ON - local only" : "Opt-in - default off"}</span></div>
+          <div className="section-desc">A strict local-only switch. When ON, Fusion refuses non-local model routes for chat, agent runs, sub-agents and background missions, and turns off de-identified ML sharing, MCP auto-connect, approximate location lookups and Autopilot. Local runtimes (Ollama, LM Studio, llama.cpp, vLLM, Jan) and local features (folder memory, RAG, vault, Scope, Dropzone, PTY) keep working.</div>
+          <div className="toggle-row" style={{ paddingTop: 0 }}>
+            <div>
+              <div className="tr-title">Block cloud routes and network-capable services</div>
+              <div className="tr-desc">Enforced in the Rust backend (not just hidden in the UI). For a hard guarantee, also block outbound connections for Ionity Fusion at your operating-system firewall. Details: <span className="mono">ai.ionity.co.za/trust</span>.</div>
+            </div>
+            <Toggle checked={noNetwork} onChange={(next) => void toggleNoNetwork(next)} disabled={netBusy} label="Toggle no-network mode" />
+          </div>
+          {noNetwork ? (
+            <div className="banner info mt-12">
+              <Globe2 size={15} />
+              <span><b>No-network mode is ON.</b> To use Fusion with AI, connect a local runtime in Connections → AI Providers (for example Ollama on 127.0.0.1:11434) and assign it to Main AI / AEDi. Cloud keys and OpenCode accounts are refused until you turn this off.</span>
+            </div>
+          ) : null}
+        </section>
+
         <section className="card section-card">
           <div className="section-title"><Cpu size={17} /> This device &amp; client</div>
           <div className="section-desc">Attached automatically to every <span className="mono">.ionity.ai</span> entry and activity record so work can always be traced to a client and machine.</div>
@@ -184,7 +219,7 @@ export function VaultPrivacy({
               <div className="tr-title">Remember approximate location</div>
               <div className="tr-desc">Adds city, region, country, coarse coordinates and timezone to new .ionity.ai entries and activity. You can turn it off at any time.</div>
             </div>
-            <Toggle checked={geoOn} onChange={(next) => void toggleGeo(next)} disabled={geoBusy} label="Toggle approximate location metadata" />
+            <Toggle checked={geoOn} onChange={(next) => void toggleGeo(next)} disabled={geoBusy || noNetwork} label="Toggle approximate location metadata" />
           </div>
 
           <div className="location-card">
@@ -203,7 +238,7 @@ export function VaultPrivacy({
               )}
             </div>
             {geoOn ? (
-              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshGeo()} disabled={geoBusy}>
+              <button type="button" className="btn btn-secondary btn-sm" onClick={() => void refreshGeo()} disabled={geoBusy || noNetwork}>
                 {geoBusy ? <span className="spinner" /> : <RefreshCw size={14} />} Refresh
               </button>
             ) : null}

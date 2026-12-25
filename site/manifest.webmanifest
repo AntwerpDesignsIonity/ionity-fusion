@@ -21,6 +21,8 @@
   "shortcuts": [
     { "name": "Interface", "short_name": "Interface", "url": "/#interface", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
     { "name": "Security", "short_name": "Security", "url": "/#security", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
-    { "name": "Download", "short_name": "Download", "url": "/#downloads", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
+    { "name": "Download", "short_name": "Download", "url": "/download", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "CLI & SDK", "short_name": "CLI", "url": "/cli", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] },
+    { "name": "Trust centre", "short_name": "Trust", "url": "/trust", "icons": [{ "src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png" }] }
   ]
 }

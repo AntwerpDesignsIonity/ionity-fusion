@@ -278,6 +278,90 @@ pub fn chat_completion(settings: &Settings, api_key: &str, messages: &[(String, 
     )
 }
 
+/// Local fill-in-the-middle completion for the editor. Only local runtimes are
+/// accepted (Ollama or a localhost OpenAI-compatible server); the prose prompt
+/// path in `inline_ai_assist` remains the fallback when no local FIM model is
+/// available or the request fails.
+pub fn fim_complete(resolved: &crate::providers::ResolvedModel, prefix: &str, suffix: &str, max_tokens: u32) -> Result<String> {
+    if !resolved.is_local_only() {
+        return Err(anyhow!("FIM completion only runs against local model runtimes."));
+    }
+    if resolved.model.trim().is_empty() {
+        return Err(anyhow!("No local FIM model selected."));
+    }
+    let agent = ureq::AgentBuilder::new()
+        .timeout_connect(Duration::from_secs(2))
+        .timeout(Duration::from_secs(25))
+        .build();
+    let prefix = truncate_chars(prefix, 6000);
+    let suffix = truncate_chars(suffix, 2400);
+    let style = resolved.style.to_lowercase();
+    let provider = resolved.provider_id.to_lowercase();
+    let is_ollama = style == "ollama" || provider == "ollama";
+    let base = resolved.base_url.trim().trim_end_matches('/');
+    if base.is_empty() {
+        return Err(anyhow!("Local runtime base URL is empty."));
+    }
+    let text = if is_ollama {
+        let url = if base.ends_with("/api/generate") {
+            base.to_string()
+        } else {
+            format!("{base}/api/generate")
+        };
+        let payload = json!({
+            "model": resolved.model,
+            "prompt": prefix,
+            "suffix": suffix,
+            "stream": false,
+            "options": { "temperature": 0.1, "num_predict": max_tokens }
+        });
+        let response = agent.post(&url).send_json(payload).map_err(|e| anyhow!("Local Ollama FIM request failed at {url}: {e}"))?;
+        let value: Value = response.into_json().context("Local Ollama FIM returned invalid JSON")?;
+        value
+            .get("response")
+            .and_then(|v| v.as_str())
+            .or_else(|| value.pointer("/message/content").and_then(|v| v.as_str()))
+            .unwrap_or("")
+            .to_string()
+    } else {
+        let url = if base.ends_with("/completions") {
+            base.to_string()
+        } else if base.ends_with("/v1") {
+            format!("{base}/completions")
+        } else {
+            format!("{base}/v1/completions")
+        };
+        let payload = json!({
+            "model": resolved.model,
+            "prompt": prefix,
+            "suffix": suffix,
+            "max_tokens": max_tokens,
+            "temperature": 0.1,
+            "stream": false
+        });
+        let response = agent.post(&url).send_json(payload).map_err(|e| anyhow!("Local FIM request failed at {url}: {e}"))?;
+        let value: Value = response.into_json().context("Local FIM server returned invalid JSON")?;
+        value
+            .pointer("/choices/0/text")
+            .and_then(|v| v.as_str())
+            .or_else(|| value.pointer("/choices/0/message/content").and_then(|v| v.as_str()))
+            .or_else(|| value.get("content").and_then(|v| v.as_str()))
+            .unwrap_or("")
+            .to_string()
+    };
+    let mut cleaned = text.replace("\r\n", "\n");
+    if cleaned.len() > 4000 {
+        let mut cut = 4000;
+        while cut > 0 && !cleaned.is_char_boundary(cut) {
+            cut -= 1;
+        }
+        cleaned.truncate(cut);
+    }
+    // Trim trailing spaces on each line and trailing blank lines; preserve leading indentation.
+    let trimmed_lines: Vec<&str> = cleaned.lines().map(|l| l.trim_end()).collect();
+    Ok(trimmed_lines.join("\n").trim_end().to_string())
+}
+
 pub fn test_messages() -> Vec<(String, String)> {
     vec![
         ("system".to_string(), "You are a connectivity test. Reply with the single word: OK".to_string()),

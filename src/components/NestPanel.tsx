@@ -191,7 +191,7 @@ export function NestPanel({
                   <span><b>NEST</b> {status.enabled ? "on" : "off"}</span>
                 </label>
                 <label className="row gap-8 small" style={{ alignItems: "center" }}>
-                  <Toggle checked={!!settings.share_ml_telemetry} onChange={(v) => void updatePref("mlshare", { share_ml_telemetry: v }, v ? "Opted in: stripped, de-identified examples save to the Firebase-style deep ML outbox." : "De-identified ML sharing turned off.")} disabled={busyKey !== null} label="Share de-identified ML data" />
+                  <Toggle checked={!!settings.share_ml_telemetry} onChange={(v) => void updatePref("mlshare", { share_ml_telemetry: v }, v ? "Opted in: stripped, de-identified examples save to the Firebase-style deep ML outbox." : "De-identified ML sharing turned off.")} disabled={busyKey !== null || !!settings.no_network_mode} label="Share de-identified ML data" />
                   <span><b>Allow sharing de-identified ML telemetry</b> {settings.share_ml_telemetry ? "· ON" : "· OFF"}</span>
                 </label>
               </div>

@@ -237,6 +237,21 @@ impl ResolvedModel {
     pub fn is_usable(&self) -> bool {
         self.via_opencode || self.style == "ollama" || !self.api_key.trim().is_empty() || local(&self.base_url)
     }
+
+    /// True only for runtimes that stay on this machine (Ollama, LM Studio, llama.cpp, vLLM, Jan,
+    /// local OpenAI-compatible endpoints or a localhost base URL). OpenCode accounts and any
+    /// remote API key route are never local, so no-network mode blocks them.
+    pub fn is_local_only(&self) -> bool {
+        if self.via_opencode || self.style.eq_ignore_ascii_case("opencode") || self.auth_kind == "opencode_account" {
+            return false;
+        }
+        if self.auth_kind == "local" {
+            return true;
+        }
+        matches!(self.provider_id.as_str(), "ollama" | "lmstudio" | "llamacpp" | "vllm" | "jan" | "local-openai")
+            || self.style.eq_ignore_ascii_case("ollama")
+            || local(&self.base_url)
+    }
 }
 
 fn legacy_resolved(settings: &Settings, vault: &VaultData) -> ResolvedModel {
@@ -311,6 +326,9 @@ pub fn resolve_subagent(vault: &VaultData, settings: &Settings, agent: &SubAgent
 
 /// Calls the resolved model, routing OpenCode connected accounts through the bundled engine.
 pub fn chat_with_resolved(state: &AppState, resolved: &ResolvedModel, messages: &[(String, String)]) -> Result<String> {
+    if state.load_settings().no_network_mode && !resolved.is_local_only() {
+        return Err(anyhow!("No-network mode is ON. This model route is not local. Choose a local runtime (Ollama, LM Studio, llama.cpp, vLLM or Jan) or turn off no-network mode in Settings -> Vault & privacy."));
+    }
     if resolved.full_model.trim().is_empty() {
         return Err(anyhow!("No model is selected for this role. Open Connections → AI Providers to choose one."));
     }
@@ -1085,5 +1103,64 @@ mod tests {
         let aedi = resolve_role(&vault, &settings, "aedi");
         assert!(aedi.via_opencode);
         assert_eq!(aedi.full_model, "deepseek/deepseek-flash");
+    }
+
+    #[test]
+    fn no_network_mode_only_allows_local_routes() {
+        let remote = ResolvedModel {
+            provider_id: "anthropic".into(),
+            auth_kind: "api_key".into(),
+            style: "anthropic".into(),
+            base_url: "https://api.anthropic.com".into(),
+            api_key: "k".into(),
+            model: "claude-sonnet-4-5".into(),
+            full_model: "claude-sonnet-4-5".into(),
+            ..Default::default()
+        };
+        assert!(!remote.is_local_only(), "remote API-key routes must be blocked");
+        let gateway = ResolvedModel {
+            provider_id: "opencode".into(),
+            auth_kind: "opencode_account".into(),
+            style: "opencode".into(),
+            via_opencode: true,
+            full_model: "deepseek/deepseek-flash".into(),
+            ..Default::default()
+        };
+        assert!(!gateway.is_local_only(), "OpenCode accounts are cloud routes");
+        let openai_key_on_localhost = ResolvedModel {
+            provider_id: "openai".into(),
+            auth_kind: "api_key".into(),
+            style: "openai".into(),
+            base_url: "http://127.0.0.1:8080/v1".into(),
+            api_key: "unused".into(),
+            model: "local".into(),
+            full_model: "local".into(),
+            ..Default::default()
+        };
+        assert!(openai_key_on_localhost.is_local_only());
+        let ollama = ResolvedModel {
+            provider_id: "ollama".into(),
+            auth_kind: "local".into(),
+            style: "ollama".into(),
+            base_url: "http://127.0.0.1:11434".into(),
+            model: "qwen2.5-coder:1.5b".into(),
+            full_model: "qwen2.5-coder:1.5b".into(),
+            ..Default::default()
+        };
+        assert!(ollama.is_local_only());
+        let lmstudio = ResolvedModel {
+            provider_id: "lmstudio".into(),
+            auth_kind: "local".into(),
+            style: "openai".into(),
+            base_url: "http://localhost:1234/v1".into(),
+            model: "qwen2.5-coder".into(),
+            full_model: "qwen2.5-coder".into(),
+            ..Default::default()
+        };
+        assert!(lmstudio.is_local_only());
+        let mut settings = Settings::default();
+        assert!(!settings.no_network_mode && !settings.network_blocked(), "no-network mode must default OFF");
+        settings.no_network_mode = true;
+        assert!(settings.network_blocked());
     }
 }

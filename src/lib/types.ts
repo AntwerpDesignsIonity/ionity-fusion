@@ -98,6 +98,7 @@ export interface Settings {
   nest_enabled?: boolean;
   nest_dir?: string | null;
   share_ml_telemetry?: boolean;
+  no_network_mode?: boolean;
 }
 
 export interface Bootstrap {
@@ -726,6 +727,7 @@ export interface PreferencesInput {
   aedi_sight_enabled?: boolean;
   nest_enabled?: boolean;
   share_ml_telemetry?: boolean;
+  no_network_mode?: boolean;
 }
 
 export interface NestStatus {

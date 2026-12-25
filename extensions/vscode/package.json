@@ -1,0 +1,82 @@
+{
+  "name": "ionity-fusion",
+  "displayName": "Ionity Fusion",
+  "description": "Governed local-first agent workspace in VS Code: Main AI / Agent panel, explain selection, diff-reviewed patches with an Apply/Reject gate, CDP page verification and local Fusion server health.",
+  "version": "1.0.0",
+  "publisher": "ionity-global",
+  "license": "MIT",
+  "icon": "icon.png",
+  "engines": { "vscode": "^1.85.0" },
+  "categories": ["Programming Languages", "Machine Learning", "Testing", "Other"],
+  "keywords": ["ionity", "fusion", "agent", "local-first", "mcp", "rag", "popia"],
+  "main": "./extension.js",
+  "activationEvents": [],
+  "contributes": {
+    "commands": [
+      { "command": "ionityFusion.openChat", "title": "Ionity Fusion: Open Agent Panel", "category": "Ionity Fusion" },
+      { "command": "ionityFusion.runPrompt", "title": "Ionity Fusion: Run Prompt (Headless)", "category": "Ionity Fusion" },
+      { "command": "ionityFusion.explainSelection", "title": "Ionity Fusion: Explain Selection", "category": "Ionity Fusion" },
+      { "command": "ionityFusion.proposePatch", "title": "Ionity Fusion: Propose Patch for Selection (Diff Review)", "category": "Ionity Fusion" },
+      { "command": "ionityFusion.verifyPage", "title": "Ionity Fusion: Verify Page (CDP Browser Loop)", "category": "Ionity Fusion" },
+      { "command": "ionityFusion.showDiagnostics", "title": "Ionity Fusion: Show Language Diagnostics (LSP)", "category": "Ionity Fusion" },
+      { "command": "ionityFusion.serverHealth", "title": "Ionity Fusion: Check Local Server Health", "category": "Ionity Fusion" }
+    ],
+    "menus": {
+      "editor/context": [
+        { "command": "ionityFusion.explainSelection", "when": "editorHasSelection", "group": "1_modification@90" },
+        { "command": "ionityFusion.proposePatch", "when": "editorHasSelection", "group": "1_modification@91" }
+      ]
+    },
+    "configuration": {
+      "title": "Ionity Fusion",
+      "properties": {
+        "ionityFusion.cliEntry": {
+          "type": "string",
+          "default": "",
+          "description": "Path to cli/bin/fusion.mjs. Auto-detected from workspace folders when empty. If no CLI entry is found, prompt commands fall back to a running fusion serve API."
+        },
+        "ionityFusion.endpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:8791",
+          "description": "Local fusion serve endpoint used for HTTP fallback and server health."
+        },
+        "ionityFusion.model": {
+          "type": "string",
+          "default": "",
+          "description": "Optional OpenCode model override (provider/model)."
+        },
+        "ionityFusion.autoApprove": {
+          "type": "boolean",
+          "default": false,
+          "description": "Pass --auto to every engine run, allowing the Agent to edit files and run tools without asking. The diff review command still requires explicit Apply."
+        },
+        "ionityFusion.fimEnabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Offer local FIM inline completions (ghost text accepted with Tab) when a local model is configured. Language-server intelligence (LSP) comes from your installed VS Code language extensions."
+        },
+        "ionityFusion.fimModel": {
+          "type": "string",
+          "default": "",
+          "description": "Local code model for FIM completions, e.g. qwen2.5-coder:1.5b in Ollama. Leave empty to disable FIM requests."
+        },
+        "ionityFusion.fimEndpoint": {
+          "type": "string",
+          "default": "http://127.0.0.1:11434",
+          "description": "Local-only FIM runtime endpoint. Ollama (default), LM Studio (http://127.0.0.1:1234/v1) or llama.cpp (http://127.0.0.1:8080/v1) are supported; non-local hosts are refused."
+        },
+        "ionityFusion.fimStyle": {
+          "type": "string",
+          "enum": ["ollama", "openai"],
+          "default": "ollama",
+          "description": "API style for the local FIM runtime: Ollama /api/generate (with suffix) or OpenAI-compatible /v1/completions."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "package": "node ../../scripts/build-vscode-extension.mjs"
+  },
+  "repository": { "type": "git", "url": "https://github.com/AntwerpDesignsIonity/ionity-fusion.git", "directory": "extensions/vscode" },
+  "homepage": "https://ai.ionity.co.za/cli.html"
+}

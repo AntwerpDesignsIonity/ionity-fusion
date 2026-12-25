@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>MCP Tools & Connectors — Ionity Fusion</title>
+<meta name="description" content="Ionity Fusion MCP connectors: 31 one-click Model Context Protocol tools, real initialize + tools/list handshake, remote OAuth, custom connectors and Ionity MCP Hub." />
+<meta name="author" content="Ionity Global (Pty) Ltd" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="geo.region" content="ZA-GT" />
+<meta name="theme-color" content="#1565c0" />
+<link rel="canonical" href="https://ai.ionity.co.za/mcp" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
+<link rel="alternate" type="text/plain" title="LLMs guide" href="llms.txt" />
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<meta property="og:title" content="MCP Tools & Connectors — Ionity Fusion" />
+<meta property="og:description" content="Ionity Fusion MCP connectors: 31 one-click Model Context Protocol tools, real initialize + tools/list handshake, remote OAuth, custom connectors and Ionity MCP Hub." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://ai.ionity.co.za/mcp" />
+<meta property="og:image" content="https://ai.ionity.co.za/assets/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<style>
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--blue:#1565c0;--blue-dark:#0d47a1;--cyan:#00a8e8;--navy:#0b1b33;--ink:#13233b;--ink-2:#3c4f6b;--muted:#64748b;--line:#e2e9f3;--line-2:#cfdbeb;--soft:#f6f9fd;--soft-2:#eef4fc;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;background-image:radial-gradient(760px 340px at 50% -90px,rgba(21,101,192,.10),transparent 70%),radial-gradient(520px 280px at 90% 4%,rgba(0,168,232,.07),transparent 70%),radial-gradient(rgba(21,101,192,.055) 1px,transparent 1px);background-size:auto,auto,22px 22px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.82) 55%,rgba(255,255,255,.94))}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px}
+header.site{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.84);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap;padding:8px 0}
+.brand{display:inline-flex;align-items:center;gap:8px}.brand img{height:20px;width:auto;display:block}
+.links{display:flex;align-items:center;gap:16px;margin-left:auto;flex-wrap:wrap;font-size:13px;font-weight:600}
+.links a{color:var(--ink-2)}.links a:hover{color:var(--blue);text-decoration:none}.links a.active{color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:10px;font-weight:650;font-size:13px;line-height:1.2;border:1px solid transparent;transition:transform .12s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);text-decoration:none}.btn-primary{background:linear-gradient(120deg,#1565c0,#1976d2 55%,#00a8e8);color:#fff!important;box-shadow:0 10px 22px -12px rgba(21,101,192,.7)}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line-2)}.btn-soft{background:var(--soft-2);color:var(--blue-dark);border-color:#d6e4f7}
+main{padding:44px 0 20px}
+.kicker{font-size:10.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;font-weight:830;color:var(--navy)}
+h2{font-size:clamp(21px,2.6vw,28px);letter-spacing:-.025em;line-height:1.2;margin:34px 0 12px;color:var(--navy);font-weight:790}
+h3{font-size:15px;margin:20px 0 6px;color:var(--navy)}
+.lead{font-size:15.5px;color:var(--ink-2);max-width:760px;margin:0 0 18px}
+.note{font-size:12px;color:var(--muted)}
+.card{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:14px;padding:18px 19px;margin:14px 0;box-shadow:0 10px 28px -22px rgba(15,50,100,.35)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid #d5e3f6;background:#f1f7ff;color:#0d4e9c;white-space:nowrap}
+.tag.green{border-color:#c4e8d7;background:#edf9f3;color:#0c6f4d}.tag.amber{border-color:#fde3b0;background:#fff8eb;color:#92400e}.tag.red{border-color:#f7c8c3;background:#fef2f2;color:#991b1b}.tag.violet{border-color:#dcd3fb;background:#f4f0ff;color:#5332c9}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;background:var(--soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:#fff;margin:14px 0}td code,code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere;word-break:break-all}
+pre{background:#071127;color:#dbe7f8;border-radius:11px;padding:14px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.55;border:1px solid #1e293b}
+pre code{background:transparent;border:0;color:inherit;padding:0;font-size:inherit}
+details{border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px 14px;margin:9px 0}details[open]{border-color:#b9d3f2;box-shadow:0 10px 26px -22px rgba(15,50,100,.35)}
+summary{cursor:pointer;font-weight:680;color:var(--navy);font-size:14px}details p{margin:8px 0 0;color:var(--ink-2);font-size:13.5px}
+ul{padding-left:20px;margin:8px 0;color:var(--ink-2);font-size:13.5px}li{margin:4px 0}
+.hash{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;word-break:break-all;margin-top:5px}
+.dl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ref{font-size:11.5px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;background:rgba(255,255,255,.8);font-size:12px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}.foot a{color:var(--ink-2)}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media(max-width:720px){.grid,.grid-3,.dl-row{grid-template-columns:1fr}.links{gap:10px;font-size:12px}main{padding-top:28px}.wrap{padding:0 16px}header.site{position:static}.nav{gap:10px;padding:10px 0}}
+.agent-demo{border:1px solid #d7e3f5;border-radius:16px;padding:14px 15px;margin:16px 0;background:linear-gradient(135deg,rgba(21,101,192,.055),rgba(0,168,232,.035)),rgba(255,255,255,.86);box-shadow:0 18px 44px -30px rgba(15,50,100,.45)}
+.agent-demo-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.agent-demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.agent-demo-node{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fff;box-shadow:0 8px 22px -18px rgba(15,50,100,.35)}
+.agent-demo-node .row{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.agent-demo-node .dot{width:8px;height:8px;border-radius:99px;background:#94a3b8;flex:none}
+.agent-demo-node.running .dot{background:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.agent-demo-node.done .dot{background:#0c9b6e;box-shadow:0 0 0 3px rgba(12,155,110,.16)}
+.agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
+.agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+@media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "How many MCP connectors does Fusion include?", "acceptedAnswer": {"@type": "Answer", "text": "31 one-click MCP connector templates including GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace apps, Ionity Index, Scope and a custom connector option."}}, {"@type": "Question", "name": "How does the MCP handshake work?", "acceptedAnswer": {"@type": "Answer", "text": "Fusion provisions local stdio servers or official remote MCP endpoints, performs a real initialize + tools/list handshake, shows discovered tools, and injects enabled connectors into OpenCode Agent runs."}}, {"@type": "Question", "name": "What is Ionity MCP Hub?", "acceptedAnswer": {"@type": "Answer", "text": "mcp.ionity.co.za is an Ionity MCP hub with PDFPilot, federated SEOPilot and Scope endpoints. Its manifest is published at /.well-known/mcp.json."}}, {"@type": "Question", "name": "Does Fusion call MCP tools from chat?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — Main AI plans, and the Agent invokes enabled MCP tools with tools/call under your permission mode. Connector tokens stay in the encrypted vault."}}, {"@type": "Question", "name": "Can I add my own MCP server?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Add a remote URL/OAuth connector or a custom local stdio command with environment variables stored encrypted."}}, {"@type": "Question", "name": "Where is the registry listing?", "acceptedAnswer": {"@type": "Answer", "text": "The repository publishes a server.json manifest for Ionity MCP Hub; the live MCP hub is at mcp.ionity.co.za."}}]}]}</script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
+    <nav class="links" aria-label="Product pages">
+      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli">CLI & SDK</a><a href="/changelog">Changelog</a>
+      <a class="btn btn-primary" href="/pricing">Get Fusion</a>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap">
+<div class="kicker">Feature · MCP tools &amp; cross-system connectors</div><h1>Model Context Protocol tools, wired in one click</h1><p class="lead">MCP is the open standard for giving AI tools real capabilities. Ionity Fusion ships 31 connector templates, performs the real MCP handshake, surfaces discovered tools, and injects enabled connectors into governed Agent runs — local or remote.</p>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Connector catalog</h3><p class="note">Developer: GitHub, Sentry, Linear, Supabase, MCP Everything. Workspace &amp; knowledge: Filesystem, Memory graph, Notion, Ionity Index, Scope. Web &amp; communication: Brave Search, Slack. Google Workspace: Gmail, Drive, Calendar, Docs, Sheets, Tasks, Chat, Slides, Contacts. Design &amp; finance: Canva, Figma, Stripe.</p></div>
+<div class="card"><h3 style="margin-top:0">Ionity MCP Hub</h3><p class="note">The public hub at <a href="https://mcp.ionity.co.za/" rel="noopener">mcp.ionity.co.za</a> exposes PDFPilot, SEOPilot, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCP endpoints (streamable HTTP). The manifest is at <code>/.well-known/mcp.json</code> on the hub; our registry-ready <code>server.json</code> (schema 2025-12-11, name <code>za.co.ionity/mcp-hub</code>) is published at <a href="server.json">ai.ionity.co.za/server.json</a> and in the repository root. Registry submission still needs the owner's registry publisher login; it is not yet listed in the public registry.</p></div></div>
+<h2>MCP questions</h2><details><summary>How many MCP connectors does Fusion include?</summary><p>31 one-click MCP connector templates including GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace apps, Ionity Index, Scope and a custom connector option.</p></details><details><summary>How does the MCP handshake work?</summary><p>Fusion provisions local stdio servers or official remote MCP endpoints, performs a real initialize + tools/list handshake, shows discovered tools, and injects enabled connectors into OpenCode Agent runs.</p></details><details><summary>What is Ionity MCP Hub?</summary><p>mcp.ionity.co.za is an Ionity MCP hub with PDFPilot, federated SEOPilot and Scope endpoints. Its manifest is published at /.well-known/mcp.json.</p></details><details><summary>Does Fusion call MCP tools from chat?</summary><p>Yes — Main AI plans, and the Agent invokes enabled MCP tools with tools/call under your permission mode. Connector tokens stay in the encrypted vault.</p></details><details><summary>Can I add my own MCP server?</summary><p>Yes. Add a remote URL/OAuth connector or a custom local stdio command with environment variables stored encrypted.</p></details><details><summary>Where is the registry listing?</summary><p>The repository publishes a server.json manifest for Ionity MCP Hub; the live MCP hub is at mcp.ionity.co.za.</p></details><div class="card"><a class="btn btn-primary" href="/download">Download Fusion</a> <a class="btn btn-ghost" href="/trust">Trust &amp; permissions</a></div></div></main>
+<footer><div class="wrap foot">
+  <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
+  <span><a href="/">Home</a> · <a href="mailto:ai@ionity.today">ai@ionity.today</a> · <a href="tel:+27646999877">+27 646 999 877</a> · <a href="/download">Download</a> &middot; <a href="/cli">CLI &amp; SDK</a> · <a href="/trust">Trust</a></span>
+</div></footer>
+</body>
+</html>

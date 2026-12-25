@@ -9,6 +9,7 @@ import {
   FileArchive,
   FolderOpen,
   GitBranch,
+  LayoutGrid,
   MessageSquare,
   Play,
   Rocket,
@@ -169,12 +170,58 @@ export function MissionControl({
       <div className="page-head">
         <div>
           <div className="eyebrow"><Rocket size={13} /> Mission Control · Parallel Background Agents</div>
-          <h1 className="page-title glare-head" style={{ marginTop: 6 }}>Run multiple agents in parallel</h1>
+          <h1 className="page-title glare-head" style={{ marginTop: 6 }}>Agent Manager: parallel agents, one canvas</h1>
         </div>
         <div className="row gap-6">
           <span className={cls("badge", runningCount > 0 ? "badge-blue" : "")}>{runningCount} running</span>
           <span className="badge">{missions.length} total</span>
         </div>
+      </div>
+
+      <div className="card card-pad mb-16 agent-canvas">
+        <div className="row-between mb-8" style={{ alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+          <div className="card-title" style={{ margin: 0 }}><span className="head-ico"><LayoutGrid size={13} /></span><span className="glare-head">Agent canvas</span></div>
+          <span className="small muted">{missions.length === 0 ? "Live view of background agents. Spawn one below and it appears here." : `${runningCount} running · ${missions.length} agent${missions.length === 1 ? "" : "s"} on canvas · select a card to inspect`}</span>
+        </div>
+        {missions.length === 0 ? (
+          <div className="agent-canvas-empty">
+            <div className="agent-lane"><span className="agent-lane-dot idle" /><b>Main AI</b><span>plans &amp; verifies</span></div>
+            <span className="agent-lane-link" aria-hidden="true" />
+            <div className="agent-lane"><span className="agent-lane-dot idle" /><b>Agent Manager</b><span>parallel background runs</span></div>
+            <span className="agent-lane-link" aria-hidden="true" />
+            <div className="agent-lane"><span className="agent-lane-dot idle" /><b>Artifacts</b><span>review, diff &amp; approve</span></div>
+          </div>
+        ) : (
+          <div className="agent-canvas-grid">
+            {missions.slice(0, 8).map((m) => {
+              const lastLine = (liveText[m.id] || m.output || m.prompt || "").replace(/\s+/g, " ").trim();
+              const toolsCount = (liveTools[m.id]?.length ?? 0) || m.tools.length;
+              const stCls = m.status === "running" ? "running" : m.status === "completed" ? "done" : m.status === "failed" ? "failed" : "idle";
+              return (
+                <button
+                  key={m.id}
+                  type="button"
+                  className={cls("agent-node", active?.id === m.id && "active", stCls)}
+                  onClick={() => setSelectedId(m.id)}
+                  title={`${m.title} · ${m.status}${m.branch ? ` · ${m.branch}` : ""}`}
+                >
+                  <div className="agent-node-head">
+                    <span className={cls("agent-lane-dot", stCls)} />
+                    <b className="ellipsis grow">{m.title}</b>
+                    <span className="badge">{m.mode}</span>
+                    {m.status === "running" ? <span className="spinner" style={{ width: 11, height: 11 }} /> : m.status === "completed" ? <CheckCircle2 size={13} color="var(--green)" /> : m.status === "failed" ? <CircleAlert size={13} color="var(--red)" /> : <XCircle size={13} color="var(--muted)" />}
+                  </div>
+                  <div className="agent-node-prompt">{truncate(lastLine || "Waiting for output...", 140)}</div>
+                  <div className="agent-node-foot">
+                    <span>{m.status}</span>
+                    <span>{toolsCount} tool{toolsCount === 1 ? "" : "s"}</span>
+                    {m.branch ? <span className="ellipsis"><GitBranch size={10} /> {m.branch}</span> : <span>{relativeTime(m.created_at)}</span>}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       <form className="card card-pad mb-16 col gap-10" onSubmit={spawn}>

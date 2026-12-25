@@ -318,6 +318,9 @@ pub fn list_models(state: &AppState) -> Vec<String> {
 /// Answer a prompt through a model connected to OpenCode (for example `deepseek/deepseek-flash`).
 /// Runs in the app data folder, not the workspace, with a plain-answer instruction so it behaves like a chat completion.
 pub fn run_model_prompt(state: &AppState, model: &str, prompt: &str) -> Result<String> {
+    if state.load_settings().no_network_mode {
+        return Err(anyhow!("No-network mode is ON. OpenCode account models are cloud routes and are blocked; use a local runtime or turn off no-network mode in Settings -> Vault & privacy."));
+    }
     let (exe, _) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found."))?;
     // Plain answers only need the skills path; MCP tools are for workspace agent runs.
     let config = json!({ "skills": [display_path(&state.skills_dir())] });
@@ -416,6 +419,9 @@ fn default_openai_url(url: &str) -> bool {
 pub fn run_agent(state: &AppState, prompt: &str, workspace: Option<&Path>, model_override: Option<&str>, auto_approve: bool) -> Result<String> {
     let (exe, _source) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found. Reinstall Ionity Fusion or set the engine path in Settings → Agent."))?;
     let settings = state.load_settings();
+    if settings.no_network_mode {
+        return Err(anyhow!("No-network mode is ON. Unattended model agent runs are blocked; turn off no-network mode in Settings -> Vault & privacy to use them."));
+    }
     let (config, api_key) = state
         .vault_read(|vault| Ok((build_config(state, vault), vault.secrets.llm_api_key.clone())))
         .map_err(|e| anyhow!(e))?;
@@ -992,6 +998,12 @@ pub fn run_chat(
 ) -> Result<ChatRunOutput> {
     let (exe, _source) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found. Reinstall Ionity Fusion or set the engine path in Settings → Agent."))?;
     let settings = state.load_settings();
+    if settings.no_network_mode {
+        match resolved {
+            Some(r) if r.is_local_only() => {}
+            _ => return Err(anyhow!("No-network mode is ON. Only local model routes (Ollama, LM Studio, llama.cpp, vLLM, Jan) are allowed; choose one in Connections -> AI Providers or turn off no-network mode in Settings -> Vault & privacy.")),
+        }
+    }
     if let Some(r) = resolved {
         if !r.via_opencode && r.style != "opencode" && r.model.trim().is_empty() {
             return Err(anyhow!("No model is selected for this role. Open Connections → AI Providers to choose one."));
@@ -1284,6 +1296,12 @@ pub fn run_chat_streaming(
 ) -> Result<ChatRunOutput> {
     let (exe, _source) = resolve_exe(state).ok_or_else(|| anyhow!("OpenCode engine not found. Reinstall Ionity Fusion or set the engine path in Settings → Agent."))?;
     let settings = state.load_settings();
+    if settings.no_network_mode {
+        match resolved {
+            Some(r) if r.is_local_only() => {}
+            _ => return Err(anyhow!("No-network mode is ON. Only local model routes (Ollama, LM Studio, llama.cpp, vLLM, Jan) are allowed; choose one in Connections -> AI Providers or turn off no-network mode in Settings -> Vault & privacy.")),
+        }
+    }
     if let Some(r) = resolved {
         if !r.via_opencode && r.style != "opencode" && r.model.trim().is_empty() {
             return Err(anyhow!("No model is selected for this role. Open Connections → AI Providers to choose one."));

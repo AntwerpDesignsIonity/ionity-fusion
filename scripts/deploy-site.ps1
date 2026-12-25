@@ -66,6 +66,8 @@ if ($GitHubPages) {
 $env:CLOUDFLARE_ACCOUNT_ID = if ($env:CLOUDFLARE_ACCOUNT_ID) { $env:CLOUDFLARE_ACCOUNT_ID } else { "6c0280c272d9755d9e9d38845ecca0db" }
 $env:WRANGLER_HIDE_BANNER = "true"
 $env:WRANGLER_SEND_METRICS = "false"
+# Node on Windows often prefers broken IPv6 routes to Cloudflare; prefer IPv4 so wrangler OAuth/API calls work.
+if ($env:NODE_OPTIONS -notmatch 'dns-result-order') { $env:NODE_OPTIONS = (($env:NODE_OPTIONS, "--dns-result-order=ipv4first") | Where-Object { $_ }) -join ' ' }
 $workersToken = [System.Environment]::GetEnvironmentVariable('DNS IONITY GLOBAL CLOUDFLARE')
 if (-not $env:CLOUDFLARE_API_TOKEN -and $workersToken) { $env:CLOUDFLARE_API_TOKEN = $workersToken }
 Push-Location $root

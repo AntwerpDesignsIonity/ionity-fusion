@@ -149,6 +149,7 @@ struct PreferencesInput {
     aedi_sight_enabled: Option<bool>,
     nest_enabled: Option<bool>,
     share_ml_telemetry: Option<bool>,
+    no_network_mode: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -353,8 +354,38 @@ async fn refresh_geolocation(state: State<'_, AppState>) -> Result<GeoInfo, Stri
 
 #[tauri::command]
 fn update_preferences(state: State<'_, AppState>, prefs: PreferencesInput) -> Result<Bootstrap, String> {
+    // No-network mode is a hard local-only gate. Conflicting opt-ins are refused while it is ON;
+    // turning it ON also clears every network-capable preference in one step.
+    let current = state.load_settings();
+    let will_block = prefs.no_network_mode.unwrap_or(current.no_network_mode);
+    if will_block {
+        if prefs.share_ml_telemetry == Some(true) {
+            return Err("No-network mode is ON. Turn it off in Settings -> Vault & privacy before enabling ML telemetry sharing.".into());
+        }
+        if prefs.auto_connect_mcp == Some(true) {
+            return Err("No-network mode is ON. Turn it off before enabling auto-connect MCP (remote connectors need network access).".into());
+        }
+        if prefs.geo_consent == Some(true) {
+            return Err("No-network mode is ON. Turn it off before enabling approximate location lookups.".into());
+        }
+        if prefs.autopilot == Some(true) {
+            return Err("No-network mode is ON. Turn it off before enabling Autopilot (it scans cloud providers and environment keys).".into());
+        }
+    }
     let updated = state
         .update_settings(|s| {
+            if let Some(v) = prefs.no_network_mode {
+                s.no_network_mode = v;
+                if v {
+                    s.share_ml_telemetry = false;
+                    s.auto_connect_mcp = false;
+                    s.geo_consent = false;
+                    s.autopilot = false;
+                    if let Some(geo) = s.device.geo.as_mut() {
+                        geo.status = "disabled".into();
+                    }
+                }
+            }
             if let Some(theme) = prefs.theme {
                 if matches!(theme.as_str(), "light" | "dark" | "system") {
                     s.theme = theme;
@@ -2103,7 +2134,18 @@ async fn inline_ai_assist(
     let resolved = state
         .vault_read(|v| Ok(providers::resolve_role(v, &settings, "orchestrator")))
         .map_err(|e| e.to_string())?;
-    let task = if instruction.trim().is_empty() {
+    let wants_completion = instruction.trim().is_empty();
+    // Fast path: local fill-in-the-middle against a local model runtime
+    // (Ollama / LM Studio / llama.cpp / vLLM / Jan). Remote routes and the
+    // no-network guard never reach this path; failures fall back to the engine.
+    if wants_completion && resolved.is_local_only() {
+        if let Ok(fast) = ai::fim_complete(&resolved, &prefix, &suffix, 96) {
+            if !fast.trim().is_empty() {
+                return Ok(fast.trim_end().to_string());
+            }
+        }
+    }
+    let task = if wants_completion {
         "Complete the code at the cursor concisely. Return ONLY the replacement or continuation code with no markdown fences and no explanation."
     } else {
         "Apply the user's instruction to the selected code. Return ONLY the updated code for that selection with no markdown code fences and no commentary."
@@ -2189,6 +2231,15 @@ async fn send_chat(
     let use_rag = use_rag.unwrap_or(true);
     opencode::clear_chat_cancel(&session_id);
     let settings = state.load_settings();
+    // No-network mode: reject non-local model routes before persisting the user message or
+    // touching the workspace. Local runtimes (Ollama, LM Studio, llama.cpp, vLLM, Jan) pass.
+    if settings.network_blocked() {
+        let probe_role = if matches!(mode.as_str(), "aedi" | "prep" | "work") || (mode == "answer" && settings.auto_delegate && looks_like_workload(&message)) { "aedi" } else { "orchestrator" };
+        let probe = state.vault_read(|v| Ok(providers::resolve_role(v, &settings, probe_role)))?;
+        if !probe.is_local_only() {
+            return Err("No-network mode is ON. The selected model route is not local. Pick a local runtime (Ollama, LM Studio, llama.cpp, vLLM or Jan) in Connections -> AI Providers, or turn off no-network mode in Settings -> Vault & privacy.".into());
+        }
+    }
     let skills_dir = state.skills_dir();
     let mut active_ws = state.active_workspace();
     let mut ws_disp = settings.active_workspace.clone();

@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Vault &amp; Folder-Memory Crypto Specification — Ionity Fusion</title>
+<style>
+  @page { size: A4; margin: 15mm 15mm 17mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", Arial, sans-serif; color: #13233b; font-size: 9.8pt; line-height: 1.48; }
+  header { border-bottom: 3px solid #1565c0; padding-bottom: 9px; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: flex-end; gap: 14px; }
+  header h1 { margin: 0; font-size: 18.5pt; color: #0b1b33; letter-spacing: -0.02em; }
+  header .sub { color: #1565c0; font-weight: 700; font-size: 9pt; text-transform: uppercase; letter-spacing: .09em; }
+  .meta { font-size: 8pt; color: #64748b; text-align: right; line-height: 1.45; }
+  h2 { font-size: 11.5pt; color: #0b1b33; margin: 12px 0 4px; border-left: 4px solid #00a8e8; padding-left: 8px; }
+  h3 { font-size: 10pt; color: #0b1b33; margin: 9px 0 3px; }
+  p, li { font-size: 9.1pt; color: #334155; margin: 3px 0; }
+  ul, ol { margin: 3px 0 6px 17px; padding: 0; }
+  table { width: 100%; border-collapse: collapse; margin: 5px 0 8px; font-size: 8.6pt; }
+  th, td { border: 1px solid #cbd5e1; padding: 4px 6px; text-align: left; vertical-align: top; }
+  th { background: #eef5ff; color: #0b1b33; }
+  code, pre { font-family: Consolas, "Courier New", monospace; }
+  code { font-size: 8.5pt; background: #f1f5fb; border: 1px solid #dbe4f0; border-radius: 3px; padding: 0 3px; }
+  pre { background: #071127; color: #dbe7f8; border-radius: 6px; padding: 8px 10px; font-size: 8.2pt; line-height: 1.45; white-space: pre-wrap; margin: 5px 0 8px; }
+  .box { background: #f6f9fd; border: 1px solid #cbd5e1; border-radius: 6px; padding: 7px 9px; margin: 6px 0; font-size: 8.8pt; color: #334155; }
+  footer { margin-top: 14px; border-top: 1px solid #cbd5e1; padding-top: 7px; font-size: 8pt; color: #64748b; }
+  .two { display: flex; gap: 10px; }
+  .two > div { flex: 1; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <div class="sub">Ionity Global (Pty) Ltd</div>
+    <h1>Vault &amp; Folder-Memory Crypto Specification</h1>
+  </div>
+  <div class="meta">Version 1.0 · 2026-12-26<br/>Policy 986 AED · License AED 900<br/>Applies to Ionity Fusion 1.0.0</div>
+</header>
+
+<p>This specification documents how <b>Ionity Fusion</b> encrypts the local vault (<code>fusion.vault</code> and <code>.ionityvault</code> exports) and how append-only folder memory (<code>.ionity.ai</code>) is hash-chained. All parameters match the shipping Rust implementation in <code>src-tauri/src/crypto.rs</code>, <code>device_key.rs</code> and <code>notes.rs</code>.</p>
+
+<h2>1. Vault envelope — <code>ionity-vault/1</code></h2>
+<pre>{
+  "format": "ionity-vault/1",
+  "kdf": "argon2id",
+  "kdf_params": "m=19456,t=2,p=1",
+  "salt": "&lt;base64, 16 bytes&gt;",
+  "nonce": "&lt;base64, 12 bytes&gt;",
+  "ciphertext": "&lt;base64, AES-256-GCM ciphertext || 16-byte tag&gt;"
+}</pre>
+<table>
+  <tr><th>Property</th><th>Value</th></tr>
+  <tr><td>Cipher</td><td>AES-256-GCM: 256-bit key, 128-bit authentication tag appended by <code>aes-gcm</code></td></tr>
+  <tr><td>Associated data (AAD)</td><td>ASCII bytes <code>ionity-vault/1</code>, authenticated but never encrypted; format and AAD mismatch is rejected before decryption</td></tr>
+  <tr><td>Nonce</td><td>96-bit (12 bytes), fresh from the OS CSPRNG (<code>OsRng</code>) on <b>every</b> seal/save</td></tr>
+  <tr><td>Salt</td><td>128-bit (16 bytes) from <code>OsRng</code> at vault/export creation</td></tr>
+  <tr><td>KDF</td><td>Argon2id, version <code>0x13</code>, 32-byte output; <code>m = 19456 KiB</code> (19 MiB), <code>t = 2</code>, <code>p = 1</code> (OWASP minimum profile)</td></tr>
+  <tr><td>Plaintext handling</td><td>Only in process memory while unlocked; <code>Zeroizing</code> buffers are zeroized on drop/lock. Envelope is written atomically</td></tr>
+  <tr><td>Authentication failure</td><td>Any GCM tag failure aborts unlock/import (wrong secret or tampering)</td></tr>
+</table>
+
+<h3>1.1 Nonce discipline</h3>
+<ul>
+  <li>A fresh random 96-bit nonce is generated for every encryption call — every vault save and every export — and stored next to the ciphertext in the envelope.</li>
+  <li>Nonces are never derived from counters, time, paths or content, and are never reused with the same key. Each vault and each export has its own key (fresh salt + secret).</li>
+  <li>Decryption requires a 12-byte nonce and <code>format = ionity-vault/1</code>; any other length or format is rejected.</li>
+  <li>Unit test <code>crypto::tests::roundtrip_and_wrong_password</code> asserts two seals of the same plaintext differ and no plaintext appears in the envelope.</li>
+</ul>
+
+<h2>2. Key derivation and unlock modes</h2>
+<h3>2.1 Passphrase mode (optional; off by default)</h3>
+<ol>
+  <li>The launch passphrase is chosen by the user and never stored.</li>
+  <li>A random 16-byte salt is stored in the envelope.</li>
+  <li><code>key = Argon2id(passphrase_utf8, salt, m=19456 KiB, t=2, p=1, out_len=32)</code>.</li>
+  <li>The derived key encrypts/decrypts the vault; a wrong passphrase fails the GCM tag check. There is no recovery key or backdoor.</li>
+</ol>
+<h3>2.2 Device-key mode (default on a trusted PC)</h3>
+<ol>
+  <li>On vault creation Fusion generates a random high-entropy secret from the OS CSPRNG (32 random bytes, base64-encoded).</li>
+  <li>The secret is wrapped with OS user protection and written to <code>device.key</code> beside the vault: on <b>Windows</b>, DPAPI <code>CryptProtectData</code> with current-user scope; on <b>Linux/macOS</b>, a 0600 permission-restricted key file fallback (documented fallback; upgradeable to Secret Service without changing the vault format).</li>
+  <li>At launch the wrapped secret is unwrapped for the current OS user and passed through the same Argon2id derivation with the vault salt to obtain the 32-byte AES key. It opens without a prompt on that PC/user only; removing <code>device.key</code> or moving the vault to another PC blocks automatic unlock.</li>
+  <li>Enabling passphrase mode re-encrypts the vault from the passphrase and removes <code>device.key</code>. The optional launch lock screen is independent of how the key is derived.</li>
+</ol>
+
+<h2>3. Portable exports (<code>.ionityvault</code>)</h2>
+<ul>
+  <li>Sealed with <code>create_vault</code> / <code>seal_portable</code>: fresh 16-byte salt, fresh 12-byte nonce, key derived from the export passphrase with the same Argon2id parameters and envelope format.</li>
+  <li>Contains memories, chunks/embeddings, chats, projects, tasks, skills and settings needed to restore context.</li>
+  <li><b>Excludes secrets:</b> API keys, connector OAuth tokens/headers, CLI provider tokens and database DSNs are not exported.</li>
+  <li>Import verifies the GCM tag before merging; tampered or truncated files are rejected.</li>
+  <li>Optional cloud backup uploads only this encrypted ciphertext to Firebase. Google/Firebase never receives the passphrase or plaintext.</li>
+</ul>
+
+<h2>4. <code>.ionity.ai</code> folder-memory hash chain</h2>
+<p>Each workspace/folder carries one readable HTML5 document with an overview, a log and a machine-readable <code>&lt;script type="application/json" id="ionity-ai-state"&gt;</code> block (<code>schema: "ionity.ai/1.0"</code>, <code>entries[]</code>). Each entry stores <code>seq</code>, <code>timestamp</code>, <code>kind</code>, <code>title</code>, <code>summary</code>, <code>details</code>, <code>files[]</code>, <code>tags[]</code>, <code>actor</code>, <code>workspace</code>, <code>folder</code>, <code>prev_hash</code> and <code>hash</code>.</p>
+<pre>canonical = JSON.stringify({
+  seq, timestamp, kind, title, summary, details, files, tags, actor, workspace, folder
+})                       // serde_json::Value map: BTreeMap ordering = stable key order
+hash = SHA-256_hex(prev_hash + "\n" + canonical)</pre>
+<ul>
+  <li><b>Genesis:</b> entry 1 has <code>prev_hash = "GENESIS"</code>; sequence numbers start at 1 and increase by one. Every later entry's <code>prev_hash</code> equals the previous entry's <code>hash</code>.</li>
+  <li><b>Append-only:</b> a new entry is refused if the existing chain fails verification.</li>
+  <li><b>Verification:</b> <code>verify_chain</code> recomputes the chain from genesis and reports the first broken sequence, previous link or recomputed hash. The Integrity report exposes this check to the user.</li>
+  <li><b>Adoption:</b> a foreign pre-existing <code>.ionity.ai</code> is backed up intact as <code>.ionity.ai.bak-&lt;timestamp&gt;</code> before a verifiable chain starts; foreign content is never destroyed.</li>
+  <li><b>Secrets:</b> API keys, tokens and DSNs are never written into <code>.ionity.ai</code>. The vault protects confidentiality; <code>.ionity.ai</code> provides integrity and recall and is plain, inspectable HTML.</li>
+</ul>
+
+<h2>5. De-identification and no-network mode</h2>
+<p>Before any opted-in ML dataset or telemetry outbox write, text is scrubbed for emails (<code>[EMAIL_REDACTED]</code>), API tokens/keys (<code>[TOKEN_REDACTED]</code>) and phone numbers (<code>[PHONE_REDACTED]</code>). Raw AI logs are stored separately and never mixed into training datasets. Sharing de-identified ML examples is opt-in (default OFF).</p>
+<p><b>No-network mode (opt-in, Settings → Vault &amp; privacy):</b> when ON, the backend refuses non-local model routes for chat, agent runs, sub-agents and background missions; turns off ML sharing, MCP auto-connect, geolocation lookups and Autopilot; and rejects conflicting preference changes. Local runtimes (Ollama, LM Studio, llama.cpp, vLLM, Jan) and local features keep working. For a hard guarantee, block outbound traffic for Ionity Fusion at the OS firewall. Details: <code>ai.ionity.co.za/trust</code>.</p>
+
+<h2>6. Threat model and limits</h2>
+<ul>
+  <li><b>Protects:</b> vault confidentiality and integrity at rest, tamper-evidence of <code>.ionity.ai</code> chains, accidental secret export, and blocking of non-local model routes while no-network mode is ON.</li>
+  <li><b>Does not protect against:</b> a compromised OS account or malware running as the unlocked user while the vault is open; a cloud provider the user explicitly configured (it receives what the user sends); loss of the passphrase (no backdoor or recovery key exists).</li>
+  <li><b>No telemetry by default.</b> The desktop app has no Ionity telemetry endpoint; public-site analytics are aggregate Cloudflare Web Analytics only.</li>
+</ul>
+
+<footer>
+  Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · ai@ionity.today · +27 646 999 877 · https://ai.ionity.co.za<br/>
+  Vault &amp; Folder-Memory Crypto Specification v1.0 · Generated 2026-12-26 · © 2018–2026 Ionity Global (Pty) Ltd. Proudly South African.
+</footer>
+</body>
+</html>

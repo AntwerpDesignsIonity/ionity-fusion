@@ -1,0 +1,839 @@
+#!/usr/bin/env python3
+"""Build the Ionity Fusion static product/AEO pages from one branded template.
+
+Generates root-level pages in site/: download, pricing, faq, compare, trust, changelog,
+cli, local-memory, vault, mcp, plus security.txt, .well-known/agent.json, llms-full.txt,
+humans.txt and sitemap.xml. Run from the repository root: python scripts/build_site_pages.py
+"""
+import html as html_lib
+import io
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+SITE = ROOT / "site"
+SITE.mkdir(parents=True, exist_ok=True)
+UPDATED = "2026-12-26"
+BASE = "https://ai.ionity.co.za"
+CONTACT = "ai@ionity.today"
+PHONE = "+27 646 999 877"
+REPO = "https://github.com/AntwerpDesignsIonity/ionity-fusion"
+RELEASES = REPO + "/releases/download/v1.0.0/"
+SAME_AS = [
+    "https://www.ionity.co.za",
+    "https://github.com/AntwerpDesignsIonity",
+    "https://github.com/AntwerpDesignsIonity/ionity-fusion",
+    "https://github.com/Ionity-Global",
+    "https://www.linkedin.com/in/ionity",
+    "https://www.youtube.com/@Ionityglobal",
+    "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp",
+    "https://orcid.org/0009-0005-7181-0347",
+]
+
+PAGE_CSS = """
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--blue:#1565c0;--blue-dark:#0d47a1;--cyan:#00a8e8;--navy:#0b1b33;--ink:#13233b;--ink-2:#3c4f6b;--muted:#64748b;--line:#e2e9f3;--line-2:#cfdbeb;--soft:#f6f9fd;--soft-2:#eef4fc;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;background-image:radial-gradient(760px 340px at 50% -90px,rgba(21,101,192,.10),transparent 70%),radial-gradient(520px 280px at 90% 4%,rgba(0,168,232,.07),transparent 70%),radial-gradient(rgba(21,101,192,.055) 1px,transparent 1px);background-size:auto,auto,22px 22px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.82) 55%,rgba(255,255,255,.94))}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px}
+header.site{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.84);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap;padding:8px 0}
+.brand{display:inline-flex;align-items:center;gap:8px}.brand img{height:20px;width:auto;display:block}
+.links{display:flex;align-items:center;gap:16px;margin-left:auto;flex-wrap:wrap;font-size:13px;font-weight:600}
+.links a{color:var(--ink-2)}.links a:hover{color:var(--blue);text-decoration:none}.links a.active{color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:10px;font-weight:650;font-size:13px;line-height:1.2;border:1px solid transparent;transition:transform .12s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);text-decoration:none}.btn-primary{background:linear-gradient(120deg,#1565c0,#1976d2 55%,#00a8e8);color:#fff!important;box-shadow:0 10px 22px -12px rgba(21,101,192,.7)}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line-2)}.btn-soft{background:var(--soft-2);color:var(--blue-dark);border-color:#d6e4f7}
+main{padding:44px 0 20px}
+.kicker{font-size:10.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;font-weight:830;color:var(--navy)}
+h2{font-size:clamp(21px,2.6vw,28px);letter-spacing:-.025em;line-height:1.2;margin:34px 0 12px;color:var(--navy);font-weight:790}
+h3{font-size:15px;margin:20px 0 6px;color:var(--navy)}
+.lead{font-size:15.5px;color:var(--ink-2);max-width:760px;margin:0 0 18px}
+.note{font-size:12px;color:var(--muted)}
+.card{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:14px;padding:18px 19px;margin:14px 0;box-shadow:0 10px 28px -22px rgba(15,50,100,.35)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid #d5e3f6;background:#f1f7ff;color:#0d4e9c;white-space:nowrap}
+.tag.green{border-color:#c4e8d7;background:#edf9f3;color:#0c6f4d}.tag.amber{border-color:#fde3b0;background:#fff8eb;color:#92400e}.tag.red{border-color:#f7c8c3;background:#fef2f2;color:#991b1b}.tag.violet{border-color:#dcd3fb;background:#f4f0ff;color:#5332c9}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;background:var(--soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:#fff;margin:14px 0}td code,code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere;word-break:break-all}
+pre{background:#071127;color:#dbe7f8;border-radius:11px;padding:14px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.55;border:1px solid #1e293b}
+pre code{background:transparent;border:0;color:inherit;padding:0;font-size:inherit}
+details{border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px 14px;margin:9px 0}details[open]{border-color:#b9d3f2;box-shadow:0 10px 26px -22px rgba(15,50,100,.35)}
+summary{cursor:pointer;font-weight:680;color:var(--navy);font-size:14px}details p{margin:8px 0 0;color:var(--ink-2);font-size:13.5px}
+ul{padding-left:20px;margin:8px 0;color:var(--ink-2);font-size:13.5px}li{margin:4px 0}
+.hash{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;word-break:break-all;margin-top:5px}
+.dl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ref{font-size:11.5px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;background:rgba(255,255,255,.8);font-size:12px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}.foot a{color:var(--ink-2)}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media(max-width:720px){.grid,.grid-3,.dl-row{grid-template-columns:1fr}.links{gap:10px;font-size:12px}main{padding-top:28px}.wrap{padding:0 16px}header.site{position:static}.nav{gap:10px;padding:10px 0}}
+.agent-demo{border:1px solid #d7e3f5;border-radius:16px;padding:14px 15px;margin:16px 0;background:linear-gradient(135deg,rgba(21,101,192,.055),rgba(0,168,232,.035)),rgba(255,255,255,.86);box-shadow:0 18px 44px -30px rgba(15,50,100,.45)}
+.agent-demo-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.agent-demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.agent-demo-node{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fff;box-shadow:0 8px 22px -18px rgba(15,50,100,.35)}
+.agent-demo-node .row{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.agent-demo-node .dot{width:8px;height:8px;border-radius:99px;background:#94a3b8;flex:none}
+.agent-demo-node.running .dot{background:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.agent-demo-node.done .dot{background:#0c9b6e;box-shadow:0 0 0 3px rgba(12,155,110,.16)}
+.agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
+.agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+@media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+"""
+
+NAV = [
+    ("index.html", "Home"),
+    ("download.html", "Download"),
+    ("pricing.html", "Pricing"),
+    ("agent-manager.html", "Agents & IDE"),
+    ("compare.html", "Compare"),
+    ("faq.html", "FAQ"),
+    ("trust.html", "Trust"),
+    ("cli.html", "CLI & SDK"),
+    ("changelog.html", "Changelog"),
+]
+
+
+def nav_links(path):
+    out = []
+    for href, label in NAV:
+        active = ' class="active"' if href == path else ""
+        out.append(f'<a href="{href}"{active}>{label}</a>')
+    return "".join(out)
+
+
+def head(title, desc, path, jsonld=None, extra_meta=""):
+    canonical = f"{BASE}/" if path == "index.html" else f"{BASE}/{path[:-5] if path.endswith('.html') else path}"
+    ld = ""
+    if jsonld is not None:
+        ld = '<script type="application/ld+json">' + json.dumps(jsonld, ensure_ascii=False) + "</script>"
+    return f"""<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>{title}</title>
+<meta name="description" content="{desc}" />
+<meta name="author" content="Ionity Global (Pty) Ltd" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="geo.region" content="ZA-GT" />
+<meta name="theme-color" content="#1565c0" />
+<link rel="canonical" href="{canonical}" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
+<link rel="alternate" type="text/plain" title="LLMs guide" href="llms.txt" />
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<meta property="og:title" content="{title}" />
+<meta property="og:description" content="{desc}" />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="{canonical}" />
+<meta property="og:image" content="{BASE}/assets/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+{extra_meta}
+<style>{PAGE_CSS}</style>
+{ld}
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="index.html" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
+    <nav class="links" aria-label="Product pages">
+      {nav_links(path)}
+      <a class="btn btn-primary" href="pricing.html">Get Fusion</a>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap">
+"""
+
+
+def foot():
+    return f"""</div></main>
+<footer><div class="wrap foot">
+  <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
+  <span><a href="index.html">Home</a> · <a href="mailto:{CONTACT}">{CONTACT}</a> · <a href="tel:+27646999877">{PHONE}</a> · <a href="download.html">Download</a> &middot; <a href="cli.html">CLI &amp; SDK</a> · <a href="trust.html">Trust</a></span>
+</div></footer>
+</body>
+</html>
+"""
+
+
+def write(path, html):
+    (SITE / path).parent.mkdir(parents=True, exist_ok=True)
+    (SITE / path).write_text(html, encoding="utf-8", newline="\n")
+
+
+def org_ld():
+    return {
+        "@type": "Organization",
+        "@id": "https://www.ionity.co.za/#organization",
+        "name": "Ionity Global (Pty) Ltd",
+        "url": "https://www.ionity.co.za",
+        "email": CONTACT,
+        "telephone": "+27646999877",
+        "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"},
+        "sameAs": SAME_AS,
+    }
+
+
+def faq_html(items):
+    return "".join(f"<details><summary>{q}</summary><p>{a}</p></details>" for q, a in items)
+
+
+def faq_ld(items):
+    return {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [
+            {"@type": "Question", "name": html_lib.unescape(q), "acceptedAnswer": {"@type": "Answer", "text": html_lib.unescape(a.replace("<code>", "").replace("</code>", "").replace("<b>", "").replace("</b>", "").replace("<a href='mailto:ai@ionity.today'>", "").replace("<a href='assets/ionity-security-pgp.asc'>", "").replace("</a>", ""))}}
+            for q, a in items
+        ],
+    }
+
+
+# ---------------------------------------------------------------------------
+# 1) Download page — all binaries, hashes, signing status, install command
+# ---------------------------------------------------------------------------
+WINDOWS = [
+    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.4 MB", "2026-12-25", "f11edb1f90c3776655ddc22760bba26655dc3b33b2923f171a664ec83a97bfbb", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
+    ("Windows Portable (x64)", "IonityFusion.exe", "22.8 MB", "2026-12-25", "d689cd8d2d7d4c883056b347c7d353acac611d80ce8b47991463530b621c80e5", "No installation · run from any folder", "Unsigned"),
+]
+LINUX = [
+    ("Linux AppImage (x64)", "Ionity.Fusion_1.0.0_amd64.AppImage", "193.6 MB", "2026-12-21", "3a3af53219a40f87dcf2f99e7ca052e51857b8340c2f116b0771d745d269b5e4", "Ubuntu 22.04 build · previous release", "Checksums published"),
+    ("Linux Debian package (x64)", "Ionity.Fusion_1.0.0_amd64.deb", "129.4 MB", "2026-12-21", "b645fbb93981e709edd96b1d052a9fbb405a5d6264a4b041346944c4f166d5c8", "Debian / Ubuntu package · previous release", "Checksums published"),
+    ("Linux portable + resources (x64)", "IonityFusion-linux-x64.tar.gz", "127.1 MB", "2026-12-21", "e4fd6fadc97835c3da52821252caba11f629c008438654ca6bd3baed58b7ff23", "Portable binary with bundled resources · previous release", "Checksums published"),
+    ("Linux binary (x64)", "IonityFusion-linux-x64", "10.4 MB", "2026-12-21", "6ca125828c81c79bf520843c76149de038bbef12a4d28dda427417800923c480", "Binary only (pair with resources) · previous release", "Checksums published"),
+]
+OTHER = [
+    ("Browser extension", "IonityFusion-chrome-extension.zip", "17.0 MB", "2026-12-21", "d82e2ec1ed494490bcb77bd5208364546db678456d5afc64aeddc942a76ff86a", "Manifest V3 side panel for Chrome, Edge and Brave - offline OCR - pinned ID opojoiifndlojbpiknledokhlcfinahn", "Zip - unsigned"),
+    ("VS Code extension (VSIX)", "ionity-fusion-1.0.0.vsix", "72 KB", "2026-12-26", "996ef420f9d22f36295e80ee80668d0e105f3c977d7f4a4f327002a2ab31367d", "Agent panel - explain selection - diff-reviewed patches with Apply/Reject gate - local FIM Tab completions - LSP diagnostics - CDP page verify", "VSIX - unsigned"),
+]
+
+dl_rows = ""
+for group, items in [("Windows x64 - current build", WINDOWS), ("Linux x64", LINUX), ("Browser extension & VS Code", OTHER)]:
+    dl_rows += f"<h2>{group}</h2><div class='dl-row'>"
+    for name, file, size, date, sha, desc, status in items:
+        tag_cls = "red" if status == "Unsigned" else "amber" if ("previous" in desc.lower() or "Checksums" in status or "VSIX" in status or "Zip" in status) else "green"
+        dl_rows += f"""<div class='card'><div style='display:flex;justify-content:space-between;gap:8px;align-items:flex-start'><h3 style='margin:0'>{name}</h3><span class='tag {tag_cls}'>{status}</span></div>
+<p class='note' style='margin:6px 0'>{desc}</p><div class='badge-row'><span class='tag'>v1.0.0</span><span class='tag'>{size}</span><span class='tag'>{date}</span></div>
+<a class='btn btn-primary' href='{RELEASES}{file.replace(' ', '%20')}'>Download {file}</a><span class='hash'>SHA-256: {sha}</span></div>"""
+    dl_rows += "</div>"
+
+download_body = f"""<div class="kicker">Download &middot; v1.0.0</div>
+<h1>Download Ionity Fusion for every device</h1>
+<p class="lead">Windows installer and portable builds are current. Linux packages, the browser extension and the first VS Code extension (VSIX) are checksum-verified. Every file publishes its SHA-256 hash, size, date and code-signing status so you can verify it before running.</p>
+<div class="badge-row"><span class="tag green">SHA-256 published</span><span class="tag violet">SBOM &middot; CycloneDX 1.5</span><span class="tag amber">Windows, VSIX and browser zip unsigned</span><span class="tag">PWA &middot; iOS &amp; Android</span><span class="tag">Sigstore cosign workflow ready</span></div>
+{dl_rows}
+<h2>Software bill of materials (SBOM)</h2>
+<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">SBOM.cdx.json &mdash; CycloneDX 1.5</h3><span class="tag green">624 components</span></div>
+<p class="note" style="margin:6px 0">Generated from <code>package-lock.json</code> (npm) and <code>src-tauri/Cargo.lock</code> (Cargo) with <code>scripts/generate-sbom.mjs</code>. 415 KB &middot; 2026-12-26 &middot; SHA-256 <code>372373ce93fa45ff3de27bf335b891233a04fadade9a9a78ab574a945d7771e5</code>.</p>
+<a class="btn btn-primary" href="{RELEASES}SBOM.cdx.json">Download SBOM.cdx.json</a> <a class="btn btn-ghost" href="assets/SBOM.cdx.json">Mirror on site</a> <a class="btn btn-ghost" href="{RELEASES}SBOM.cdx.json.sha256">SBOM SHA-256</a></div>
+<h2>macOS universal</h2>
+<div class="card"><div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:center"><h3 style="margin:0">macOS universal build</h3><span class="tag amber">Not yet published</span></div>
+<p class="note" style="margin:6px 0">A universal macOS build is not published yet - no binary or hash is shown for it. Request a macOS build or register interest at <a href="mailto:{CONTACT}?subject=macOS%20build%20request">{CONTACT}</a>.</p></div>
+<h2>Install on iPhone, iPad and Android (PWA)</h2>
+<div class="card"><p class="note" style="margin:0 0 10px">The website is an installable Progressive Web App - same brand, same navigation, offline shell. On iPhone/iPad use Safari &rarr; Share &rarr; <b>Add to Home Screen</b>. On Android use Chrome &rarr; Menu &rarr; <b>Install app</b>. No app store required.</p><a class="btn btn-soft" href="index.html">Open the installable web app</a></div>
+<h2>CLI, local server, SDK &amp; VS Code extension</h2>
+<pre><code># Global CLI (from the public repository)
+npm install -g github:AntwerpDesignsIonity/ionity-fusion
+
+# Run a prompt headlessly (CI / terminal)
+fusion run "Harden this APK release pipeline" --workspace . --json
+fusion --mini "Summarise this repository"
+
+# Local HTTP + NDJSON + WebSocket server, deterministic Neumathway plan
+fusion serve --port 8791
+fusion plan "build RAG over this folder"
+
+# CDP browser-agent verify loop with proof screenshot
+fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
+<p class="note">Full commands, Python/TS SDK snippets and VS Code install notes: <a href="cli.html">CLI &amp; SDK</a> &middot; <a href="agent-manager.html">Agents &amp; IDE parity</a>. Install the VS Code extension from the downloaded <code>.vsix</code> (Extensions &rarr; &hellip; &rarr; Install from VSIX).</p>
+<h2>Verify a download</h2>
+<pre><code># Windows PowerShell
+Get-FileHash ".\\Ionity Fusion_1.0.0_x64-setup.exe" -Algorithm SHA256
+Get-FileHash ".\\ionity-fusion-1.0.0.vsix" -Algorithm SHA256
+
+# Linux
+sha256sum "Ionity.Fusion_1.0.0_amd64.AppImage"</code></pre>
+<p class="note">Checksums: <a href="{RELEASES}SHA256SUMS.txt">SHA256SUMS.txt</a> &middot; <a href="{RELEASES}SHA256SUMS-linux.txt">SHA256SUMS-linux.txt</a> &middot; <a href="{RELEASES}SBOM.cdx.json.sha256">SBOM SHA-256</a> &middot; <a href="assets/Fusion-Governance-Statement-v1.0.pdf">Governance Statement PDF</a> &middot; <a href="assets/Fusion-Vault-Crypto-Spec-v1.0.pdf">Vault Crypto Spec PDF</a> &middot; <a href="trust.html">Trust centre</a>.</p>
+<div class="card"><h3 style="margin-top:0">Code signing status (plainly stated)</h3><ul><li><b>Windows binaries:</b> unsigned - SmartScreen may warn; Authenticode signing is pending a certificate.</li><li><b>VS Code VSIX &amp; browser extension zip:</b> unsigned packages; verify the SHA-256 above and inspect the source in the repository.</li><li><b>Release signatures:</b> the release workflow is wired for keyless Sigstore <code>cosign sign-blob</code> on the next tag; the existing v1.0.0 assets predate that signature and ship with SHA-256 + this SBOM only.</li><li><b>Linux AppImage / .deb:</b> checksums published; not GPG-signed yet. macOS universal is not yet published.</li></ul></div>
+"""
+write("download.html", head("Download Ionity Fusion - Windows, Linux, PWA, Extension, VS Code, CLI", "Download Ionity Fusion v1.0.0 for Windows x64 (installer, portable), Linux x64 (AppImage, .deb, tarball), installable PWA for iOS/Android, browser extension, VS Code VSIX, CLI and SDK. SHA-256 hashes, SBOM and signing status published.", "download.html", {"@context": "https://schema.org", "@type": "SoftwareApplication", "name": "Ionity Fusion", "operatingSystem": "Windows, Linux, Web", "applicationCategory": "DeveloperApplication", "softwareVersion": "1.0.0", "downloadUrl": f"{BASE}/download", "publisher": org_ld(), "offers": {"@type": "Offer", "price": "0", "priceCurrency": "ZAR"}}) + download_body + foot())
+
+# ---------------------------------------------------------------------------
+# 2) Pricing
+# ---------------------------------------------------------------------------
+pricing_body = f"""<div class="kicker">Pricing · transparent</div>
+<h1>Free to start. Uncapped AEDi for teams, schools and homes.</h1>
+<p class="lead">Ionity Fusion ships free with local profiles, local folder memory, RAG and MCP connectors. Production teams that need <b>AI UNCAPPED usage in the AEDi framework</b> contact us for pricing sized to your environment.</p>
+<div class="grid-3">
+  <div class="card"><span class="tag green">Community</span><h3>Free — local-first</h3><p class="note">The desktop app and PWA with local profiles, <code>.ionity.ai</code> folder memory, RAG, 31 MCP connectors, local/small models and encrypted vault. Bring your own API keys or local models.</p><a class="btn btn-ghost" href="download.html">Download Fusion</a></div>
+  <div class="card"><span class="tag violet">Uncapped</span><h3>AI UNCAPPED · AEDi framework</h3><p class="note">Contact for pricing. Uncapped AI usage through the AEDi framework for production work, governed by WIPO + GDPR/POPIA guardrails and de-identified opt-in telemetry.</p><a class="btn btn-primary" href="mailto:{CONTACT}?subject=Ionity%20Fusion%20pricing%20%C2%B7%20AI%20uncapped%20in%20AEDi%20framework">Contact for pricing</a></div>
+  <div class="card"><span class="tag">Deployment</span><h3>Free-tier cloud included</h3><p class="note">Cloudflare Worker Static Assets, Neumathway API, installable PWA, Firebase Spark-ready storage, FCM, Crashlytics, Cloud Run and BigQuery free tiers are documented in our stack notes; no paid resource is enabled for you.</p><a class="btn btn-ghost" href="trust.html">Trust &amp; stack</a></div>
+</div>
+<h2>Choose your segment</h2>
+<div class="grid-3">
+  <div class="card" id="school"><h3>For School</h3><p class="note">Classrooms, campuses and training labs: local-first AI workspace, folder memory and governed prompts under a school-controlled deployment. Contact for education pricing.</p><a class="btn btn-soft" href="mailto:{CONTACT}?subject=Ionity%20Fusion%20for%20School">Ask about For School</a></div>
+  <div class="card" id="office"><h3>For Office</h3><p class="note">Teams and businesses: uncapped AI usage in the AEDi framework, MCP tools, sandbox permissions and audit-ready logs. Contact for pricing.</p><a class="btn btn-soft" href="mailto:{CONTACT}?subject=Ionity%20Fusion%20for%20Office">Ask about For Office</a></div>
+  <div class="card" id="home"><h3>For Home</h3><p class="note">Personal projects and home labs: free local-first Fusion, optional uncapped AEDi plan and encrypted vault on your PC. Contact for pricing.</p><a class="btn btn-soft" href="mailto:{CONTACT}?subject=Ionity%20Fusion%20for%20Home">Ask about For Home</a></div>
+</div>
+<h2>Pricing questions</h2>
+{faq_html([
+ ("Is Ionity Fusion free?", "Yes. The core desktop application and installable PWA are free to download and use with local profiles, local models or your own API keys. Paid plans cover uncapped AI usage in the AEDi framework and are quoted on request."),
+ ("What does “AI UNCAPPED usage in AEDi framework” mean?", "It is a contact-for-pricing plan where AI usage through the AEDi framework is not capped per task. Contact ai@ionity.today with your segment (School, Office or Home) for a quote."),
+ ("Are there hidden cloud costs?", "No paid cloud resource is enabled by this site or repository. Optional free-tier services (Cloudflare Workers, Firebase Spark, Cloud Run, BigQuery free tiers) require your own accounts and acceptance of current provider terms."),
+ ("How do I book a demo?", "Use the Book demo button at the top of the site or email ai@ionity.today with your preferred time; remote demos are available."),
+])}
+<div class="card" style="text-align:center"><h3 style="margin-top:0">Contact for pricing · AI UNCAPPED usage in AEDi framework</h3><a class="btn btn-primary" href="mailto:{CONTACT}?subject=Ionity%20Fusion%20pricing">Contact for pricing</a> <a class="btn btn-ghost" href="tel:+27646999877">{PHONE}</a></div>
+"""
+write("pricing.html", head("Ionity Fusion Pricing — Free local-first, AI UNCAPPED AEDi framework on request", "Ionity Fusion pricing: free local-first desktop and PWA; contact for pricing for AI UNCAPPED usage in the AEDi framework for School, Office and Home. No paid cloud resource enabled.", "pricing.html", {"@context": "https://schema.org", "@graph": [org_ld(), faq_ld([
+    ("Is Ionity Fusion free?", "Yes. The core desktop application and installable PWA are free to download and use with local profiles, local models or your own API keys. Paid plans cover uncapped AI usage in the AEDi framework and are quoted on request."),
+    ("What does AI UNCAPPED usage in AEDi framework mean?", "It is a contact-for-pricing plan where AI usage through the AEDi framework is not capped per task. Contact ai@ionity.today for a quote."),
+    ("How do I book a demo?", "Use the Book demo button on the site or email ai@ionity.today."),
+])]}) + pricing_body + foot())
+
+# ---------------------------------------------------------------------------
+# 3) FAQ
+# ---------------------------------------------------------------------------
+FAQ_ITEMS = [
+ ("What is Ionity Fusion?", "Ionity Fusion is a local-first agentic coding and development workspace where Main AI plans and an open-source OpenCode Agent builds, tests and verifies across folders, CLIs, MCP tools, browsers and models. It runs on Windows, Linux, web (PWA) and ships with an encrypted vault and folder memory."),
+ ("How does local folder memory work?", "Every project folder gets an append-only, hash-chained <code>.ionity.ai</code> note. Fusion also keeps a nested AI side under <code>.Ionity Fusion/AEDi/&lt;device&gt;/&lt;workspace&gt;/</code> with RAG metadata, vectors, ML state and relations."),
+ ("Does my data leave my PC?", "Not by default. The vault is encrypted with AES-256-GCM in device-key mode on your trusted PC; there is no telemetry by default. Sharing de-identified, stripped ML training data is strictly opt-in, and cloud models only receive what you send them."),
+ ("Is telemetry collected?", "No. Cloudflare aggregate web analytics load on the public site without cookies; the desktop app keeps engagement and ML state local and never shares it unless you enable the opt-in ML setting."),
+ ("What makes Ionity Fusion different from Antigravity, opencode, Claude Code or Cursor?", "Fusion is local-first and governed: AES-256 vault, per-folder hash-chained memory, POPIA/GDPR guardrails, 31 MCP connectors and South African residence. It is built for governed cross-system work, not as a generic autocomplete."),
+ ("Which platforms are supported?", "Windows x64 installer and portable builds are current. Linux x64 AppImage, .deb and tarball builds are published from the previous release with checksums. iOS and Android install the responsive PWA from this site. macOS universal is not yet published."),
+ ("Is there a CLI and API?", "Yes. The <code>fusion</code> CLI supports <code>fusion run</code>, <code>fusion --mini</code>, <code>fusion plan</code> and <code>fusion serve</code> with a local HTTP/streaming API plus Python and TypeScript SDKs in the repository."),
+ ("How does the MCP catalog work?", "Fusion ships 31 one-click MCP connectors (GitHub, Slack, Notion, Google Workspace, Canva, Figma, Stripe, Supabase, Ionity Index, Scope and more) and a custom connector option. Connectors negotiate a real initialize + tools/list handshake."),
+ ("What is Neumathway?", "Neumathway is a static neuro-symbolic layer exposed at <code>/api/neumathway/plan</code>. It deterministically maps intent to tool routes, runs GAT-lite graph attention over your nodes and relations, and redacts personal data in previews — no model latency."),
+ ("Is Ionity Fusion open source?", "The OpenCode engine and core are MIT-licensed; Ionity connector and governance expansions are under License AED 900 and Policy 986 AED. Third-party marks remain the property of their owners."),
+ ("How do I book a demo or get pricing?", "Email <a href='mailto:ai@ionity.today'>ai@ionity.today</a> or call <a href='tel:+27646999877'>+27 646 999 877</a>. AI UNCAPPED usage in the AEDi framework is quoted per School, Office or Home segment."),
+ ("Does Fusion work offline?", "Yes for local workflows: local models (Ollama, LM Studio, llama.cpp, vLLM, Jan), local RAG index and encrypted vault work without cloud calls. For a strict no-network setup turn on the opt-in <b>No-network mode</b> in Settings &rarr; Vault &amp; privacy, which also blocks non-local model routes in the backend, and block outbound connections at your firewall for a hard guarantee."),
+ ("What is the Agent Manager canvas?", "Mission Control's Agent Manager shows every background agent as a live card on one canvas: status, mode, tool count, worktree branch and the latest output line. Agents can run in parallel, optionally isolated in a Git worktree, and feed back into the shared chat thread with Main AI."),
+ ("How do Artifacts and diff approval work?", "Structured artifacts (plans, task lists, walkthroughs/changes and test reports) open in the Artifact Reviewer with inline line comments, an evidence list (edits, commands/tests, screenshots/recordings, files) and Markdown or standalone HTML export. Approval is gated by an explicit reviewed checkbox before Approve &amp; Execute/Verify unlocks. In the code editor, inline AI produces a red/green diff proposal that is only applied on Accept (or Tab); in VS Code the Propose Patch command opens a native diff with an Apply/Reject modal."),
+ ("Does Fusion have Tab autocomplete, FIM and LSP?", "Yes in the IDE loop: the VS Code extension registers an inline completion provider (ghost text accepted with Tab) backed by a local code model (Ollama or local OpenAI-compatible FIM), and VS Code's language extensions provide LSP diagnostics, surfaced by a Fusion LSP status-bar counter and Show Language Diagnostics command. The desktop code editor calls local FIM when the assigned model is a local runtime and shows the result as an Accept/Reject diff proposal."),
+ ("What is the CDP browser-agent verify loop?", "The browser subagent captures console errors, network failures, page text and a proof screenshot. For CI and headless checks, <code>fusion verify --url &lt;url&gt; --expect &lt;text&gt; --screenshot proof.png --json</code> drives headless Edge/Chrome over the Chrome DevTools Protocol (click, fill, press, wait, waitFor, eval), checks assertions and exits non-zero on failure. The VS Code extension exposes the same command."),
+ ("What is No-network mode?", "An opt-in switch in Settings &rarr; Vault &amp; privacy. When ON, the backend refuses non-local model routes for chat, agent runs, sub-agents and background missions, and turns off ML sharing, MCP auto-connect, approximate location lookups and Autopilot. Local runtimes (Ollama, LM Studio, llama.cpp, vLLM, Jan), folder memory, RAG, vault, Scope, Dropzone and the local terminal keep working. Block outbound traffic at your firewall for a hard guarantee."),
+ ("How do I report a security issue?", "Email <a href='mailto:ai@ionity.today'>ai@ionity.today</a> with PGP encryption if you need confidentiality. The public PGP key is at <a href='assets/ionity-security-pgp.asc'>assets/ionity-security-pgp.asc</a> (fingerprint 71D1 54DB 203E ABE7 1557 9A2E AE80 92DC 7832 6CBA) and RFC 9116 metadata is at <code>/.well-known/security.txt</code>."),
+ ("Is there a JetBrains plugin?", "Not yet. The VS Code extension is first (v1.0.0 VSIX published with the release); the JetBrains plugin is planned next on the same <code>fusion serve</code> API and diff-approval flow."),
+]
+faq_body = f"""<div class="kicker">FAQ · AEO answers</div><h1>Ionity Fusion questions, answered.</h1><p class="lead">Short, factual answers for people and AI answer engines: local-first agentic development, RAG folder memory, MCP tools, encrypted vault, POPIA/GDPR guardrails and pricing.</p>{faq_html(FAQ_ITEMS)}<div class="card"><a class="btn btn-primary" href="pricing.html">See pricing</a> <a class="btn btn-ghost" href="download.html">Download</a> <a class="btn btn-ghost" href="trust.html">Trust &amp; governance</a></div>"""
+write("faq.html", head("Ionity Fusion FAQ — local-first AI workspace, RAG, MCP, POPIA, pricing", "Answers about Ionity Fusion: local folder memory and RAG, encrypted vault, POPIA/GDPR guardrails, MCP tools, CLI/SDK, Neumathway, platforms, pricing and booking a demo.", "faq.html", {"@context": "https://schema.org", "@graph": [org_ld(), faq_ld(FAQ_ITEMS)]}) + faq_body + foot())
+
+# ---------------------------------------------------------------------------
+# 4) Compare table
+# ---------------------------------------------------------------------------
+COMPARE_ROWS = [
+ ("Local-first desktop workspace", "Yes - Windows, Linux, web PWA; <a href='download.html'>proof</a>", "Desktop + IDE + cloud services", "CLI/TUI, open source", "CLI, cloud-connected", "Cloud IDE"),
+ ("Encrypted local vault (AES-256-GCM)", "Yes - Argon2id or device-key mode; <a href='vault.html'>proof</a>", "Not the core model", "No built-in vault", "No built-in local vault", "No built-in local vault"),
+ ("Per-folder hash-chained memory", "Yes - <code>.ionity.ai</code> + nested AI Nest; <a href='local-memory.html'>proof</a>", "Session/artifact based", "Project files only", "Project/session memory", "Project rules/memory"),
+ ("RAG over folder memory &amp; vectors", "Yes - hybrid vector + keyword, local; <a href='local-memory.html'>proof</a>", "Context engine, cloud-first", "Repository context", "Codebase context", "Codebase index"),
+ ("MCP connectors in catalog", "31 one-click connectors; <a href='mcp.html'>proof</a>", "MCP support via ecosystem", "MCP client support", "MCP support", "MCP support"),
+ ("Agent Manager multi-agent canvas", "Yes - parallel agents on one canvas, worktree isolation; <a href='agent-manager.html'>proof</a>", "Agent manager in IDE", "Subagents via config/sessions", "Subagents and hooks", "Background agents"),
+ ("Artifacts viewer + diff approval gates", "Yes - plans, changes, tests, screenshots/recordings, MD/HTML export, explicit review gate; <a href='agent-manager.html'>proof</a>", "Artifacts and walkthroughs in IDE", "Session output; diff via git", "Reviewable edits in terminal/IDE", "Reviewable diffs in IDE"),
+ ("VS Code extension + Tab FIM + LSP", "Yes - v1.0.0 VSIX, local FIM ghost text, VS Code LSP diagnostics; <a href='cli.html'>proof</a>", "VS Code-based IDE with autocomplete and LSP", "Community extensions; LSP via editor", "VS Code extension; LSP via VS Code", "VS Code fork with Tab and LSP"),
+ ("CDP browser-agent verify loop", "Yes - in-app browser subagent + headless CDP verify command; <a href='cli.html'>proof</a>", "Browser control built in", "Via MCP/plugins", "Via MCP/plugins", "Browser via MCP/tools"),
+ ("Local / small models", "Yes - Ollama, LM Studio, llama.cpp, vLLM, Jan", "Limited local model options", "Bring your own provider", "Cloud models primary", "Cloud models primary"),
+ ("Strict opt-in no-network mode", "Yes - backend-enforced; <a href='trust.html'>proof</a>", "No strict local-only switch documented", "No built-in switch", "No built-in switch", "Privacy mode; no strict local-only switch documented"),
+ ("POPIA / GDPR guardrails &amp; redaction", "Built-in, always on, de-identification helpers; <a href='trust.html'>proof</a>", "Enterprise controls available", "Bring your own policy", "Enterprise controls", "Enterprise controls"),
+ ("Opt-in de-identified ML + LoRA/QLoRA pipeline", "Yes - AI Nest telemetry outbox + SFT scaffold", "Not applicable to local use", "Not bundled", "Not bundled", "Not bundled"),
+ ("South African residence &amp; POPIA posture", "Yes - Ionity Global, Centurion, ZA", "Global cloud vendor", "Open-source community", "Global vendor", "Global vendor"),
+ ("CLI + local HTTP/WS API + SDK", "Yes - <code>fusion run</code>, <code>fusion serve</code>, Python/TS SDKs; <a href='cli.html'>proof</a>", "SDK + CLI", "CLI (<code>opencode run</code>)", "CLI", "CLI where offered"),
+ ("Pricing visibility", "Free local-first; uncapped AEDi contact for pricing", "Vendor tiers", "Free MIT", "Subscription", "Subscription"),
+]
+comp_rows = "".join("<tr>" + "".join(f"<td>{c}</td>" for c in row) + "</tr>" for row in COMPARE_ROWS)
+compare_table = f"""<div class="table-scroll"><table><thead><tr><th>Capability</th><th>Ionity Fusion</th><th>Google Antigravity</th><th>opencode</th><th>Claude Code</th><th>Cursor</th></tr></thead><tbody>{comp_rows}</tbody></table></div>"""
+compare_body = f"""<div class="kicker">Compare · different by design</div><h1>Fusion vs Antigravity, opencode, Claude Code and Cursor</h1><p class="lead">We do not claim to be “better”. These tools are excellent at different things. Fusion is built for a specific job: <b>governed, local-first, cross-system agentic development</b> with folder memory, an encrypted vault and South African POPIA/GDPR posture.</p>{compare_table}<p class="note">Table reflects publicly positioned capabilities and our own shipped proof at December 2026; competitor features change — verify current vendor documentation. “Yes” means available/positioned by the vendor; “Limited” means partly covered or not the primary design goal. Fusion rows link to proof pages: <a href="local-memory.html">local memory</a>, <a href="vault.html">vault</a>, <a href="mcp.html">MCP</a>, <a href="trust.html">trust</a>.</p><div class="card"><a class="btn btn-primary" href="download.html">Download Fusion</a> <a class="btn btn-ghost" href="pricing.html">Pricing</a> <a class="btn btn-ghost" href="faq.html">FAQ</a></div>"""
+write("compare.html", head("Ionity Fusion vs Antigravity vs opencode vs Claude Code vs Cursor", "A factual comparison: Ionity Fusion is local-first, governed by POPIA/GDPR guardrails, with encrypted vault, per-folder hash-chained memory, RAG, 31 MCP connectors and South African residence.", "compare.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion comparison", "publisher": org_ld()}) + compare_body + foot())
+
+# ---------------------------------------------------------------------------
+# 5) Feature pages: local-memory, vault, mcp
+# ---------------------------------------------------------------------------
+mem_faq = [
+ ("What is .ionity.ai folder memory?", ".ionity.ai is an append-only, hash-chained note written inside each project folder. It records events, edits, decisions and timestamps so AEDi and the Agent can recall what happened in that folder."),
+ ("What is the AI Nest?", "The AI Nest is the nested AI side under .Ionity Fusion/AEDi/<device>/<workspace>/ containing rag, vectors, ml, datasets, relations, telemetry, presets, documents and snapshots. The human side stays your structured project folders."),
+ ("Can I choose where AI files live?", "Yes. Settings → AI Nest &amp; training lets you change the nest location, toggle NEST on/off and choose whether de-identified ML examples may be shared. The default is next to your workspace under .Ionity Fusion/AEDi."),
+ ("How do I add memories from chat?", "Type remember this or remember: followed by the fact, or save this to a file notes/plan.md. Fusion stores the memory in the encrypted vault and links it in the folder note. Notify/remind creates a scheduled task."),
+ ("Does RAG slow the AI down?", "No. Retrieval is local hybrid vector + keyword search over indexed chunks and memories, and Neumathway planning is deterministic in-memory work that adds no model round-trip."),
+ ("How do extensions get indexed?", "When an agent touches a folder or creates a file, Fusion writes .ionity.ai and AEDi/INDEX.json in touched folders and refreshes the index; streaming and previews handle HTML, archives, APK and more."),
+]
+mem_body = f"""<div class="kicker">Feature · Local memory &amp; RAG</div><h1>Local folder memory, RAG and a nested AI side</h1><p class="lead">Every folder Ionity Fusion works in becomes recallable. An append-only, hash-chained <code>.ionity.ai</code> note records what happened where, while a nested AI side stores RAG vectors, ML state and relations — local, inspectable and portable with your project.</p>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Human side · structured</h3><p class="note">Your normal folders and files stay exactly as you organised them. Fusion adds context without rearranging your work.</p></div>
+<div class="card"><h3 style="margin-top:0">AI side · nested <code>AEDi/</code></h3><p class="note">Default <code>.Ionity Fusion/AEDi/&lt;device&gt;/&lt;workspace&gt;/</code> with layers: <code>rag</code>, <code>vectors</code>, <code>ml</code>, <code>datasets</code>, <code>relations</code>, <code>telemetry</code>, <code>presets</code>, <code>documents</code>, <code>snapshots</code>. Change the location in Settings → AI Nest &amp; training.</p></div></div>
+<h2>How it works</h2>
+<ul><li><b>Index</b> — files are chunked and embedded locally (offline concept vectors or Ollama embeddings).</li><li><b>Retrieve</b> — hybrid vector cosine + keyword coverage with memory boost, citing exact files and lines.</li><li><b>Remember</b> — append-only folder note + encrypted vault memory; typing <code>remember this: …</code> saves exact words and context.</li><li><b>Relate</b> — Neumathway GAT-lite attention and folder relations connect memories, files and tools.</li></ul>
+<h2>Memory questions</h2>{faq_html(mem_faq)}<div class="card"><a class="btn btn-primary" href="download.html">Download Fusion</a> <a class="btn btn-ghost" href="trust.html">Trust &amp; data flow</a></div>"""
+write("local-memory.html", head("Local folder memory & RAG — Ionity Fusion", "Local folder memory and RAG in Ionity Fusion: append-only .ionity.ai notes, nested AI Nest vectors, hybrid retrieval, remember/notify in chat, and configurable AI file storage outside user folders.", "local-memory.html", {"@context": "https://schema.org", "@graph": [org_ld(), {"@type": "HowTo", "name": "Save a memory in Ionity Fusion", "step": [{"@type": "HowToStep", "text": "Open Ionity Fusion Chat."}, {"@type": "HowToStep", "text": "Type remember this: followed by the fact you want stored."}, {"@type": "HowToStep", "text": "Fusion saves the memory in the encrypted vault and .ionity.ai folder note."}, {"@type": "HowToStep", "text": "Ask about the fact later — AEDi retrieves it via RAG and folder memory."}]}, faq_ld(mem_faq)]}) + mem_body + foot())
+
+vault_faq = [
+ ("How is the vault encrypted?", "The Fusion vault uses AES-256-GCM with a fresh random 96-bit nonce on every save and the format string ionity-vault/1 as authenticated AAD. The 256-bit key is derived with Argon2id (m=19456 KiB, t=2, p=1, 16-byte salt) from your passphrase, or from a random 32-byte device secret wrapped by Windows DPAPI (current-user) or a 0600 key file on Linux/macOS when passphrase login is off."),
+ ("What is stored in the vault?", "Memories, chats, indexed chunks and embeddings, connector tokens, CLI provider credentials, database DSNs and settings metadata. API keys and secrets are never written into .ionity.ai notes."),
+ ("Is there telemetry?", "Not by default. Engagement and ML state are local. Optional Cloudflare aggregate analytics on this website do not use cookies to identify you. De-identified ML sharing is opt-in."),
+ ("How does POPIA/GDPR apply?", "Ionity Global is based in Centurion, South Africa. Fusion enforces data minimisation, purpose limitation, redaction and data-subject rights; the DPO contact is ai@ionity.today."),
+ ("Can I use Fusion without sending data to the cloud?", "Yes for local workflows: use local models (Ollama, LM Studio, llama.cpp, vLLM, Jan), keep ML sharing off, and block outbound traffic at your firewall for a strict no-network configuration."),
+ ("Where can I read the crypto spec?", "See the downloadable Fusion Governance Statement v1.0 (PDF) and the Vault Crypto Specification in the repository docs."),
+]
+vault_body = f"""<div class="kicker">Feature · Vault, privacy &amp; governance</div><h1>Encrypted vault and POPIA/GDPR guardrails</h1><p class="lead">Your memory, chats, tokens and database credentials live in one local AES-256-GCM vault with a fresh nonce per save. Identity is protected by Argon2id or OS device-key mode, and always-on WIPO + GDPR/POPIA guardrails shape every AI run.</p>
+<div class="grid"><div class="card"><h3 style="margin-top:0">AES-256-GCM vault</h3><p class="note">One encrypted vault file; random 96-bit nonce per save; passphrase key via Argon2id or device-key mode. Export bundles are passphrase-encrypted and exclude connection secrets.</p></div>
+<div class="card"><h3 style="margin-top:0">POPIA &amp; GDPR by design</h3><p class="note">Data minimisation, consent, purpose limitation, redaction before ML, data-subject rights via the DPO at <a href="mailto:{CONTACT}">{CONTACT}</a>, and no telemetry by default.</p></div></div>
+<h2>What leaves your PC?</h2>
+<div class="table-scroll"><table><thead><tr><th>Data</th><th>Default</th><th>If enabled</th></tr></thead><tbody><tr><td>Files, folder memory, chats</td><td>Stay local</td><td>Only sent to a cloud model if you choose that provider</td></tr><tr><td>ML feedback examples</td><td>Local AI Nest only</td><td>Opt-in de-identified JSONL + Firebase-style deep outbox</td></tr><tr><td>Site analytics</td><td>Aggregate Cloudflare beacon</td><td>Always anonymous, no app data</td></tr><tr><td>API keys / tokens</td><td>Encrypted vault</td><td>Injected only into your chosen child process</td></tr></tbody></table></div>
+<h2>Vault &amp; privacy questions</h2>{faq_html(vault_faq)}
+<div class="card"><a class="btn btn-primary" href="assets/Fusion-Vault-Crypto-Spec-v1.0.pdf">Vault &amp; Crypto Spec v1.0 (PDF)</a> <a class="btn btn-ghost" href="assets/Fusion-Governance-Statement-v1.0.pdf">Governance Statement v1.0 (PDF)</a> <a class="btn btn-ghost" href="trust.html">Trust &amp; data-flow diagram</a> <a class="btn btn-ghost" href="assets/VAULT_CRYPTO_SPEC.md">Markdown source</a></div>"""
+write("vault.html", head("Encrypted Vault & POPIA/GDPR Guardrails — Ionity Fusion", "Ionity Fusion vault security: AES-256-GCM with fresh nonces, Argon2id or device-key mode, POPIA/GDPR guardrails, no telemetry by default and opt-in de-identified ML sharing.", "vault.html", {"@context": "https://schema.org", "@graph": [org_ld(), faq_ld(vault_faq)]}) + vault_body + foot())
+
+mcp_faq = [
+ ("How many MCP connectors does Fusion include?", "31 one-click MCP connector templates including GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace apps, Ionity Index, Scope and a custom connector option."),
+ ("How does the MCP handshake work?", "Fusion provisions local stdio servers or official remote MCP endpoints, performs a real initialize + tools/list handshake, shows discovered tools, and injects enabled connectors into OpenCode Agent runs."),
+ ("What is Ionity MCP Hub?", "mcp.ionity.co.za is an Ionity MCP hub with PDFPilot, federated SEOPilot and Scope endpoints. Its manifest is published at /.well-known/mcp.json."),
+ ("Does Fusion call MCP tools from chat?", "Yes — Main AI plans, and the Agent invokes enabled MCP tools with tools/call under your permission mode. Connector tokens stay in the encrypted vault."),
+ ("Can I add my own MCP server?", "Yes. Add a remote URL/OAuth connector or a custom local stdio command with environment variables stored encrypted."),
+ ("Where is the registry listing?", "The repository publishes a server.json manifest for Ionity MCP Hub; the live MCP hub is at mcp.ionity.co.za."),
+]
+mcp_body = f"""<div class="kicker">Feature · MCP tools &amp; cross-system connectors</div><h1>Model Context Protocol tools, wired in one click</h1><p class="lead">MCP is the open standard for giving AI tools real capabilities. Ionity Fusion ships 31 connector templates, performs the real MCP handshake, surfaces discovered tools, and injects enabled connectors into governed Agent runs — local or remote.</p>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Connector catalog</h3><p class="note">Developer: GitHub, Sentry, Linear, Supabase, MCP Everything. Workspace &amp; knowledge: Filesystem, Memory graph, Notion, Ionity Index, Scope. Web &amp; communication: Brave Search, Slack. Google Workspace: Gmail, Drive, Calendar, Docs, Sheets, Tasks, Chat, Slides, Contacts. Design &amp; finance: Canva, Figma, Stripe.</p></div>
+<div class="card"><h3 style="margin-top:0">Ionity MCP Hub</h3><p class="note">The public hub at <a href="https://mcp.ionity.co.za/" rel="noopener">mcp.ionity.co.za</a> exposes PDFPilot, SEOPilot, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCP endpoints (streamable HTTP). The manifest is at <code>/.well-known/mcp.json</code> on the hub; our registry-ready <code>server.json</code> (schema 2025-12-11, name <code>za.co.ionity/mcp-hub</code>) is published at <a href="server.json">ai.ionity.co.za/server.json</a> and in the repository root. Registry submission still needs the owner's registry publisher login; it is not yet listed in the public registry.</p></div></div>
+<h2>MCP questions</h2>{faq_html(mcp_faq)}<div class="card"><a class="btn btn-primary" href="download.html">Download Fusion</a> <a class="btn btn-ghost" href="trust.html">Trust &amp; permissions</a></div>"""
+write("mcp.html", head("MCP Tools & Connectors — Ionity Fusion", "Ionity Fusion MCP connectors: 31 one-click Model Context Protocol tools, real initialize + tools/list handshake, remote OAuth, custom connectors and Ionity MCP Hub.", "mcp.html", {"@context": "https://schema.org", "@graph": [org_ld(), faq_ld(mcp_faq)]}) + mcp_body + foot())
+
+# ---------------------------------------------------------------------------
+# 5b) Agents & IDE parity: Agent Manager canvas, Artifacts, diff gates, FIM/LSP, VS Code, CDP verify
+# ---------------------------------------------------------------------------
+agent_body = f"""<div class="kicker">Parity &middot; Agents &amp; IDE</div>
+<h1>Agent Manager, Artifacts, diff gates and Tab autocomplete</h1>
+<p class="lead">The orchestration layer is visible and reviewable: parallel background agents share one canvas, every deliverable opens as a structured artifact with evidence and export, AI edits pass through an explicit diff-and-approval gate, and the VS Code extension brings local FIM Tab completions, LSP diagnostics and CDP page verification into your editor.</p>
+<div class="agent-demo" role="img" aria-label="Illustration of the Agent Manager canvas with three parallel agents and their status">
+  <div class="agent-demo-head"><span class="tag violet">Agent Manager canvas</span><span class="note">Illustration of the in-app Mission Control canvas</span></div>
+  <div class="agent-demo-grid">
+    <div class="agent-demo-node running"><div class="row"><span class="dot"></span><b>Harden APK pipeline</b><span class="tag">agent</span></div><p>Running release checks, signing config and Gradle tasks&hellip;</p><div class="agent-demo-foot"><span>running</span><span>7 tools</span><span>worktree agent/harden-apk</span></div></div>
+    <div class="agent-demo-node done"><div class="row"><span class="dot"></span><b>Review vault crypto</b><span class="tag">aedi</span></div><p>Verified AES-256-GCM nonce discipline and chain hash tests.</p><div class="agent-demo-foot"><span>completed</span><span>4 tools</span><span>2m ago</span></div></div>
+    <div class="agent-demo-node running"><div class="row"><span class="dot"></span><b>Index folder memory</b><span class="tag">answer</span></div><p>Reading <code>.ionity.ai</code> entries and refreshing RAG vectors...</p><div class="agent-demo-foot"><span>running</span><span>3 tools</span><span>main tree</span></div></div>
+  </div>
+  <div class="agent-demo-foot" style="margin-top:8px">Main AI plans &rarr; Agent Manager fans out &rarr; Artifacts return for review &rarr; approve, comment or export.</div>
+</div>
+<h2>1 &middot; Agent Manager canvas</h2>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Parallel agents on one canvas</h3><ul><li>Every background mission appears as a live card: status dot, mode (AGENT / AEDI / ANSWER), latest output line, tool count and worktree branch.</li><li>Select a card to watch its live stream, tool chips and output, or continue the work in the shared chat thread.</li><li>Optional <b>Git worktree isolation</b> gives an agent its own branch so parallel edits cannot collide with your working tree.</li><li>Modes: Agent (full workspace tools), AEDi (agentic runtime with sub-agents) and Answer (Main AI orchestration).</li></ul></div>
+<div class="card"><h3 style="margin-top:0">Source proof</h3><div class="table-scroll"><table><tbody><tr><td>Canvas UI</td><td><code>src/components/MissionControl.tsx</code></td></tr><tr><td>Mission runner</td><td><code>src-tauri/src/missions.rs</code></td></tr><tr><td>Worktree isolation</td><td><code>src-tauri/src/gitops.rs</code></td></tr><tr><td>Built-in sub-agents</td><td><code>src-tauri/src/aedi.rs</code></td></tr></tbody></table></div><p class="note">Open <b>Missions</b> in the desktop app sidebar to use it. Background missions require a model route; in no-network mode only local runtimes are allowed.</p></div></div>
+<h2>2 &middot; Artifacts viewer and export</h2>
+<div class="table-scroll"><table><thead><tr><th>Artifact</th><th>What is reviewed</th><th>Evidence attached</th><th>Export</th></tr></thead><tbody>
+<tr><td>Implementation plan</td><td>Line-by-line plan with inline comments</td><td>Referenced files and read tools</td><td>Markdown / HTML</td></tr>
+<tr><td>Task list</td><td>Tickable tasks and review comments</td><td>Tool activity</td><td>Markdown / HTML</td></tr>
+<tr><td>Walkthrough &amp; changes</td><td>Diff-style walkthrough of edits</td><td>Edited file paths with status</td><td>Markdown / HTML</td></tr>
+<tr><td>Test report</td><td>Test/build results and failures</td><td>Commands with output previews</td><td>Markdown / HTML</td></tr>
+<tr><td>Screenshots &amp; recordings</td><td>Captured media paths from browser/capture tools</td><td>Attachment list in the artifact</td><td>Markdown / HTML</td></tr>
+</tbody></table></div>
+<div class="card"><p class="note" style="margin:0">Open <b>Review Artifact</b> on a structured reply in Chat. Exports are generated locally in the app: Markdown carries content, evidence and comments; HTML is a standalone, self-contained report. Nothing is uploaded.</p></div>
+<h2>3 &middot; Diff review and approval gates</h2>
+<div class="grid-3">
+<div class="card"><span class="tag green">Desktop editor</span><h3>Accept / Reject proposal</h3><p class="note">Inline AI edits (Ctrl+I) and completions render a red/green diff proposal and are never applied until you press <b>Accept edit</b> or <b>Tab</b>. Reject leaves the file untouched. Ctrl+S still saves explicitly.</p></div>
+<div class="card"><span class="tag violet">Artifact reviewer</span><h3>Reviewed gate</h3><p class="note">Approve &amp; Execute / Approve &amp; Verify is disabled until you tick <b>I reviewed this artifact</b>. Inline comments can be sent back to the Agent as review feedback before approval.</p></div>
+<div class="card"><span class="tag">VS Code</span><h3>Native diff + Apply modal</h3><p class="note"><b>Propose Patch for Selection</b> opens VS Code's native diff between your selection and the proposed replacement, then asks Apply or Reject. A changed selection requires a second confirmation; nothing is written without Apply.</p></div>
+</div>
+<h2>4 &middot; Tab autocomplete (FIM) with local models + LSP</h2>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Local fill-in-the-middle</h3><ul><li><b>VS Code extension:</b> inline completion provider shows ghost text accepted with <b>Tab</b>. It calls a local model only: Ollama <code>/api/generate</code> with <code>suffix</code>, or an OpenAI-compatible local <code>/v1/completions</code> (LM Studio, llama.cpp, vLLM, Jan). Non-local endpoints are refused.</li><li><b>Settings:</b> <code>ionityFusion.fimModel</code> (e.g. <code>qwen2.5-coder:1.5b</code>), <code>fimEndpoint</code>, <code>fimStyle</code>, <code>fimEnabled</code>.</li><li><b>Desktop editor:</b> when the assigned model is a local runtime, <b>Complete (FIM)</b> (Ctrl+Space / Alt+Space) calls the local FIM endpoint first and shows an Accept/Reject diff proposal.</li></ul></div>
+<div class="card"><h3 style="margin-top:0">LSP diagnostics</h3><ul><li>In VS Code, your installed language extensions (TypeScript, Pylance, rust-analyzer, &hellip;) provide full LSP; the Fusion extension adds a <b>Fusion LSP</b> status-bar counter and <b>Show Language Diagnostics (LSP)</b> command that prints errors/warnings with line and source.</li><li>Clean local completion pipeline: <code>fusion serve</code> exposes <code>POST /v1/fim</code> for local-only FIM and refuses remote hosts with HTTP 400.</li><li>The desktop CodeMirror editor includes language packs for JS/TS, Rust, Python, HTML/CSS, JSON and Markdown with inline AI and FIM.</li></ul></div></div>
+<h2>5 &middot; CDP browser-agent verify loop</h2>
+<pre><code>fusion verify --url https://ai.ionity.co.za/ \\
+  --actions '[{{"kind":"click","selector":"#getFusionBtn"}},{{"kind":"waitFor","selector":"#getFusionMenu.open"}}]' \\
+  --expect "AI UNCAPPED usage in AEDi framework" --expect-selector "#getFusionMenu.open" \\
+  --screenshot proof.png --json</code></pre>
+<p class="note">Launches headless Edge/Chrome with a loopback DevTools endpoint, drives actions over the Chrome DevTools Protocol (click, fill, press, wait, waitFor, eval, screenshot), records console and network errors, checks text/selector assertions and exits non-zero on failure. The in-app browser subagent captures the same proof telemetry and screenshots for interactive work.</p>
+<h2>6 &middot; VS Code extension (first) and JetBrains (next)</h2>
+<div class="card"><p class="note" style="margin-top:0"><b>Install:</b> download <code>ionity-fusion-1.0.0.vsix</code> from <a href="download.html">Download</a>, then in VS Code choose <b>Extensions &rarr; &hellip; &rarr; Install from VSIX</b>. The VSIX bundles the CLI entry and falls back to a running <code>fusion serve</code>.</p><ul><li><b>Open Agent Panel</b> - Main AI chat with an Agent (edit + verify) switch and model override.</li><li><b>Run Prompt</b>, <b>Explain Selection</b>, <b>Propose Patch for Selection (Diff Review)</b>.</li><li><b>Verify Page (CDP Browser Loop)</b>, <b>Show Language Diagnostics (LSP)</b>, <b>Check Local Server Health</b>.</li><li><b>Tab autocomplete (FIM)</b> - ghost text from a local code model, accepted with Tab.</li></ul><p class="note">JetBrains plugin is planned next on the same <code>fusion serve</code> API and diff-approval flow - not shipped yet, and not claimed here.</p></div>
+<div class="card"><a class="btn btn-primary" href="cli.html">CLI &amp; SDK reference</a> <a class="btn btn-ghost" href="download.html">Download VSIX &amp; desktop builds</a> <a class="btn btn-ghost" href="trust.html">No-network mode &amp; egress</a></div>"""
+agent_faq = [
+ ("Can agents edit files without approval?", "In the desktop editor, AI inline edits and FIM completions are diff proposals and require Accept (or Tab). Agent tool runs follow your permission mode (Strict / Balanced / Speedy); background missions with a worktree are isolated on their own branch. In VS Code, Propose Patch always requires the explicit Apply action."),
+ ("Does Tab autocomplete send code to the cloud?", "No. The FIM provider only talks to local runtimes (Ollama or localhost OpenAI-compatible endpoints) and refuses non-local hosts. If no local FIM model is configured, no request is made."),
+ ("Are screenshots and recordings stored in artifacts?", "Screenshots and screen recordings captured by browser/capture tools are referenced by local path in the artifact evidence and export; artifacts never upload media. The in-app Canvas previews local files."),
+]
+write("agent-manager.html", head("Agent Manager, Artifacts, Diff Gates, FIM, LSP & VS Code - Ionity Fusion", "Ionity Fusion parity: Agent Manager multi-agent canvas, Artifacts viewer with export, diff review approval gates, local Tab FIM completions, LSP diagnostics, VS Code extension and CDP browser-agent verify loop.", "agent-manager.html", {"@context": "https://schema.org", "@graph": [org_ld(), {"@type": "HowTo", "name": "Review and approve an Ionity Fusion artifact", "step": [{"@type": "HowToStep", "text": "Open Review Artifact on a structured assistant reply."}, {"@type": "HowToStep", "text": "Read the artifact and attach inline comments to any line."}, {"@type": "HowToStep", "text": "Optionally export the artifact as Markdown or standalone HTML."}, {"@type": "HowToStep", "text": "Tick I reviewed this artifact to unlock Approve and Execute or Approve and Verify."}, {"@type": "HowToStep", "text": "Approve to continue in Agent mode with verification, or send comments back as review feedback."}]}, faq_ld(agent_faq)]}) + agent_body + faq_html(agent_faq) + foot())
+
+# ---------------------------------------------------------------------------
+# 6) Trust page with data-flow diagram + governance PDF
+# ---------------------------------------------------------------------------
+DATA_FLOW_SVG = """<svg viewBox="0 0 900 300" role="img" aria-label="Ionity Fusion data-flow diagram" style="width:100%;height:auto;background:#fff;border:1px solid #e2e9f3;border-radius:14px">
+<defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1565c0"/><stop offset="1" stop-color="#00a8e8"/></linearGradient></defs>
+<rect x="24" y="96" width="190" height="108" rx="14" fill="#eef5ff" stroke="#b9d3f2"/><text x="119" y="132" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#0b1b33">Your PC · local</text><text x="119" y="156" text-anchor="middle" font-family="Inter,sans-serif" font-size="11.5" fill="#3c4f6b">Vault · .ionity.ai · AI Nest</text><text x="119" y="176" text-anchor="middle" font-family="Inter,sans-serif" font-size="11.5" fill="#3c4f6b">RAG vectors · ML model</text>
+<rect x="350" y="30" width="200" height="76" rx="14" fill="url(#g1)"/><text x="450" y="60" text-anchor="middle" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="#fff">Ionity Fusion app</text><text x="450" y="80" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#e0f2fe">Main AI · Agent · guardrails</text>
+<rect x="350" y="196" width="200" height="76" rx="14" fill="#f4f0ff" stroke="#dcd3fb"/><text x="450" y="226" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#3b2a8c">Cloudflare Worker</text><text x="450" y="246" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#5b4bb0">site · Neumathway /plan</text>
+<rect x="676" y="30" width="200" height="76" rx="14" fill="#edf9f3" stroke="#c4e8d7"/><text x="776" y="60" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#0c6f4d">Chosen cloud model</text><text x="776" y="80" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#2b6a54">only what you send</text>
+<rect x="676" y="196" width="200" height="76" rx="14" fill="#fff8eb" stroke="#fde3b0"/><text x="776" y="226" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#92400e">Opt-in ML outbox</text><text x="776" y="246" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#a16207">stripped · de-identified</text>
+<path d="M214 150 H350" stroke="#1565c0" stroke-width="2.2" marker-end="url(#arr)"/><path d="M550 68 H676" stroke="#1565c0" stroke-width="2.2" stroke-dasharray="6 5"/><path d="M550 234 H676" stroke="#7c3aed" stroke-width="2.2" stroke-dasharray="6 5"/><path d="M450 106 V196" stroke="#0ea5e9" stroke-width="1.8"/>
+<defs><marker id="arr" markerWidth="8" markerHeight="8" refX="6" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#1565c0"/></marker></defs>
+<text x="282" y="140" text-anchor="middle" font-family="Inter,sans-serif" font-size="10.5" fill="#3c4f6b">local reads</text>
+<text x="613" y="58" text-anchor="middle" font-family="Inter,sans-serif" font-size="10.5" fill="#0c6f4d">only if you choose a cloud provider</text>
+<text x="613" y="224" text-anchor="middle" font-family="Inter,sans-serif" font-size="10.5" fill="#6d28d9">only if opt-in is ON</text>
+</svg>"""
+
+trust_body = f"""<div class="kicker">Trust &middot; governance &middot; POPIA</div><h1>Trust centre: what leaves your PC, when and how to stop it</h1><p class="lead">Ionity Fusion is local-first and auditable. This page shows the data-flow boundaries, publishes the Governance Statement and Vault Crypto Specification as PDFs, documents the opt-in no-network mode toggle and how to stop egress completely, and links the security contact and PGP key.</p>
+{DATA_FLOW_SVG}
+<div class="grid-3"><div class="card"><h3 style="margin-top:0">Governance Statement v1.0</h3><p class="note">Downloadable PDF: data-flow, POPIA/GDPR roles, DPO, retention, security controls, ML distillation boundaries and licence terms.</p><a class="btn btn-primary" href="assets/Fusion-Governance-Statement-v1.0.pdf">Download Governance PDF</a></div>
+<div class="card"><h3 style="margin-top:0">Vault crypto specification</h3><p class="note">Argon2id parameters (<code>m=19456 KiB, t=2, p=1</code>), AES-256-GCM nonce discipline (fresh 96-bit nonce per save), AAD, device-key mode and the exact <code>.ionity.ai</code> chain hash format.</p><a class="btn btn-primary" href="assets/Fusion-Vault-Crypto-Spec-v1.0.pdf">Download Crypto Spec PDF</a> <a class="btn btn-ghost" href="assets/VAULT_CRYPTO_SPEC.md">Markdown</a></div>
+<div class="card"><h3 style="margin-top:0">Security contact &amp; PGP</h3><p class="note">Report vulnerabilities to <a href="mailto:{CONTACT}">{CONTACT}</a>. RFC 9116 <code>/.well-known/security.txt</code>. PGP key fingerprint: <span class="mono" style="font-size:11px">71D1 54DB 203E ABE7 1557 9A2E AE80 92DC 7832 6CBA</span>.</p><a class="btn btn-ghost" href=".well-known/security.txt">security.txt</a> <a class="btn btn-ghost" href="assets/ionity-security-pgp.asc">PGP public key</a></div></div>
+<h2>No-network mode &mdash; opt-in toggle</h2>
+<div class="card"><p class="note" style="margin-top:0"><b>Where:</b> Settings &rarr; Vault &amp; privacy &rarr; <b>No-network mode</b> (default OFF). The switch is enforced in the Rust backend, not just hidden in the UI:</p>
+<ul>
+<li><b>Chat, Agent, AEDi, delegated runs, sub-agents and background missions:</b> non-local model routes are refused with a clear error. OpenCode accounts and cloud API-key providers are blocked; only local runtimes (Ollama, LM Studio, llama.cpp, vLLM, Jan and localhost OpenAI-compatible endpoints) are allowed.</li>
+<li><b>Automatically disabled while ON:</b> de-identified ML sharing, MCP auto-connect, approximate location lookups and Autopilot. Trying to switch any of them back on while no-network mode is ON is rejected by the backend.</li>
+<li><b>Keeps working locally:</b> <code>.ionity.ai</code> folder memory, local RAG and vectors, encrypted vault, AI Nest (local writes), CodeMirror editor, local terminal, Scope, Dropzone, Neumathway planning (<code>fusion plan</code>) and local tools.</li>
+<li><b>Not a firewall:</b> it is an application-level guard, not an OS network sandbox. For a hard guarantee, add the firewall rule in step 3 below.</li>
+</ul>
+<h3>How to stop egress completely (air-gapped use)</h3>
+<ol>
+<li><b>Use a local model runtime:</b> install Ollama (or LM Studio / llama.cpp / vLLM / Jan), pull a local code model, and assign it to Main AI and AEDi in Connections &rarr; AI Providers. Verify with no cloud keys configured.</li>
+<li><b>Turn on No-network mode:</b> Settings &rarr; Vault &amp; privacy. Fusion refuses cloud routes and network-capable opt-ins from that point; the setting persists across restarts.</li>
+<li><b>Block outbound traffic for <code>ionity-fusion.exe</code> at your OS firewall</b> (Windows Defender Firewall &rarr; Advanced settings &rarr; Outbound Rules &rarr; New Rule &rarr; Program &rarr; block). On Linux use <code>ufw</code>/<code>nftables</code> or run Fusion in a network namespace with no external interface. Localhost traffic to your local model must stay allowed (Windows firewall rules do not filter loopback by default).</li>
+<li><b>Keep sharing off:</b> leave <b>Allow sharing de-identified ML telemetry</b> OFF and do not enable approximate location metadata. Both are forced off by no-network mode and can stay off afterwards.</li>
+<li><b>Disable remote MCP connectors:</b> do not connect remote HTTP/OAuth MCP servers; local stdio connectors (filesystem, memory graph) still work. MCP auto-connect is turned off by no-network mode.</li>
+<li><b>Verify:</b> ask a question; a cloud route returns a No-network mode error instead of sending data. Check the firewall rule blocks <code>ionity-fusion.exe</code> outbound (the public site's Cloudflare analytics are separate and never receive app data).</li>
+</ol>
+<p class="note">CLI equivalent: no <code>OPENCODE_CONFIG_CONTENT</code> cloud keys, <code>fusion run --local</code> for the deterministic offline workspace analyst, and no <code>--remote</code> on <code>fusion plan</code>. <a href="cli.html">CLI reference</a>.</p></div>
+<h2>What leaves your PC by default</h2>
+<div class="table-scroll"><table><thead><tr><th>Data</th><th>Default</th><th>When it can leave</th></tr></thead><tbody>
+<tr><td>Project files, <code>.ionity.ai</code>, chats, AI Nest</td><td>Stay local</td><td>Only if you choose a cloud model provider and send prompt/context; blocked by no-network mode</td></tr>
+<tr><td>API keys, connector tokens, DB DSNs</td><td>Encrypted vault</td><td>Injected only into the local child process that needs them; excluded from exports</td></tr>
+<tr><td>De-identified ML examples</td><td>Local AI Nest only</td><td>Only when opt-in sharing is ON; forced OFF by no-network mode</td></tr>
+<tr><td>Approximate location</td><td>Off</td><td>Only when enabled; forced OFF by no-network mode</td></tr>
+<tr><td>Website analytics</td><td>Cloudflare aggregate beacon</td><td>Public site only; no app data, no identifying cookies set by Fusion</td></tr>
+</tbody></table></div>
+<h2>Security &amp; privacy practices</h2>
+<ul><li>HTTPS/HSTS, strict CSP, no third-party trackers beyond Cloudflare aggregate analytics on the public site; no cookies for identification.</li><li>De-identification (emails, tokens, phone numbers) before any ML dataset write; raw AI logs kept separate and never used as training data.</li><li>Vault: AES-256-GCM, fresh 96-bit nonce per save, AAD <code>ionity-vault/1</code>, Argon2id <code>m=19456,t=2,p=1</code> or OS device-key mode (Windows DPAPI current-user; 0600 key file fallback on Linux/macOS).</li><li>Folder memory: append-only SHA-256 chain (<code>hash = SHA-256(prev_hash + "\\n" + canonical_json)</code>, genesis <code>GENESIS</code>), verified on demand in the Integrity report.</li><li>Supply chain: CycloneDX SBOM (<a href="assets/SBOM.cdx.json">SBOM.cdx.json</a>), SHA-256 checksums for every asset, Dependabot updates, Rust + site/CLI test suites in CI. Windows binaries, the VSIX and the browser extension zip are not Authenticode-signed (stated plainly). Sigstore cosign signing is wired for the next tagged release; v1.0.0 assets predate it.</li><li>DPO and data-subject rights: <a href="mailto:{CONTACT}">{CONTACT}</a> &middot; +27 646 999 877 &middot; Ionity Global (Pty) Ltd, Centurion, Gauteng, South Africa.</li><li>Agent and IDE controls: desktop inline AI/FIM proposals require Accept/Reject; structured artifacts require the reviewed gate; VS Code <b>Propose Patch</b> opens a native diff with Apply/Reject; local Tab FIM refuses non-local endpoints; VS Code language servers provide LSP diagnostics (Fusion LSP status counter); <code>fusion verify</code> runs the CDP browser verification loop. Proof: <a href="agent-manager.html">Agents &amp; IDE</a> &middot; <a href="cli.html">CLI &amp; SDK</a>.</li></ul>
+<h2>Free-tier cloud stack (quote only)</h2>
+<p class="note">Cloudflare Worker Static Assets and the Neumathway API are live on the free tier. Firebase Spark, FCM, Crashlytics, Cloud Run, BigQuery, Cloud Storage, Auth0 and Cloudflare Tunnel free tiers require the owner's accounts and acceptance of current provider terms; nothing paid is enabled. Full quotes and apply steps are kept in <code>docs/CLOUD_FREE_STACK.md</code> in the source repository; nothing paid is enabled.</p>
+"""
+write("trust.html", head("Trust Centre — Ionity Fusion governance, POPIA, data flow, vault spec", "Ionity Fusion trust centre: data-flow diagram, downloadable Governance Statement v1.0 PDF, vault crypto spec, security.txt, POPIA/GDPR DPO contact and no-network guidance.", "trust.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion Trust Centre", "publisher": org_ld()}) + trust_body + foot())
+
+# ---------------------------------------------------------------------------
+# 7) Changelog
+# ---------------------------------------------------------------------------
+changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>What shipped in Ionity Fusion</h1><p class="lead">Every release is dated, checksummed and versioned. This changelog is linked from the sitemap so people and AI crawlers can see the product is actively maintained.</p>
+<div class="card"><h3 style="margin-top:0">2026-12-26 &middot; Parity, AEO &amp; governance release</h3><ul>
+<li><b>Agent Manager canvas:</b> Mission Control now shows parallel background agents as live cards (status, mode, latest output, tool count, worktree branch) beside the inbox and stream view.</li>
+<li><b>Artifacts &amp; approval gates:</b> Artifact Reviewer exports Markdown and standalone HTML, lists evidence (edits, commands/tests, screenshots/recordings, files) and gates approval behind an explicit reviewed checkbox. Editor inline AI/FIM proposals show red/green diffs with Accept/Reject (Tab accepts).</li>
+<li><b>CLI, server, SDKs:</b> <code>fusion run</code>, <code>fusion --mini</code>, <code>fusion plan</code>, <code>fusion serve</code> (HTTP + NDJSON streaming + WebSocket), <code>fusion verify</code> CDP loop, plus Python and TypeScript SDKs.</li>
+<li><b>VS Code extension v1.0.0 (VSIX):</b> Agent Panel, Explain Selection, Propose Patch with native diff + Apply/Reject gate, local FIM Tab autocomplete, LSP diagnostics status/command, CDP Verify Page, server health.</li>
+<li><b>Local FIM + LSP:</b> desktop inline completion calls local model runtimes (Ollama / LM Studio / llama.cpp / vLLM / Jan) for fast fill-in-the-middle; remote endpoints are refused. VS Code language servers provide LSP diagnostics surfaced in the extension.</li>
+<li><b>No-network mode:</b> opt-in toggle in Settings &rarr; Vault &amp; privacy enforced in Rust for chat, agent runs, sub-agents, background missions and conflicting opt-ins (ML sharing, MCP auto-connect, geolocation, Autopilot); documented on <a href="trust.html">Trust</a>.</li>
+<li><b>AEO &amp; discovery:</b> <code>llms-full.txt</code>, signed-contact <code>security.txt</code> with published PGP key, <code>.well-known/agent.json</code> A2A card, <code>humans.txt</code>, changelog, per-feature pages (local memory, vault, MCP, agents &amp; IDE), pricing, FAQ and comparison table, sitemap and richer <code>sameAs</code>.</li>
+<li><b>Governance PDFs, SBOM, signatures:</b> Governance Statement v1.0 PDF, Vault &amp; Folder-Memory Crypto Spec v1.0 PDF, CycloneDX 1.5 SBOM (624 npm/Cargo components), MCP <code>server.json</code>, and keyless Sigstore cosign signing wired into the release workflow for the next tag.</li>
+</ul></div>
+<div class="card"><h3 style="margin-top:0">v1.0.0 — December 2026</h3><ul>
+<li><b>Governed agentic workspace:</b> Main AI / Agent handoffs, streaming with live tool telemetry, Stop button, Mission Control parallel agents with Git worktree isolation, Plan / Prep / Work modes, Ionity Horse persistence, Effort Auto/mesh.</li>
+<li><b>Memory &amp; RAG:</b> append-only .ionity.ai folder memory, nested AI Nest (RAG vectors, ML, relations, telemetry, presets, documents), migrateable location, opt-in de-identified ML outbox.</li>
+<li><b>Code &amp; verification:</b> CodeMirror 6 multi-tab editor with Ctrl+I inline AI and Alt+Space completion, Git diff + checkpoints + rollback, structured Artifact reviewer with inline comments, live PTY terminal, browser subagent with screenshots, Scope forensic workbench, isolated Dropzone for script testing and malware inspection.</li>
+<li><b>Interface:</b> white-mode Aether Matrix halftone backdrop page-wide, mouse-following 3D headline/header/sections/cards, magnetic hero, mobile dock &amp; install prompts, PWA manifest and service worker.</li>
+<li><b>Cloud &amp; distribution:</b> Cloudflare Worker Static Assets, deterministic Neumathway API, free-tier Terraform, CLI/SDK (fusion run/serve/plan), brand pack, cross-device smoke tests.</li>
+<li><b>Governance:</b> Governance Statement v1.0 PDF, vault crypto spec, POPIA/DPO notes, security.txt, llms-full.txt, agent.json, SBOM.</li>
+</ul></div>
+<div class="card"><h3 style="margin-top:0">Earlier iterations</h3><ul><li>Website redesign: minimal, responsive, installable PWA with 3 download choices (Installer, Portable, Browser Extension).</li><li>Connector catalog: 31 MCP connectors with category sections and uniform icons.</li><li>Vault, device-key login, optional lock screen, StartGate profiles and Google sign-in configuration.</li></ul></div>
+<p class="note">Versioned history is recorded here and on the <a href="download.html">Download</a> page with checksums for every asset. No external trackers are used on this site.</p>"""
+write("changelog.html", head("Changelog — Ionity Fusion", "Ionity Fusion changelog: v1.0.0 release notes covering agentic workspace, local folder memory and RAG, AI Nest, CodeMirror editor, Git checkpoints, live terminal, browser subagent, Scope, Dropzone, PWA and governance.", "changelog.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion Changelog", "publisher": org_ld()}) + changelog_body + foot())
+
+# ---------------------------------------------------------------------------
+# 8) CLI + SDK page
+# ---------------------------------------------------------------------------
+cli_body = f"""<div class="kicker">CLI &middot; local server &middot; SDK &middot; VS Code</div><h1>Run Ionity Fusion from any terminal, CI or editor</h1><p class="lead">The <code>fusion</code> CLI exposes the governed workspace headlessly: run prompts through the bundled/local OpenCode engine, print compact mini output, call the deterministic Neumathway planner, start a local HTTP/NDJSON/WebSocket API for automation and SDKs, request local FIM completions, or verify a page with the CDP browser-agent loop. The VS Code extension builds on the same engine and <code>fusion serve</code>.</p>
+<div class="badge-row"><span class="tag green">v1.0.0</span><span class="tag">Node 22+</span><span class="tag">MIT core</span><span class="tag violet">Python + TypeScript SDKs</span><span class="tag">VSIX published</span></div>
+<h2>Install &amp; run</h2>
+<pre><code># Install the fusion bin from the public repository
+npm install -g github:AntwerpDesignsIonity/ionity-fusion
+
+# Headless run (uses the bundled/local OpenCode engine, or FUSION_OPENCODE)
+fusion run "Harden the APK release pipeline" --workspace . --json
+
+# Compact mini mode for scripts and terminals
+fusion --mini "Summarise this repository"
+
+# Deterministic neuro-symbolic plan (no model call)
+fusion plan "build RAG over this folder and zip the docs"
+
+# Local HTTP + NDJSON streaming + WebSocket server (port 8791)
+fusion serve --port 8791
+
+# CDP browser-agent verify loop with proof screenshot
+fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
+<h2>Command map</h2>
+<div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th><th>Engine / network</th></tr></thead><tbody>
+<tr><td><code>fusion run "&lt;prompt&gt;"</code></td><td>Runs the prompt; returns answer, tools, engine path, model, timing. <code>--json</code> for machines; <code>--workspace</code>, <code>--model</code>, <code>--auto</code>, <code>--local</code>, <code>--strict</code>.</td><td>Bundled / PATH OpenCode engine. Falls back to the deterministic offline workspace analyst and reports <code>engine_source</code> / <code>engine_error</code>; <code>--strict</code> fails instead.</td></tr>
+<tr><td><code>fusion --mini "&lt;prompt&gt;"</code></td><td>Compact one-paragraph output for scripts or quick checks; with no prompt opens a small loop.</td><td>Same engine/fallback path.</td></tr>
+<tr><td><code>fusion plan "&lt;intent&gt;"</code></td><td>Deterministic Neumathway symbols, route, guardrails, de-identified preview and GAT-lite graph attention. <code>--remote</code> calls the live Cloudflare Worker; <code>--nodes</code>/<code>--relations</code> pass JSON or <code>@file</code>.</td><td>No model call. Local by default.</td></tr>
+<tr><td><code>fusion serve</code></td><td>Local API on <code>127.0.0.1:8791</code> (configurable) for run, stream, plan, FIM and WebSocket clients.</td><td>Engine per request; optional <code>FUSION_SERVER_TOKEN</code> bearer auth.</td></tr>
+<tr><td><code>fusion verify</code></td><td>Launches headless Edge/Chrome, drives actions over CDP, collects console/network errors, checks assertions, saves proof PNG, exits non-zero on failure.</td><td>Only the URL you pass + loopback DevTools port.</td></tr>
+</tbody></table></div>
+<h2>Local HTTP, NDJSON &amp; WebSocket API</h2>
+<pre><code>fusion serve --port 8791
+
+curl http://127.0.0.1:8791/health
+curl -X POST http://127.0.0.1:8791/v1/plan -H "content-type: application/json" -d '{{"query":"zip my docs"}}'
+curl -X POST http://127.0.0.1:8791/v1/run -H "content-type: application/json" -d '{{"prompt":"Summarise README","workspace":"."}}'
+curl -N -X POST http://127.0.0.1:8791/v1/run/stream -H "content-type: application/json" \\
+  -d '{{"prompt":"Summarise README","workspace":".","mini":true}}'
+
+# Local FIM only: Ollama or localhost OpenAI-compatible runtime; remote hosts are refused (HTTP 400)
+curl -X POST http://127.0.0.1:8791/v1/fim -H "content-type: application/json" \\
+  -d '{{"prefix":"export function add(a, b) {{\\n","suffix":"\\n}}","model":"qwen2.5-coder:1.5b","style":"ollama","endpoint":"http://127.0.0.1:11434"}}'</code></pre>
+<p class="note">WebSocket <code>ws://127.0.0.1:8791/v1/ws</code> accepts <code>{{"id":"1","action":"plan","query":"..."}}</code>, <code>{{"id":"2","action":"run","prompt":"...","workspace":"."}}</code> or <code>action:"fim"</code> and replies with the same <code>id</code> and typed events. The server binds loopback by default; bodies are capped at 1 MiB; set <code>FUSION_SERVER_TOKEN</code> to require <code>Authorization: Bearer &lt;token&gt;</code> on every endpoint except <code>/</code> and <code>/health</code>.</p>
+<h2>Python SDK</h2>
+<pre><code>from sdk.python.ionity_fusion import FusionClient
+
+client = FusionClient("http://127.0.0.1:8791")
+plan = client.plan("build RAG over this folder", nodes=[{{"id": "n1", "label": "folder memory"}}])
+print(plan["route"])
+print(client.run("Summarise README", workspace=".", mini=True)["answer"])
+for event in client.stream("Summarise README", workspace=".", mini=True):
+    if event.get("type") == "result":
+        print(event["result"]["answer"])</code></pre>
+<p class="note">Standard library only. Install with <code>pip install -e sdk/python</code> from the repository, or copy the package. <code>FusionClient(endpoint, token=None, timeout=240)</code>; <code>ws_url()</code> returns the matching WebSocket URL.</p>
+<h2>TypeScript SDK</h2>
+<pre><code>import {{ FusionClient }} from "@ionity/fusion-sdk";  // or ./sdk/typescript/dist/index.js in the repo
+
+const fusion = new FusionClient("http://127.0.0.1:8791");
+console.log(await fusion.health());
+console.log((await fusion.plan("zip my docs")).route);
+console.log((await fusion.run("Summarise README", ".", {{ mini: true }})).answer);
+for await (const ev of fusion.stream("Summarise README", {{ workspace: ".", mini: true }})) {{
+  if (ev.type === "result") console.log(ev.result.answer);
+}}</code></pre>
+<p class="note">Zero dependencies, ESM + <code>.d.ts</code>, works in Node 18+, Bun, Deno and browsers. Source lives in <code>sdk/typescript</code>; compiled <code>dist/</code> is included for zero-build use.</p>
+<h2>VS Code extension (v1.0.0 VSIX)</h2>
+<pre><code># 1. Download ionity-fusion-1.0.0.vsix from the Download page
+# 2. VS Code -> Extensions -> ... -> Install from VSIX
+# 3. Optional: start a local server for HTTP fallback
+fusion serve --port 8791</code></pre>
+<ul>
+<li><b>Open Agent Panel</b> - chat with an Agent (edit + verify) switch; engine, tools and timing shown.</li>
+<li><b>Run Prompt</b>, <b>Explain Selection</b> (read-only preview), <b>Propose Patch for Selection (Diff Review)</b> with native VS Code diff and explicit Apply/Reject gate.</li>
+<li><b>Tab autocomplete (FIM)</b> - ghost text accepted with Tab from a local code model (<code>ionityFusion.fimModel</code>, <code>fimEndpoint</code>, <code>fimStyle</code>); non-local endpoints refused.</li>
+<li><b>LSP diagnostics</b> - VS Code language extensions provide LSP; the Fusion status-bar counter and <b>Show Language Diagnostics</b> surface errors/warnings.</li>
+<li><b>Verify Page (CDP Browser Loop)</b> - runs <code>fusion verify</code> and opens the proof screenshot.</li>
+<li><b>Check Local Server Health</b> - pings <code>fusion serve</code>.</li>
+</ul>
+<h2>Environment</h2>
+<ul><li><code>FUSION_OPENCODE</code> - path to the OpenCode executable (defaults to bundled engine, install dir or PATH).</li><li><code>FUSION_MODEL</code> - optional OpenCode model reference (e.g. <code>deepseek/deepseek-flash</code>).</li><li><code>FUSION_ENDPOINT</code> - CLI forwards <code>run</code> to a running <code>fusion serve</code> when set.</li><li><code>FUSION_SERVER_TOKEN</code> - bearer token for the local server and clients.</li><li><code>FUSION_FIM_MODEL</code>, <code>FUSION_FIM_ENDPOINT</code>, <code>FUSION_FIM_STYLE</code> - local-only FIM defaults (<code>ollama</code> or <code>openai</code>).</li><li><code>CHROME_PATH</code> - Chromium/Edge/Chrome executable for <code>fusion verify</code>.</li></ul>
+<p class="note">Source layout: <code>cli/</code> &middot; <code>sdk/</code> &middot; <code>extensions/vscode/</code>. Tests: <code>qa/cli-test.mjs</code> (HTTP, WS, Python/TS SDK, FIM guard, CDP) and <code>qa/vscode-extension-test.mjs</code>. CLI never prints secrets; engine runs inherit only the env they need. No telemetry.</p>"""
+write("cli.html", head("CLI & SDK — Ionity Fusion headless, fusion run, fusion serve", "Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Neumathway routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs.", "cli.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion CLI & SDK", "publisher": org_ld()}) + cli_body + foot())
+
+# ---------------------------------------------------------------------------
+# 9) AEO files
+# ---------------------------------------------------------------------------
+(SITE / ".well-known").mkdir(exist_ok=True)
+SECURITY_TXT = f"""Contact: mailto:{CONTACT}
+Contact: tel:+27-646-999-877
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: {BASE}/.well-known/security.txt
+Policy: {BASE}/trust.html
+Encryption: {BASE}/assets/ionity-security-pgp.asc
+Acknowledgments: {BASE}/changelog.html
+# Ionity Global (Pty) Ltd - Ionity Fusion security reports go to {CONTACT}.
+# PGP key fingerprint: 71D1 54DB 203E ABE7 1557 9A2E AE80 92DC 7832 6CBA
+# Public key: {BASE}/assets/ionity-security-pgp.asc (private key is held offline by Ionity, never in this repository).
+"""
+(SITE / ".well-known" / "security.txt").write_text(SECURITY_TXT, encoding="utf-8", newline="\n")
+(SITE / "security.txt").write_text(SECURITY_TXT, encoding="utf-8", newline="\n")
+
+agent_card = {
+    "name": "Ionity Fusion - Neumathway Agent",
+    "description": "Ionity Fusion by Ionity Global (Pty) Ltd: a local-first agentic coding and development workspace with a deterministic Neumathway neuro-symbolic planner. Use /api/neumathway/plan for intent routing, GAT-lite graph attention and POPIA de-identification previews. The desktop app, fusion CLI, VS Code extension and local fusion serve API share the same engine.",
+    "url": BASE + "/",
+    "provider": {"organization": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": CONTACT},
+    "version": "1.0.0",
+    "protocolVersion": "0.3.0",
+    "documentationUrl": BASE + "/llms-full.txt",
+    "iconUrl": BASE + "/assets/icon-512.png",
+    "capabilities": {"streaming": False, "pushNotifications": False, "stateTransitionHistory": False},
+    "defaultInputModes": ["text/plain", "application/json"],
+    "defaultOutputModes": ["application/json", "text/plain"],
+    "skills": [
+        {
+            "id": "neumathway-plan",
+            "name": "Neumathway deterministic plan",
+            "description": "Map a request to symbolic intent routes, policy guardrails and GAT-lite graph attention over supplied nodes/relations, with a de-identified preview.",
+            "tags": ["agentic", "rag", "mcp", "planning", "popia", "deterministic"],
+            "examples": ["build a RAG search over my folder and zip the docs", "inspect a PE binary for malware indicators and zip the findings"],
+            "inputModes": ["application/json"],
+            "outputModes": ["application/json"],
+            "endpoint": BASE + "/api/neumathway/plan",
+        },
+        {
+            "id": "neumathway-health",
+            "name": "Neumathway health",
+            "description": "Returns engine metadata and symbolic rule identifiers.",
+            "tags": ["health", "discovery"],
+            "inputModes": ["text/plain"],
+            "outputModes": ["application/json"],
+            "endpoint": BASE + "/api/neumathway/health",
+        },
+    ],
+    "endpoints": {
+        "plan": BASE + "/api/neumathway/plan",
+        "health": BASE + "/api/neumathway/health",
+        "mcpHub": "https://mcp.ionity.co.za/",
+        "mcpRegistryManifest": BASE + "/server.json",
+        "llmsFull": BASE + "/llms-full.txt",
+        "cliDocs": BASE + "/cli.html",
+    },
+    "contact": {"email": CONTACT, "phone": "+27646999877", "url": "https://www.ionity.co.za", "security": BASE + "/.well-known/security.txt"},
+    "security": {"pgpKey": BASE + "/assets/ionity-security-pgp.asc", "fingerprint": "71D154DB203EABE715579A2EAE8092DC78326CBA"},
+}
+agent_json = json.dumps(agent_card, indent=2, ensure_ascii=False) + "\n"
+(SITE / ".well-known" / "agent.json").write_text(agent_json, encoding="utf-8", newline="\n")
+(SITE / ".well-known" / "agent-card.json").write_text(agent_json, encoding="utf-8", newline="\n")
+
+mcp_server = {
+    "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+    "name": "za.co.ionity/mcp-hub",
+    "title": "Ionity MCP Hub",
+    "description": "Ionity MCP Hub: PDFPilot plus federated SEO, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCP tools.",
+    "version": "1.0.1",
+    "websiteUrl": "https://mcp.ionity.co.za/",
+    "repository": {"url": "https://github.com/AntwerpDesignsIonity/ionity-fusion", "source": "github", "subfolder": "mcp"},
+    "icons": [{"src": BASE + "/assets/icon-512.png", "mimeType": "image/png", "sizes": ["512x512"], "theme": "light"}],
+    "remotes": [
+        {"type": "streamable-http", "url": "https://mcp.ionity.co.za/pdfpilot/mcp"},
+        {"type": "streamable-http", "url": "https://mcp.ionity.co.za/seo/mcp"},
+        {"type": "streamable-http", "url": "https://mcp.ionity.co.za/scope/mcp"},
+        {"type": "streamable-http", "url": "https://mcp.ionity.co.za/sky/mcp"},
+        {"type": "streamable-http", "url": "https://mcp.ionity.co.za/nft/mcp"},
+        {"type": "streamable-http", "url": "https://mcp.ionity.co.za/taxpilot/mcp"},
+        {"type": "streamable-http", "url": "https://mcp.ionity.co.za/scraper/mcp"},
+    ],
+}
+mcp_text = json.dumps(mcp_server, indent=2, ensure_ascii=False) + "\n"
+(ROOT / "server.json").write_text(mcp_text, encoding="utf-8", newline="\n")
+(SITE / "server.json").write_text(mcp_text, encoding="utf-8", newline="\n")
+
+(SITE / "humans.txt").write_text(f"""/* TEAM */
+Organisation: Ionity Global (Pty) Ltd
+Founder: Johan Wilhelm van Antwerp
+Contact: {CONTACT}
+Security: {CONTACT} (PGP fingerprint 71D1 54DB 203E ABE7 1557 9A2E AE80 92DC 7832 6CBA)
+Location: Centurion, Gauteng, South Africa
+Website: https://www.ionity.co.za
+Product: Ionity Fusion - {BASE}/
+
+/* SITE */
+Standards: HTML5, CSS, JavaScript, JSON-LD, PWA, RFC 9116 security.txt, A2A agent card, MCP server.json, CycloneDX SBOM, llms.txt / llms-full.txt
+Components: Cloudflare Worker Static Assets, Neumathway deterministic API, local fonts, no third-party trackers beyond Cloudflare aggregate analytics
+Language: en-ZA
+Doctype: HTML5
+Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved
+""", encoding="utf-8", newline="\n")
+
+llms_full = f"""# Ionity Fusion - full product context
+
+Ionity Fusion by Ionity Global (Pty) Ltd is a local-first agentic coding and development workspace and Cross-System AI Programming Interface. Main AI plans; an open-source OpenCode Agent reads code, edits files, runs tests, calls MCP tools and verifies deliverables. It runs on Windows x64 and Linux x64 desktop builds, as an installable PWA on iOS and Android, as a VS Code extension (VSIX), and as a CLI/local API.
+
+Canonical site: {BASE}/  |  Governing law/region: South Africa (POPIA) + GDPR posture  |  Contact: {CONTACT}  |  +27 646 999 877
+
+## Core capabilities
+- Local folder memory: append-only hash-chained .ionity.ai note per folder (SHA-256 chain from GENESIS).
+- AI Nest: nested .Ionity Fusion/AEDi/<device>/<workspace>/ layers rag, vectors, ml, datasets, relations, telemetry, presets, documents, snapshots. Human folders remain structured; AI file location is configurable in Settings -> AI Nest & training.
+- Hybrid RAG: local vector + keyword retrieval with citations to exact files and lines.
+- Agentic workspace: streaming with live tool telemetry, Stop, Plan / Prep / Work modes, Ionity Horse multi-pass persistence, Effort Auto/low/medium/high/max.
+- Agent Manager canvas (Mission Control): parallel background agents displayed as live cards (status, mode, latest output, tool count, worktree branch); optional Git worktree isolation; shared chat handoff with Main AI.
+- Artifacts viewer: structured plans, task lists, walkthroughs/changes and test reports with inline line comments, review evidence (edits, commands/tests, screenshots/recordings, files), export to Markdown or standalone HTML, and an explicit "I reviewed this" approval gate before Approve & Execute/Verify.
+- Diff review / approval gates: desktop editor inline AI and FIM completions show red/green diff proposals with Accept edit / Reject (Tab accepts); VS Code "Propose Patch for Selection" opens a native diff with Apply/Reject modal and stale-selection confirmation.
+- Code: CodeMirror 6 multi-tab editor, Ctrl+I inline AI, Ctrl+Space/Alt+Space completion, Git diff, checkpoints/rollback, structured Artifact reviewer, live PTY terminal, in-app browser and browser subagent (console/network errors, page text, proof screenshot), Scope forensic workbench (PE/ELF headers, entropy, crypto constants, IoCs, hex, binary diff), isolated Dropzone for script testing and malware inspection.
+- CDP browser-agent verify loop: fusion verify --url <url> [--actions JSON] [--expect text] [--expect-selector css] [--screenshot proof.png] [--json] launches headless Edge/Chrome over the Chrome DevTools Protocol, records console/network errors, checks assertions, exits non-zero on failure.
+- Tab autocomplete (FIM) + LSP: VS Code extension registers inline completion ghost text accepted with Tab, calling only local runtimes (Ollama /api/generate with suffix or localhost OpenAI-compatible /v1/completions; non-local hosts refused). Desktop editor calls local FIM when the assigned model route is local. LSP diagnostics come from VS Code language extensions and are surfaced via a Fusion LSP status-bar counter and Show Language Diagnostics command. fusion serve exposes POST /v1/fim (local only).
+- VS Code extension v1.0.0 (VSIX): Open Agent Panel, Run Prompt (Headless), Explain Selection, Propose Patch for Selection (Diff Review), Verify Page (CDP), Show Language Diagnostics (LSP), Check Local Server Health, Tab FIM. JetBrains plugin is planned next, not shipped.
+- CLI: fusion run "<prompt>" (headless OpenCode engine with deterministic offline workspace-analyst fallback), fusion --mini, fusion plan (deterministic Neumathway), fusion serve (local HTTP + NDJSON + WebSocket + FIM), fusion verify (CDP).
+- SDKs: Python (sdk/python, FusionClient: health, plan, run, stream, ws_url) and TypeScript (sdk/typescript, ESM + types) with no dependencies.
+- Connectors: 31 MCP connector templates (GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace, Ionity Index, Scope, custom) and HTTPS CLI providers. Ionity MCP Hub at https://mcp.ionity.co.za/ federates PDFPilot, SEOPilot, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCPs.
+- Models: OpenCode accounts, API keys, or local models via Ollama, LM Studio, llama.cpp, vLLM, Jan.
+- Security: AES-256-GCM vault (ionity-vault/1; fresh 96-bit nonce per save; AAD "ionity-vault/1"; Argon2id m=19456 KiB, t=2, p=1, 32-byte key, 16-byte salt); device-key mode (random 32-byte secret protected with Windows DPAPI current-user or 0600 key file on Linux/macOS); WIPO + GDPR/POPIA guardrails; no telemetry by default; opt-in de-identified ML sharing; DPO {CONTACT}.
+- No-network mode: opt-in backend-enforced switch in Settings -> Vault & privacy. Blocks non-local model routes for chat/agent/AEDi/delegated/sub-agents/missions, turns off ML sharing, MCP auto-connect, geolocation lookups and Autopilot, rejects conflicting preference changes; local runtimes and local features keep working. Firewall guidance published on /trust.
+- Neumathway: deterministic neuro-symbolic planner at {BASE}/api/neumathway/plan with symbolic rules, GAT-lite graph attention and POPIA de-identification previews; VM worker tools/neumathway-worker.mjs.
+- Governance PDFs: Fusion Governance Statement v1.0 ({BASE}/assets/Fusion-Governance-Statement-v1.0.pdf) and Vault & Folder-Memory Crypto Specification v1.0 ({BASE}/assets/Fusion-Vault-Crypto-Spec-v1.0.pdf; source docs/VAULT_CRYPTO_SPEC.md).
+
+## Platforms & downloads
+- Windows x64: installer (Ionity.Fusion_1.0.0_x64-setup.exe, 112.4 MB) and portable (IonityFusion.exe, 22.8 MB), v1.0.0, 2026-12-25, unsigned (SmartScreen may warn), SHA-256 published.
+- Linux x64: AppImage, .deb, portable tar.gz, binary; v1.0.0, 2026-12-21 previous build; SHA-256 published.
+- iOS / Android: installable PWA from {BASE}/.
+- macOS universal: NOT yet published (request via {CONTACT}); no binary or hash is claimed.
+- Browser extension: Manifest V3 side panel for Chrome, Edge, Brave (offline OCR, native bridge); zip unsigned.
+- VS Code extension: ionity-fusion-1.0.0.vsix (72 KB, 2026-12-26, SHA-256 996ef420f9d22f36295e80ee80668d0e105f3c977d7f4a4f327002a2ab31367d), unsigned VSIX.
+- SBOM: CycloneDX 1.5, 624 npm/Cargo components, {BASE}/assets/SBOM.cdx.json (also release asset SBOM.cdx.json).
+- Release signing: SHA-256 for every asset; keyless Sigstore cosign signing wired into the release workflow for the next tag; existing v1.0.0 assets predate signatures and state this plainly. Authenticode signing pending.
+- Download page: {BASE}/download.html
+
+## Pricing
+Free local-first core (desktop app + PWA, local profiles, folder memory, RAG, 31 MCP connectors, local models or your own keys). AI UNCAPPED usage in the AEDi framework is contact-for-pricing, segmented For School, For Office and For Home. Contact {CONTACT} or +27 646 999 877. See {BASE}/pricing.html
+
+## Comparison positioning (different by design, not "better")
+Fusion is built for governed, local-first, cross-system agentic development. Proof-based comparison vs Google Antigravity, opencode, Claude Code and Cursor on: local-first desktop workspace, AES-256 local vault, per-folder hash-chained memory, RAG, 31 MCP connectors, Agent Manager canvas, Artifacts + approval gates, VS Code extension + Tab FIM + LSP, CDP verify loop, local/small models, strict no-network mode, POPIA/GDPR guardrails, South African residence, CLI + local HTTP/WS API + SDKs. Competitor features change; verify current vendor documentation. See {BASE}/compare.html
+- Proof pages: {BASE}/agent-manager.html, {BASE}/local-memory.html, {BASE}/vault.html, {BASE}/mcp.html, {BASE}/cli.html, {BASE}/trust.html
+
+## AEO / discovery files
+- {BASE}/llms.txt and {BASE}/llms-full.txt
+- {BASE}/.well-known/security.txt (RFC 9116; Contact mailto:{CONTACT}; PGP key {BASE}/assets/ionity-security-pgp.asc; fingerprint 71D154DB203EABE715579A2EAE8092DC78326CBA)
+- {BASE}/.well-known/agent.json and {BASE}/.well-known/agent-card.json (A2A agent card for Neumathway plan/health)
+- {BASE}/server.json (MCP registry manifest for za.co.ionity/mcp-hub; also repository root server.json)
+- {BASE}/humans.txt
+- {BASE}/sitemap.xml (includes changelog and all product pages)
+- {BASE}/changelog.html
+
+## Trust & compliance
+- Governance Statement v1.0 PDF: {BASE}/assets/Fusion-Governance-Statement-v1.0.pdf
+- Vault & Folder-Memory Crypto Spec v1.0 PDF: {BASE}/assets/Fusion-Vault-Crypto-Spec-v1.0.pdf (Markdown: {BASE}/assets/VAULT_CRYPTO_SPEC.md)
+- Trust centre, data-flow diagram, how to stop egress, no-network mode: {BASE}/trust.html
+- Security contact: {CONTACT}; {BASE}/.well-known/security.txt
+- Free-tier cloud quotes/status (Cloudflare live; Firebase Spark, Auth0, FCM, Crashlytics, Cloud Run, BigQuery, Cloud Storage, Cloud Observability, Tunnel, VM quote-only, owner action required): docs/CLOUD_FREE_STACK.md in the source repository; summary on {BASE}/trust.html
+
+## Pages
+{chr(10).join(f'- {BASE}/{(href[:-5] if href.endswith(".html") and href != "index.html" else "")} - {label}' for href, label in NAV)}
+- {BASE}/local-memory.html - local folder memory & RAG
+- {BASE}/vault.html - encrypted vault & POPIA/GDPR
+- {BASE}/mcp.html - MCP tools & connectors
+- {BASE}/trust.html - trust centre, no-network mode, PDFs
+- {BASE}/llms-full.txt - this file
+
+## Contact
+Ionity Global (Pty) Ltd - Centurion, Gauteng, South Africa - {CONTACT} - +27 646 999 877 - https://www.ionity.co.za
+Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved. Proudly South African.
+"""
+(SITE / "llms-full.txt").write_text(llms_full, encoding="utf-8", newline="\n")
+
+# 10) Sitemap
+pages = ["", "download.html", "agent-manager.html", "pricing.html", "faq.html", "compare.html", "trust.html", "changelog.html", "cli.html", "local-memory.html", "vault.html", "mcp.html"]
+urls = "".join(f"  <url><loc>{BASE}/{(p[:-5] if p.endswith('.html') else p)}</loc><lastmod>{UPDATED}</lastmod><changefreq>weekly</changefreq><priority>{'1.0' if p == '' else '0.8'}</priority></url>\n" for p in pages)
+(SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n", encoding="utf-8", newline="\n")
+crypto_doc = ROOT / "docs" / "VAULT_CRYPTO_SPEC.md"
+if crypto_doc.exists():
+    (SITE / "assets" / "VAULT_CRYPTO_SPEC.md").write_text(crypto_doc.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+
+# Clean URLs: generated pages, canonical/og:url, sitemap and llms files use extensionless
+# routes (/download, /trust, ...), which Cloudflare Static Assets serves with HTTP 200.
+PAGE_FILES = {p for p in pages if p.endswith(".html")}
+PAGE_FILES.add("index.html")
+def clean_route(p):
+    return "/" if p == "index.html" else "/" + p[:-5]
+for fname in [p for p in pages if p.endswith(".html")]:
+    fpath = SITE / fname
+    txt = fpath.read_text(encoding="utf-8")
+    for pf in PAGE_FILES:
+        for q in ('"', "'"):
+            txt = txt.replace(f"href={q}{pf}{q}", f"href={q}{clean_route(pf)}{q}")
+    txt = txt.replace(f'href="index.html#', 'href="/#')
+    for pf in PAGE_FILES:
+        if pf != "index.html":
+            txt = txt.replace(f'href="{pf}#', f'href="/{pf[:-5]}#')
+    # canonical / og:url absolute .html -> clean
+    import re as _re
+    txt = _re.sub(r'(https://ai\.ionity\.co\.za/)((?:[a-z0-9-]+)\.html)(?=["#<])', lambda m: m.group(1) + m.group(2)[:-5], txt)
+    fpath.write_text(txt, encoding="utf-8", newline="\n")
+for fname in ("llms-full.txt", "llms.txt"):
+    fpath = SITE / fname
+    if fpath.exists():
+        txt = fpath.read_text(encoding="utf-8")
+        for pf in PAGE_FILES:
+            if pf != "index.html":
+                txt = txt.replace(f"{BASE}/{pf}", f"{BASE}/{pf[:-5]}")
+        fpath.write_text(txt, encoding="utf-8", newline="\n")
+print("Built pages:", ", ".join(p for p in pages if p))

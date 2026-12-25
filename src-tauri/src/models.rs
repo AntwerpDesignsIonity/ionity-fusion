@@ -172,6 +172,11 @@ pub struct Settings {
     /// Opt-in (default OFF): share de-identified, stripped ML training data via the Firebase-style ML
     /// dataset outbox to train and deepen the system's relations.
     pub share_ml_telemetry: bool,
+    /// Strict local-only mode (default OFF). When ON, Fusion blocks non-local model routes for chat,
+    /// agent runs and background missions, disables ML sharing, auto-connect MCP, geolocation and
+    /// autopilot, and refuses conflicting preference changes. Local runtimes (Ollama, LM Studio,
+    /// llama.cpp, vLLM, Jan) keep working. Documented on /trust.
+    pub no_network_mode: bool,
 }
 
 impl Default for Settings {
@@ -207,7 +212,15 @@ impl Default for Settings {
             nest_enabled: true,
             nest_dir: None,
             share_ml_telemetry: false,
+            no_network_mode: false,
         }
+    }
+}
+
+impl Settings {
+    /// True when the user has opted into strict local-only operation.
+    pub fn network_blocked(&self) -> bool {
+        self.no_network_mode
     }
 }
 

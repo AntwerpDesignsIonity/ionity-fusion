@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Agent Manager, Artifacts, Diff Gates, FIM, LSP & VS Code - Ionity Fusion</title>
+<meta name="description" content="Ionity Fusion parity: Agent Manager multi-agent canvas, Artifacts viewer with export, diff review approval gates, local Tab FIM completions, LSP diagnostics, VS Code extension and CDP browser-agent verify loop." />
+<meta name="author" content="Ionity Global (Pty) Ltd" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="geo.region" content="ZA-GT" />
+<meta name="theme-color" content="#1565c0" />
+<link rel="canonical" href="https://ai.ionity.co.za/agent-manager" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
+<link rel="alternate" type="text/plain" title="LLMs guide" href="llms.txt" />
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<meta property="og:title" content="Agent Manager, Artifacts, Diff Gates, FIM, LSP & VS Code - Ionity Fusion" />
+<meta property="og:description" content="Ionity Fusion parity: Agent Manager multi-agent canvas, Artifacts viewer with export, diff review approval gates, local Tab FIM completions, LSP diagnostics, VS Code extension and CDP browser-agent verify loop." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://ai.ionity.co.za/agent-manager" />
+<meta property="og:image" content="https://ai.ionity.co.za/assets/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<style>
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--blue:#1565c0;--blue-dark:#0d47a1;--cyan:#00a8e8;--navy:#0b1b33;--ink:#13233b;--ink-2:#3c4f6b;--muted:#64748b;--line:#e2e9f3;--line-2:#cfdbeb;--soft:#f6f9fd;--soft-2:#eef4fc;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;background-image:radial-gradient(760px 340px at 50% -90px,rgba(21,101,192,.10),transparent 70%),radial-gradient(520px 280px at 90% 4%,rgba(0,168,232,.07),transparent 70%),radial-gradient(rgba(21,101,192,.055) 1px,transparent 1px);background-size:auto,auto,22px 22px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.82) 55%,rgba(255,255,255,.94))}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px}
+header.site{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.84);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap;padding:8px 0}
+.brand{display:inline-flex;align-items:center;gap:8px}.brand img{height:20px;width:auto;display:block}
+.links{display:flex;align-items:center;gap:16px;margin-left:auto;flex-wrap:wrap;font-size:13px;font-weight:600}
+.links a{color:var(--ink-2)}.links a:hover{color:var(--blue);text-decoration:none}.links a.active{color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:10px;font-weight:650;font-size:13px;line-height:1.2;border:1px solid transparent;transition:transform .12s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);text-decoration:none}.btn-primary{background:linear-gradient(120deg,#1565c0,#1976d2 55%,#00a8e8);color:#fff!important;box-shadow:0 10px 22px -12px rgba(21,101,192,.7)}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line-2)}.btn-soft{background:var(--soft-2);color:var(--blue-dark);border-color:#d6e4f7}
+main{padding:44px 0 20px}
+.kicker{font-size:10.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;font-weight:830;color:var(--navy)}
+h2{font-size:clamp(21px,2.6vw,28px);letter-spacing:-.025em;line-height:1.2;margin:34px 0 12px;color:var(--navy);font-weight:790}
+h3{font-size:15px;margin:20px 0 6px;color:var(--navy)}
+.lead{font-size:15.5px;color:var(--ink-2);max-width:760px;margin:0 0 18px}
+.note{font-size:12px;color:var(--muted)}
+.card{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:14px;padding:18px 19px;margin:14px 0;box-shadow:0 10px 28px -22px rgba(15,50,100,.35)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid #d5e3f6;background:#f1f7ff;color:#0d4e9c;white-space:nowrap}
+.tag.green{border-color:#c4e8d7;background:#edf9f3;color:#0c6f4d}.tag.amber{border-color:#fde3b0;background:#fff8eb;color:#92400e}.tag.red{border-color:#f7c8c3;background:#fef2f2;color:#991b1b}.tag.violet{border-color:#dcd3fb;background:#f4f0ff;color:#5332c9}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;background:var(--soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:#fff;margin:14px 0}td code,code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere;word-break:break-all}
+pre{background:#071127;color:#dbe7f8;border-radius:11px;padding:14px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.55;border:1px solid #1e293b}
+pre code{background:transparent;border:0;color:inherit;padding:0;font-size:inherit}
+details{border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px 14px;margin:9px 0}details[open]{border-color:#b9d3f2;box-shadow:0 10px 26px -22px rgba(15,50,100,.35)}
+summary{cursor:pointer;font-weight:680;color:var(--navy);font-size:14px}details p{margin:8px 0 0;color:var(--ink-2);font-size:13.5px}
+ul{padding-left:20px;margin:8px 0;color:var(--ink-2);font-size:13.5px}li{margin:4px 0}
+.hash{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;word-break:break-all;margin-top:5px}
+.dl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ref{font-size:11.5px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;background:rgba(255,255,255,.8);font-size:12px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}.foot a{color:var(--ink-2)}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media(max-width:720px){.grid,.grid-3,.dl-row{grid-template-columns:1fr}.links{gap:10px;font-size:12px}main{padding-top:28px}.wrap{padding:0 16px}header.site{position:static}.nav{gap:10px;padding:10px 0}}
+.agent-demo{border:1px solid #d7e3f5;border-radius:16px;padding:14px 15px;margin:16px 0;background:linear-gradient(135deg,rgba(21,101,192,.055),rgba(0,168,232,.035)),rgba(255,255,255,.86);box-shadow:0 18px 44px -30px rgba(15,50,100,.45)}
+.agent-demo-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.agent-demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.agent-demo-node{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fff;box-shadow:0 8px 22px -18px rgba(15,50,100,.35)}
+.agent-demo-node .row{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.agent-demo-node .dot{width:8px;height:8px;border-radius:99px;background:#94a3b8;flex:none}
+.agent-demo-node.running .dot{background:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.agent-demo-node.done .dot{background:#0c9b6e;box-shadow:0 0 0 3px rgba(12,155,110,.16)}
+.agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
+.agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+@media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}, {"@type": "HowTo", "name": "Review and approve an Ionity Fusion artifact", "step": [{"@type": "HowToStep", "text": "Open Review Artifact on a structured assistant reply."}, {"@type": "HowToStep", "text": "Read the artifact and attach inline comments to any line."}, {"@type": "HowToStep", "text": "Optionally export the artifact as Markdown or standalone HTML."}, {"@type": "HowToStep", "text": "Tick I reviewed this artifact to unlock Approve and Execute or Approve and Verify."}, {"@type": "HowToStep", "text": "Approve to continue in Agent mode with verification, or send comments back as review feedback."}]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can agents edit files without approval?", "acceptedAnswer": {"@type": "Answer", "text": "In the desktop editor, AI inline edits and FIM completions are diff proposals and require Accept (or Tab). Agent tool runs follow your permission mode (Strict / Balanced / Speedy); background missions with a worktree are isolated on their own branch. In VS Code, Propose Patch always requires the explicit Apply action."}}, {"@type": "Question", "name": "Does Tab autocomplete send code to the cloud?", "acceptedAnswer": {"@type": "Answer", "text": "No. The FIM provider only talks to local runtimes (Ollama or localhost OpenAI-compatible endpoints) and refuses non-local hosts. If no local FIM model is configured, no request is made."}}, {"@type": "Question", "name": "Are screenshots and recordings stored in artifacts?", "acceptedAnswer": {"@type": "Answer", "text": "Screenshots and screen recordings captured by browser/capture tools are referenced by local path in the artifact evidence and export; artifacts never upload media. The in-app Canvas previews local files."}}]}]}</script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
+    <nav class="links" aria-label="Product pages">
+      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager" class="active">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli">CLI & SDK</a><a href="/changelog">Changelog</a>
+      <a class="btn btn-primary" href="/pricing">Get Fusion</a>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap">
+<div class="kicker">Parity &middot; Agents &amp; IDE</div>
+<h1>Agent Manager, Artifacts, diff gates and Tab autocomplete</h1>
+<p class="lead">The orchestration layer is visible and reviewable: parallel background agents share one canvas, every deliverable opens as a structured artifact with evidence and export, AI edits pass through an explicit diff-and-approval gate, and the VS Code extension brings local FIM Tab completions, LSP diagnostics and CDP page verification into your editor.</p>
+<div class="agent-demo" role="img" aria-label="Illustration of the Agent Manager canvas with three parallel agents and their status">
+  <div class="agent-demo-head"><span class="tag violet">Agent Manager canvas</span><span class="note">Illustration of the in-app Mission Control canvas</span></div>
+  <div class="agent-demo-grid">
+    <div class="agent-demo-node running"><div class="row"><span class="dot"></span><b>Harden APK pipeline</b><span class="tag">agent</span></div><p>Running release checks, signing config and Gradle tasks&hellip;</p><div class="agent-demo-foot"><span>running</span><span>7 tools</span><span>worktree agent/harden-apk</span></div></div>
+    <div class="agent-demo-node done"><div class="row"><span class="dot"></span><b>Review vault crypto</b><span class="tag">aedi</span></div><p>Verified AES-256-GCM nonce discipline and chain hash tests.</p><div class="agent-demo-foot"><span>completed</span><span>4 tools</span><span>2m ago</span></div></div>
+    <div class="agent-demo-node running"><div class="row"><span class="dot"></span><b>Index folder memory</b><span class="tag">answer</span></div><p>Reading <code>.ionity.ai</code> entries and refreshing RAG vectors...</p><div class="agent-demo-foot"><span>running</span><span>3 tools</span><span>main tree</span></div></div>
+  </div>
+  <div class="agent-demo-foot" style="margin-top:8px">Main AI plans &rarr; Agent Manager fans out &rarr; Artifacts return for review &rarr; approve, comment or export.</div>
+</div>
+<h2>1 &middot; Agent Manager canvas</h2>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Parallel agents on one canvas</h3><ul><li>Every background mission appears as a live card: status dot, mode (AGENT / AEDI / ANSWER), latest output line, tool count and worktree branch.</li><li>Select a card to watch its live stream, tool chips and output, or continue the work in the shared chat thread.</li><li>Optional <b>Git worktree isolation</b> gives an agent its own branch so parallel edits cannot collide with your working tree.</li><li>Modes: Agent (full workspace tools), AEDi (agentic runtime with sub-agents) and Answer (Main AI orchestration).</li></ul></div>
+<div class="card"><h3 style="margin-top:0">Source proof</h3><div class="table-scroll"><table><tbody><tr><td>Canvas UI</td><td><code>src/components/MissionControl.tsx</code></td></tr><tr><td>Mission runner</td><td><code>src-tauri/src/missions.rs</code></td></tr><tr><td>Worktree isolation</td><td><code>src-tauri/src/gitops.rs</code></td></tr><tr><td>Built-in sub-agents</td><td><code>src-tauri/src/aedi.rs</code></td></tr></tbody></table></div><p class="note">Open <b>Missions</b> in the desktop app sidebar to use it. Background missions require a model route; in no-network mode only local runtimes are allowed.</p></div></div>
+<h2>2 &middot; Artifacts viewer and export</h2>
+<div class="table-scroll"><table><thead><tr><th>Artifact</th><th>What is reviewed</th><th>Evidence attached</th><th>Export</th></tr></thead><tbody>
+<tr><td>Implementation plan</td><td>Line-by-line plan with inline comments</td><td>Referenced files and read tools</td><td>Markdown / HTML</td></tr>
+<tr><td>Task list</td><td>Tickable tasks and review comments</td><td>Tool activity</td><td>Markdown / HTML</td></tr>
+<tr><td>Walkthrough &amp; changes</td><td>Diff-style walkthrough of edits</td><td>Edited file paths with status</td><td>Markdown / HTML</td></tr>
+<tr><td>Test report</td><td>Test/build results and failures</td><td>Commands with output previews</td><td>Markdown / HTML</td></tr>
+<tr><td>Screenshots &amp; recordings</td><td>Captured media paths from browser/capture tools</td><td>Attachment list in the artifact</td><td>Markdown / HTML</td></tr>
+</tbody></table></div>
+<div class="card"><p class="note" style="margin:0">Open <b>Review Artifact</b> on a structured reply in Chat. Exports are generated locally in the app: Markdown carries content, evidence and comments; HTML is a standalone, self-contained report. Nothing is uploaded.</p></div>
+<h2>3 &middot; Diff review and approval gates</h2>
+<div class="grid-3">
+<div class="card"><span class="tag green">Desktop editor</span><h3>Accept / Reject proposal</h3><p class="note">Inline AI edits (Ctrl+I) and completions render a red/green diff proposal and are never applied until you press <b>Accept edit</b> or <b>Tab</b>. Reject leaves the file untouched. Ctrl+S still saves explicitly.</p></div>
+<div class="card"><span class="tag violet">Artifact reviewer</span><h3>Reviewed gate</h3><p class="note">Approve &amp; Execute / Approve &amp; Verify is disabled until you tick <b>I reviewed this artifact</b>. Inline comments can be sent back to the Agent as review feedback before approval.</p></div>
+<div class="card"><span class="tag">VS Code</span><h3>Native diff + Apply modal</h3><p class="note"><b>Propose Patch for Selection</b> opens VS Code's native diff between your selection and the proposed replacement, then asks Apply or Reject. A changed selection requires a second confirmation; nothing is written without Apply.</p></div>
+</div>
+<h2>4 &middot; Tab autocomplete (FIM) with local models + LSP</h2>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Local fill-in-the-middle</h3><ul><li><b>VS Code extension:</b> inline completion provider shows ghost text accepted with <b>Tab</b>. It calls a local model only: Ollama <code>/api/generate</code> with <code>suffix</code>, or an OpenAI-compatible local <code>/v1/completions</code> (LM Studio, llama.cpp, vLLM, Jan). Non-local endpoints are refused.</li><li><b>Settings:</b> <code>ionityFusion.fimModel</code> (e.g. <code>qwen2.5-coder:1.5b</code>), <code>fimEndpoint</code>, <code>fimStyle</code>, <code>fimEnabled</code>.</li><li><b>Desktop editor:</b> when the assigned model is a local runtime, <b>Complete (FIM)</b> (Ctrl+Space / Alt+Space) calls the local FIM endpoint first and shows an Accept/Reject diff proposal.</li></ul></div>
+<div class="card"><h3 style="margin-top:0">LSP diagnostics</h3><ul><li>In VS Code, your installed language extensions (TypeScript, Pylance, rust-analyzer, &hellip;) provide full LSP; the Fusion extension adds a <b>Fusion LSP</b> status-bar counter and <b>Show Language Diagnostics (LSP)</b> command that prints errors/warnings with line and source.</li><li>Clean local completion pipeline: <code>fusion serve</code> exposes <code>POST /v1/fim</code> for local-only FIM and refuses remote hosts with HTTP 400.</li><li>The desktop CodeMirror editor includes language packs for JS/TS, Rust, Python, HTML/CSS, JSON and Markdown with inline AI and FIM.</li></ul></div></div>
+<h2>5 &middot; CDP browser-agent verify loop</h2>
+<pre><code>fusion verify --url https://ai.ionity.co.za/ \
+  --actions '[{"kind":"click","selector":"#getFusionBtn"},{"kind":"waitFor","selector":"#getFusionMenu.open"}]' \
+  --expect "AI UNCAPPED usage in AEDi framework" --expect-selector "#getFusionMenu.open" \
+  --screenshot proof.png --json</code></pre>
+<p class="note">Launches headless Edge/Chrome with a loopback DevTools endpoint, drives actions over the Chrome DevTools Protocol (click, fill, press, wait, waitFor, eval, screenshot), records console and network errors, checks text/selector assertions and exits non-zero on failure. The in-app browser subagent captures the same proof telemetry and screenshots for interactive work.</p>
+<h2>6 &middot; VS Code extension (first) and JetBrains (next)</h2>
+<div class="card"><p class="note" style="margin-top:0"><b>Install:</b> download <code>ionity-fusion-1.0.0.vsix</code> from <a href="/download">Download</a>, then in VS Code choose <b>Extensions &rarr; &hellip; &rarr; Install from VSIX</b>. The VSIX bundles the CLI entry and falls back to a running <code>fusion serve</code>.</p><ul><li><b>Open Agent Panel</b> - Main AI chat with an Agent (edit + verify) switch and model override.</li><li><b>Run Prompt</b>, <b>Explain Selection</b>, <b>Propose Patch for Selection (Diff Review)</b>.</li><li><b>Verify Page (CDP Browser Loop)</b>, <b>Show Language Diagnostics (LSP)</b>, <b>Check Local Server Health</b>.</li><li><b>Tab autocomplete (FIM)</b> - ghost text from a local code model, accepted with Tab.</li></ul><p class="note">JetBrains plugin is planned next on the same <code>fusion serve</code> API and diff-approval flow - not shipped yet, and not claimed here.</p></div>
+<div class="card"><a class="btn btn-primary" href="/cli">CLI &amp; SDK reference</a> <a class="btn btn-ghost" href="/download">Download VSIX &amp; desktop builds</a> <a class="btn btn-ghost" href="/trust">No-network mode &amp; egress</a></div><details><summary>Can agents edit files without approval?</summary><p>In the desktop editor, AI inline edits and FIM completions are diff proposals and require Accept (or Tab). Agent tool runs follow your permission mode (Strict / Balanced / Speedy); background missions with a worktree are isolated on their own branch. In VS Code, Propose Patch always requires the explicit Apply action.</p></details><details><summary>Does Tab autocomplete send code to the cloud?</summary><p>No. The FIM provider only talks to local runtimes (Ollama or localhost OpenAI-compatible endpoints) and refuses non-local hosts. If no local FIM model is configured, no request is made.</p></details><details><summary>Are screenshots and recordings stored in artifacts?</summary><p>Screenshots and screen recordings captured by browser/capture tools are referenced by local path in the artifact evidence and export; artifacts never upload media. The in-app Canvas previews local files.</p></details></div></main>
+<footer><div class="wrap foot">
+  <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
+  <span><a href="/">Home</a> · <a href="mailto:ai@ionity.today">ai@ionity.today</a> · <a href="tel:+27646999877">+27 646 999 877</a> · <a href="/download">Download</a> &middot; <a href="/cli">CLI &amp; SDK</a> · <a href="/trust">Trust</a></span>
+</div></footer>
+</body>
+</html>

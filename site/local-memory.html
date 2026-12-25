@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Local folder memory & RAG — Ionity Fusion</title>
+<meta name="description" content="Local folder memory and RAG in Ionity Fusion: append-only .ionity.ai notes, nested AI Nest vectors, hybrid retrieval, remember/notify in chat, and configurable AI file storage outside user folders." />
+<meta name="author" content="Ionity Global (Pty) Ltd" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="geo.region" content="ZA-GT" />
+<meta name="theme-color" content="#1565c0" />
+<link rel="canonical" href="https://ai.ionity.co.za/local-memory" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
+<link rel="alternate" type="text/plain" title="LLMs guide" href="llms.txt" />
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<meta property="og:title" content="Local folder memory & RAG — Ionity Fusion" />
+<meta property="og:description" content="Local folder memory and RAG in Ionity Fusion: append-only .ionity.ai notes, nested AI Nest vectors, hybrid retrieval, remember/notify in chat, and configurable AI file storage outside user folders." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://ai.ionity.co.za/local-memory" />
+<meta property="og:image" content="https://ai.ionity.co.za/assets/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<style>
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--blue:#1565c0;--blue-dark:#0d47a1;--cyan:#00a8e8;--navy:#0b1b33;--ink:#13233b;--ink-2:#3c4f6b;--muted:#64748b;--line:#e2e9f3;--line-2:#cfdbeb;--soft:#f6f9fd;--soft-2:#eef4fc;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;background-image:radial-gradient(760px 340px at 50% -90px,rgba(21,101,192,.10),transparent 70%),radial-gradient(520px 280px at 90% 4%,rgba(0,168,232,.07),transparent 70%),radial-gradient(rgba(21,101,192,.055) 1px,transparent 1px);background-size:auto,auto,22px 22px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.82) 55%,rgba(255,255,255,.94))}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px}
+header.site{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.84);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap;padding:8px 0}
+.brand{display:inline-flex;align-items:center;gap:8px}.brand img{height:20px;width:auto;display:block}
+.links{display:flex;align-items:center;gap:16px;margin-left:auto;flex-wrap:wrap;font-size:13px;font-weight:600}
+.links a{color:var(--ink-2)}.links a:hover{color:var(--blue);text-decoration:none}.links a.active{color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:10px;font-weight:650;font-size:13px;line-height:1.2;border:1px solid transparent;transition:transform .12s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);text-decoration:none}.btn-primary{background:linear-gradient(120deg,#1565c0,#1976d2 55%,#00a8e8);color:#fff!important;box-shadow:0 10px 22px -12px rgba(21,101,192,.7)}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line-2)}.btn-soft{background:var(--soft-2);color:var(--blue-dark);border-color:#d6e4f7}
+main{padding:44px 0 20px}
+.kicker{font-size:10.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;font-weight:830;color:var(--navy)}
+h2{font-size:clamp(21px,2.6vw,28px);letter-spacing:-.025em;line-height:1.2;margin:34px 0 12px;color:var(--navy);font-weight:790}
+h3{font-size:15px;margin:20px 0 6px;color:var(--navy)}
+.lead{font-size:15.5px;color:var(--ink-2);max-width:760px;margin:0 0 18px}
+.note{font-size:12px;color:var(--muted)}
+.card{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:14px;padding:18px 19px;margin:14px 0;box-shadow:0 10px 28px -22px rgba(15,50,100,.35)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid #d5e3f6;background:#f1f7ff;color:#0d4e9c;white-space:nowrap}
+.tag.green{border-color:#c4e8d7;background:#edf9f3;color:#0c6f4d}.tag.amber{border-color:#fde3b0;background:#fff8eb;color:#92400e}.tag.red{border-color:#f7c8c3;background:#fef2f2;color:#991b1b}.tag.violet{border-color:#dcd3fb;background:#f4f0ff;color:#5332c9}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;background:var(--soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:#fff;margin:14px 0}td code,code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere;word-break:break-all}
+pre{background:#071127;color:#dbe7f8;border-radius:11px;padding:14px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.55;border:1px solid #1e293b}
+pre code{background:transparent;border:0;color:inherit;padding:0;font-size:inherit}
+details{border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px 14px;margin:9px 0}details[open]{border-color:#b9d3f2;box-shadow:0 10px 26px -22px rgba(15,50,100,.35)}
+summary{cursor:pointer;font-weight:680;color:var(--navy);font-size:14px}details p{margin:8px 0 0;color:var(--ink-2);font-size:13.5px}
+ul{padding-left:20px;margin:8px 0;color:var(--ink-2);font-size:13.5px}li{margin:4px 0}
+.hash{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;word-break:break-all;margin-top:5px}
+.dl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ref{font-size:11.5px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;background:rgba(255,255,255,.8);font-size:12px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}.foot a{color:var(--ink-2)}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media(max-width:720px){.grid,.grid-3,.dl-row{grid-template-columns:1fr}.links{gap:10px;font-size:12px}main{padding-top:28px}.wrap{padding:0 16px}header.site{position:static}.nav{gap:10px;padding:10px 0}}
+.agent-demo{border:1px solid #d7e3f5;border-radius:16px;padding:14px 15px;margin:16px 0;background:linear-gradient(135deg,rgba(21,101,192,.055),rgba(0,168,232,.035)),rgba(255,255,255,.86);box-shadow:0 18px 44px -30px rgba(15,50,100,.45)}
+.agent-demo-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.agent-demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.agent-demo-node{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fff;box-shadow:0 8px 22px -18px rgba(15,50,100,.35)}
+.agent-demo-node .row{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.agent-demo-node .dot{width:8px;height:8px;border-radius:99px;background:#94a3b8;flex:none}
+.agent-demo-node.running .dot{background:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.agent-demo-node.done .dot{background:#0c9b6e;box-shadow:0 0 0 3px rgba(12,155,110,.16)}
+.agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
+.agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+@media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}, {"@type": "HowTo", "name": "Save a memory in Ionity Fusion", "step": [{"@type": "HowToStep", "text": "Open Ionity Fusion Chat."}, {"@type": "HowToStep", "text": "Type remember this: followed by the fact you want stored."}, {"@type": "HowToStep", "text": "Fusion saves the memory in the encrypted vault and .ionity.ai folder note."}, {"@type": "HowToStep", "text": "Ask about the fact later — AEDi retrieves it via RAG and folder memory."}]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is .ionity.ai folder memory?", "acceptedAnswer": {"@type": "Answer", "text": ".ionity.ai is an append-only, hash-chained note written inside each project folder. It records events, edits, decisions and timestamps so AEDi and the Agent can recall what happened in that folder."}}, {"@type": "Question", "name": "What is the AI Nest?", "acceptedAnswer": {"@type": "Answer", "text": "The AI Nest is the nested AI side under .Ionity Fusion/AEDi/<device>/<workspace>/ containing rag, vectors, ml, datasets, relations, telemetry, presets, documents and snapshots. The human side stays your structured project folders."}}, {"@type": "Question", "name": "Can I choose where AI files live?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Settings → AI Nest & training lets you change the nest location, toggle NEST on/off and choose whether de-identified ML examples may be shared. The default is next to your workspace under .Ionity Fusion/AEDi."}}, {"@type": "Question", "name": "How do I add memories from chat?", "acceptedAnswer": {"@type": "Answer", "text": "Type remember this or remember: followed by the fact, or save this to a file notes/plan.md. Fusion stores the memory in the encrypted vault and links it in the folder note. Notify/remind creates a scheduled task."}}, {"@type": "Question", "name": "Does RAG slow the AI down?", "acceptedAnswer": {"@type": "Answer", "text": "No. Retrieval is local hybrid vector + keyword search over indexed chunks and memories, and Neumathway planning is deterministic in-memory work that adds no model round-trip."}}, {"@type": "Question", "name": "How do extensions get indexed?", "acceptedAnswer": {"@type": "Answer", "text": "When an agent touches a folder or creates a file, Fusion writes .ionity.ai and AEDi/INDEX.json in touched folders and refreshes the index; streaming and previews handle HTML, archives, APK and more."}}]}]}</script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
+    <nav class="links" aria-label="Product pages">
+      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli">CLI & SDK</a><a href="/changelog">Changelog</a>
+      <a class="btn btn-primary" href="/pricing">Get Fusion</a>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap">
+<div class="kicker">Feature · Local memory &amp; RAG</div><h1>Local folder memory, RAG and a nested AI side</h1><p class="lead">Every folder Ionity Fusion works in becomes recallable. An append-only, hash-chained <code>.ionity.ai</code> note records what happened where, while a nested AI side stores RAG vectors, ML state and relations — local, inspectable and portable with your project.</p>
+<div class="grid"><div class="card"><h3 style="margin-top:0">Human side · structured</h3><p class="note">Your normal folders and files stay exactly as you organised them. Fusion adds context without rearranging your work.</p></div>
+<div class="card"><h3 style="margin-top:0">AI side · nested <code>AEDi/</code></h3><p class="note">Default <code>.Ionity Fusion/AEDi/&lt;device&gt;/&lt;workspace&gt;/</code> with layers: <code>rag</code>, <code>vectors</code>, <code>ml</code>, <code>datasets</code>, <code>relations</code>, <code>telemetry</code>, <code>presets</code>, <code>documents</code>, <code>snapshots</code>. Change the location in Settings → AI Nest &amp; training.</p></div></div>
+<h2>How it works</h2>
+<ul><li><b>Index</b> — files are chunked and embedded locally (offline concept vectors or Ollama embeddings).</li><li><b>Retrieve</b> — hybrid vector cosine + keyword coverage with memory boost, citing exact files and lines.</li><li><b>Remember</b> — append-only folder note + encrypted vault memory; typing <code>remember this: …</code> saves exact words and context.</li><li><b>Relate</b> — Neumathway GAT-lite attention and folder relations connect memories, files and tools.</li></ul>
+<h2>Memory questions</h2><details><summary>What is .ionity.ai folder memory?</summary><p>.ionity.ai is an append-only, hash-chained note written inside each project folder. It records events, edits, decisions and timestamps so AEDi and the Agent can recall what happened in that folder.</p></details><details><summary>What is the AI Nest?</summary><p>The AI Nest is the nested AI side under .Ionity Fusion/AEDi/<device>/<workspace>/ containing rag, vectors, ml, datasets, relations, telemetry, presets, documents and snapshots. The human side stays your structured project folders.</p></details><details><summary>Can I choose where AI files live?</summary><p>Yes. Settings → AI Nest &amp; training lets you change the nest location, toggle NEST on/off and choose whether de-identified ML examples may be shared. The default is next to your workspace under .Ionity Fusion/AEDi.</p></details><details><summary>How do I add memories from chat?</summary><p>Type remember this or remember: followed by the fact, or save this to a file notes/plan.md. Fusion stores the memory in the encrypted vault and links it in the folder note. Notify/remind creates a scheduled task.</p></details><details><summary>Does RAG slow the AI down?</summary><p>No. Retrieval is local hybrid vector + keyword search over indexed chunks and memories, and Neumathway planning is deterministic in-memory work that adds no model round-trip.</p></details><details><summary>How do extensions get indexed?</summary><p>When an agent touches a folder or creates a file, Fusion writes .ionity.ai and AEDi/INDEX.json in touched folders and refreshes the index; streaming and previews handle HTML, archives, APK and more.</p></details><div class="card"><a class="btn btn-primary" href="/download">Download Fusion</a> <a class="btn btn-ghost" href="/trust">Trust &amp; data flow</a></div></div></main>
+<footer><div class="wrap foot">
+  <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
+  <span><a href="/">Home</a> · <a href="mailto:ai@ionity.today">ai@ionity.today</a> · <a href="tel:+27646999877">+27 646 999 877</a> · <a href="/download">Download</a> &middot; <a href="/cli">CLI &amp; SDK</a> · <a href="/trust">Trust</a></span>
+</div></footer>
+</body>
+</html>

@@ -1,0 +1,87 @@
+{
+  "name": "Ionity Fusion - Neumathway Agent",
+  "description": "Ionity Fusion by Ionity Global (Pty) Ltd: a local-first agentic coding and development workspace with a deterministic Neumathway neuro-symbolic planner. Use /api/neumathway/plan for intent routing, GAT-lite graph attention and POPIA de-identification previews. The desktop app, fusion CLI, VS Code extension and local fusion serve API share the same engine.",
+  "url": "https://ai.ionity.co.za/",
+  "provider": {
+    "organization": "Ionity Global (Pty) Ltd",
+    "url": "https://www.ionity.co.za",
+    "email": "ai@ionity.today"
+  },
+  "version": "1.0.0",
+  "protocolVersion": "0.3.0",
+  "documentationUrl": "https://ai.ionity.co.za/llms-full.txt",
+  "iconUrl": "https://ai.ionity.co.za/assets/icon-512.png",
+  "capabilities": {
+    "streaming": false,
+    "pushNotifications": false,
+    "stateTransitionHistory": false
+  },
+  "defaultInputModes": [
+    "text/plain",
+    "application/json"
+  ],
+  "defaultOutputModes": [
+    "application/json",
+    "text/plain"
+  ],
+  "skills": [
+    {
+      "id": "neumathway-plan",
+      "name": "Neumathway deterministic plan",
+      "description": "Map a request to symbolic intent routes, policy guardrails and GAT-lite graph attention over supplied nodes/relations, with a de-identified preview.",
+      "tags": [
+        "agentic",
+        "rag",
+        "mcp",
+        "planning",
+        "popia",
+        "deterministic"
+      ],
+      "examples": [
+        "build a RAG search over my folder and zip the docs",
+        "inspect a PE binary for malware indicators and zip the findings"
+      ],
+      "inputModes": [
+        "application/json"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "endpoint": "https://ai.ionity.co.za/api/neumathway/plan"
+    },
+    {
+      "id": "neumathway-health",
+      "name": "Neumathway health",
+      "description": "Returns engine metadata and symbolic rule identifiers.",
+      "tags": [
+        "health",
+        "discovery"
+      ],
+      "inputModes": [
+        "text/plain"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "endpoint": "https://ai.ionity.co.za/api/neumathway/health"
+    }
+  ],
+  "endpoints": {
+    "plan": "https://ai.ionity.co.za/api/neumathway/plan",
+    "health": "https://ai.ionity.co.za/api/neumathway/health",
+    "mcpHub": "https://mcp.ionity.co.za/",
+    "mcpRegistryManifest": "https://ai.ionity.co.za/server.json",
+    "llmsFull": "https://ai.ionity.co.za/llms-full.txt",
+    "cliDocs": "https://ai.ionity.co.za/cli.html"
+  },
+  "contact": {
+    "email": "ai@ionity.today",
+    "phone": "+27646999877",
+    "url": "https://www.ionity.co.za",
+    "security": "https://ai.ionity.co.za/.well-known/security.txt"
+  },
+  "security": {
+    "pgpKey": "https://ai.ionity.co.za/assets/ionity-security-pgp.asc",
+    "fingerprint": "71D154DB203EABE715579A2EAE8092DC78326CBA"
+  }
+}

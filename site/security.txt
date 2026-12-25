@@ -1,0 +1,11 @@
+Contact: mailto:ai@ionity.today
+Contact: tel:+27-646-999-877
+Expires: 2027-12-31T23:59:59.000Z
+Preferred-Languages: en
+Canonical: https://ai.ionity.co.za/.well-known/security.txt
+Policy: https://ai.ionity.co.za/trust.html
+Encryption: https://ai.ionity.co.za/assets/ionity-security-pgp.asc
+Acknowledgments: https://ai.ionity.co.za/changelog.html
+# Ionity Global (Pty) Ltd - Ionity Fusion security reports go to ai@ionity.today.
+# PGP key fingerprint: 71D1 54DB 203E ABE7 1557 9A2E AE80 92DC 7832 6CBA
+# Public key: https://ai.ionity.co.za/assets/ionity-security-pgp.asc (private key is held offline by Ionity, never in this repository).

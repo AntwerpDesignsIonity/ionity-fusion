@@ -49,6 +49,22 @@ mechanism: losing the passphrase makes the vault unrecoverable.
 
 There is **no Ionity telemetry endpoint** and no analytics SDK in the app.
 
+### No-network mode (opt-in, backend-enforced)
+
+Settings → Vault & privacy → **No-network mode** (default OFF, `settings.no_network_mode`). When ON:
+
+- `send_chat` rejects non-local model routes before persisting the user message; `opencode::run_chat_streaming`, `run_chat`, `run_model_prompt`, `run_agent`, `providers::chat_with_resolved` and `missions::mission_spawn` enforce the same gate. Local routes are Ollama, LM Studio, llama.cpp, vLLM, Jan, `auth_kind = "local"`, or a localhost base URL; OpenCode accounts and cloud API keys are refused.
+- `update_preferences` clears and then refuses re-enabling `share_ml_telemetry`, `auto_connect_mcp`, `geo_consent` and `autopilot` while no-network mode is ON.
+- Folder memory, local RAG/vectors, vault, AI Nest local writes, editor, terminal, Scope, Dropzone and Neumathway planning keep working.
+- This is an application-level guard, not a firewall. For a hard guarantee block outbound traffic for `ionity-fusion.exe` at the OS firewall and use local model runtimes only; full steps are on `https://ai.ionity.co.za/trust.html`.
+- In the CLI, `fusion run --local` uses the deterministic offline workspace analyst, `fusion plan` is local unless `--remote` is passed, and `POST /v1/fim` only accepts local endpoints (non-local hosts return HTTP 400).
+
+### Security contact & PGP
+
+- RFC 9116 metadata: `https://ai.ionity.co.za/.well-known/security.txt` (mirrored at `/security.txt`); detached signature at `/.well-known/security.txt.asc`.
+- Contact: `ai@ionity.today`; PGP public key: `https://ai.ionity.co.za/assets/ionity-security-pgp.asc`; fingerprint `71D154DB203EABE715579A2EAE8092DC78326CBA`.
+- The private key and passphrase are kept **outside the repository** (in `../.secrets/security-pgp/` on the build workstation). Never commit them; move them to an offline vault/password manager.
+
 ## Agentic update (providers, AEDi, Ionity Index)
 
 - **Provider credentials** (Anthropic, Google Gemini, OpenAI-compatible, etc.) live only in the encrypted vault.

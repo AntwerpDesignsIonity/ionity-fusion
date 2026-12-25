@@ -1,0 +1,28 @@
+{
+  "name": "@ionity/fusion-cli",
+  "version": "1.0.0",
+  "description": "Ionity Fusion CLI - headless agent runs, deterministic Neumathway plans, local HTTP/WS server and CDP browser verification.",
+  "type": "module",
+  "bin": {
+    "fusion": "./bin/fusion.mjs"
+  },
+  "main": "./lib/index.mjs",
+  "exports": {
+    ".": "./lib/index.mjs"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "license": "MIT",
+  "author": "Ionity Global (Pty) Ltd",
+  "homepage": "https://ai.ionity.co.za/cli.html",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/AntwerpDesignsIonity/ionity-fusion.git",
+    "directory": "cli"
+  },
+  "scripts": {
+    "start": "node bin/fusion.mjs --help",
+    "test": "node ../qa/cli-test.mjs"
+  }
+}

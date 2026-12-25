@@ -1,4 +1,10 @@
 User-agent: *
 Allow: /
 
+# LLM + agent discovery
+# llms.txt: https://ai.ionity.co.za/llms.txt
+# llms-full.txt: https://ai.ionity.co.za/llms-full.txt
+# agent card: https://ai.ionity.co.za/.well-known/agent.json
+# MCP server manifest: https://ai.ionity.co.za/server.json
+
 Sitemap: https://ai.ionity.co.za/sitemap.xml
