@@ -46,7 +46,7 @@ flate2 = "1.0"
 tar = "0.4"
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.59", features = ["Win32_Security_Cryptography", "Win32_System_Memory", "Win32_Foundation"] }
+windows-sys = { version = "0.101", features = ["Win32_Security_Cryptography", "Win32_System_Memory", "Win32_Foundation"] }
 
 [profile.release]
 panic = "abort"
