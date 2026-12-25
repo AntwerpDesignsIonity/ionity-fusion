@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactElement } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
-import { FolderOpen, FileText, LogOut, Minus, Moon, PanelLeftClose, Square, Sun, X } from "lucide-react";
+import { Crosshair, FolderOpen, FileText, LogOut, Minus, Moon, PanelLeftClose, Square, Sun, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, TreeEntry, ViewId } from "../lib/types";
 import { cls, truncate, workspaceLabel } from "../lib/format";
@@ -118,6 +118,7 @@ const PRIMARY_NAV: NavDef[] = [
   { id: "workspace", label: "Folders & stats", icon: (p) => <IonWorkspace {...p} /> },
   { id: "aedi", label: "AEDi", icon: (p) => <IonAedi {...p} /> },
   { id: "connectors", label: "Connections", icon: (p) => <IonConnections {...p} /> },
+  { id: "scope", label: "Scope", icon: (p) => <Crosshair size={p.size ?? 16} /> },
   { id: "sandbox", label: "Sandbox", icon: (p) => <IonSandbox {...p} /> },
   { id: "settings", label: "Settings", icon: (p) => <IonSettings {...p} /> },
 ];

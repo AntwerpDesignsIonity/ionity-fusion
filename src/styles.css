@@ -3800,7 +3800,50 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 }
 .start-gate-nameinput::placeholder { color: #98a2b3; }
 .start-gate-nameinput:focus { border-color: #8b7cf6; box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.12); }
-.start-gate-namego { height: 46px; border-radius: 14px; padding: 0 20px; font-size: 13.5px; }
+.start-gate-namego {
+  position: relative;
+  overflow: hidden;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 46px;
+  border-radius: 999px;
+  padding: 0 24px;
+  font-size: 13.8px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  background: linear-gradient(125deg, #2563eb 0%, #6366f1 48%, #06b6d4 100%) !important;
+  box-shadow:
+    0 14px 28px -10px rgba(37, 99, 235, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.22) inset;
+  transition: transform 0.16s ease, box-shadow 0.2s ease, filter 0.16s ease;
+}
+.start-gate-namego::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(115deg, transparent 28%, rgba(255, 255, 255, 0.55) 48%, transparent 66%);
+  transform: translateX(-140%);
+  animation: landingGlare 4.2s ease-in-out infinite;
+  pointer-events: none;
+}
+.start-gate-namego:hover:not(:disabled) {
+  transform: translateY(-1.5px) scale(1.02);
+  filter: brightness(1.06);
+  box-shadow:
+    0 18px 34px -10px rgba(6, 182, 212, 0.75),
+    0 0 0 1px rgba(255, 255, 255, 0.38) inset;
+}
+.start-gate-namego .sg-arrow {
+  display: inline-block;
+  transition: transform 0.16s ease;
+}
+.start-gate-namego:hover:not(:disabled) .sg-arrow {
+  transform: translateX(3px);
+}
 .start-gate-profiles { display: flex; flex-direction: column; align-items: center; gap: 7px; margin-top: 16px; }
 .start-gate-profiles-label { font-size: 10px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase; color: #98a2b3; }
 .start-gate-profile-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
@@ -5093,3 +5136,51 @@ button.tool-chip.link:hover { border-color: color-mix(in srgb, var(--brand) 35%,
 }
 .drop-overlay-card b { font-size: 15px; font-weight: 720; }
 .drop-overlay-card span { font-size: 12px; color: rgba(226, 232, 240, 0.85); }
+
+/* Scope forensic analyzer visuals (entropy sparkline, section table, hex dump) */
+.scope-spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 76px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.scope-bar {
+  flex: 1;
+  min-width: 3px;
+  border-radius: 3px 3px 1px 1px;
+  background: linear-gradient(180deg, #38bdf8 0%, #3b82f6 55%, #6366f1 100%);
+  transition: opacity 0.12s ease;
+}
+.scope-bar.hot {
+  background: linear-gradient(180deg, #f87171 0%, #f59e0b 100%);
+}
+.scope-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+.scope-table th {
+  text-align: left;
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.scope-table td { padding: 6px 8px; border-bottom: 1px solid color-mix(in srgb, var(--line) 55%, transparent); }
+.scope-hex {
+  font-family: var(--mono);
+  font-size: 11.5px;
+  line-height: 1.55;
+  max-height: 460px;
+  overflow: auto;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+}
+.scope-hex-row { display: grid; grid-template-columns: 92px 1fr 145px; gap: 14px; white-space: pre; }
+.sh-off { color: var(--brand); }
+.sh-bytes { color: var(--ink-2); }
+.sh-asc { color: var(--muted); }

@@ -327,7 +327,8 @@ export function StartGate({
                 disabled={busy || opening}
               />
               <button type="submit" className="start-gate-save start-gate-namego" disabled={busy || opening || !name.trim()}>
-                Continue
+                <span>Continue</span>
+                <span className="sg-arrow" aria-hidden="true">→</span>
               </button>
             </form>
             {nameError ? <div className="start-gate-error" role="alert"><span>{nameError}</span></div> : null}

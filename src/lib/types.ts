@@ -10,7 +10,8 @@ export type ViewId =
   | "settings"
   | "aedi"
   | "browser"
-  | "sandbox";
+  | "sandbox"
+  | "scope";
 
 export interface GeoInfo {
   status: string;
@@ -731,6 +732,92 @@ export interface PathGrant {
   path: string;
   mode: "read" | "write" | string;
   added_at: string;
+}
+
+export interface ScopeSection {
+  name: string;
+  virtual_address: string;
+  virtual_size: number;
+  raw_offset: string;
+  raw_size: number;
+  entropy: number;
+  flags: string;
+  rwx: boolean;
+}
+
+export interface ScopeMitigation {
+  name: string;
+  enabled: boolean;
+  detail: string;
+}
+
+export interface ScopeFinding {
+  category: string;
+  severity: "high" | "medium" | "low" | "info" | string;
+  title: string;
+  detail: string;
+  matches: string[];
+}
+
+export interface ScopeIoc {
+  kind: string;
+  value: string;
+}
+
+export interface ScopeHexLine {
+  offset: string;
+  hex: string;
+  ascii: string;
+}
+
+export interface ScopeAnalysis {
+  path: string;
+  name: string;
+  size: number;
+  scanned_bytes: number;
+  sha256: string;
+  format: string;
+  arch: string | null;
+  subsystem: string | null;
+  entropy: number;
+  entropy_profile: number[];
+  risk_score: number;
+  risk_level: string;
+  sections: ScopeSection[];
+  mitigations: ScopeMitigation[];
+  crypto_constants: string[];
+  findings: ScopeFinding[];
+  iocs: ScopeIoc[];
+  strings_total: number;
+  strings_sample: string[];
+  imports: string[];
+  hex_preview: ScopeHexLine[];
+  report_markdown: string;
+  analyzed_at: string;
+}
+
+export interface ScopeDiff {
+  path_a: string;
+  path_b: string;
+  name_a: string;
+  name_b: string;
+  identical: boolean;
+  size_a: number;
+  size_b: number;
+  size_delta: number;
+  sha256_a: string;
+  sha256_b: string;
+  format_a: string;
+  format_b: string;
+  entropy_a: number;
+  entropy_b: number;
+  entropy_delta: number;
+  first_diff_offset: number | null;
+  changed_percent: number;
+  added_iocs: string[];
+  removed_iocs: string[];
+  added_strings: string[];
+  removed_strings: string[];
 }
 
 export interface PathWeight {

@@ -296,6 +296,14 @@ pub fn catalog() -> Vec<McpTemplate> {
             website: "https://index.ionity.co.za".into(),
             badge: "Official".into(),
         },
+        oauth_remote(
+            "scope-remote",
+            "Scope (official remote)",
+            "Ionity",
+            "https://scope.ionity.co.za/mcp",
+            "Connect your signed-in Scope forensic software analysis workbench (firmware, malware, blueprints and binary reports) via official MCP.",
+            "https://scope.ionity.co.za",
+        ),
         McpTemplate {
             id: "remote-mcp".into(),
             name: "Remote MCP link (URL + browser OAuth)".into(),
@@ -372,7 +380,7 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
                 "prompt=consent".into(),
             ]
         }
-        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "canva-remote" | "slack-remote" | "figma-remote" | "atlassian-remote" | "ionity-index" | "remote-mcp" => {
+        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "canva-remote" | "slack-remote" | "figma-remote" | "atlassian-remote" | "ionity-index" | "scope-remote" | "remote-mcp" => {
             let url = match template_id {
                 "github-remote" => "https://api.githubcopilot.com/mcp/".to_string(),
                 "notion-remote" => "https://mcp.notion.com/mcp".to_string(),
@@ -385,6 +393,7 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
                 "figma-remote" => "https://mcp.figma.com/mcp".to_string(),
                 "atlassian-remote" => "https://mcp.atlassian.com/v1/mcp".to_string(),
                 "ionity-index" => "https://index.ionity.co.za/mcp".to_string(),
+                "scope-remote" => "https://scope.ionity.co.za/mcp".to_string(),
                 _ => require("url")?,
             };
             if !url.starts_with("https://") && !(url.starts_with("http://") && (url.contains("127.0.0.1") || url.contains("localhost"))) {

@@ -18,6 +18,7 @@ import { Memory } from "./components/Memory";
 import { AediPage } from "./components/AediPage";
 import { ConnectionsHub } from "./components/Providers";
 import { SandboxPage } from "./components/SandboxPage";
+import { ScopePage } from "./components/ScopePage";
 import { SettingsHub } from "./components/SettingsPage";
 import { BrowserPage } from "./components/Browser";
 import { LegalModal, NoteViewer } from "./components/Modals";
@@ -470,6 +471,7 @@ export default function App() {
     if (view === "workspace") return dashboard?.workspace ? `Folders & stats · ${workspaceLabel(dashboard.workspace.name)}` : "Folders & stats";
     if (view === "chat") return dashboard?.workspace ? `Chat · ${workspaceLabel(dashboard.workspace.name)}` : "Chat with AEDi";
     if (view === "browser") return "In-app Browser";
+    if (view === "scope") return "Scope · Forensic Analysis";
     return viewAccent(view);
   }, [bootstrap, dashboard, view]);
 
@@ -678,6 +680,8 @@ export default function App() {
             <AediPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={navigate} onOpenFolder={() => void chooseFolder()} />
           ) : view === "connectors" ? (
             <ConnectionsHub bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} refreshTick={mcpTick} />
+          ) : view === "scope" ? (
+            <ScopePage dashboard={dashboard} onAsk={ask} />
           ) : view === "sandbox" ? (
             <SandboxPage bootstrap={bootstrap} dashboard={dashboard} onRefresh={refreshAll} onNavigate={(v) => navigate(v)} />
           ) : (

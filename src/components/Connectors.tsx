@@ -55,6 +55,7 @@ const LOGO_BY_TEMPLATE: Record<string, string> = {
   "sequential-thinking": "sequential-thinking",
   everything: "mcp-everything",
   "ionity-index": "ionity-index",
+  "scope-remote": "scope",
   "remote-mcp": "remote-mcp",
   github: "github",
   "github-remote": "github",

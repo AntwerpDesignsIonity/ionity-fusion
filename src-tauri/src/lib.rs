@@ -16,6 +16,7 @@ mod notes;
 mod opencode;
 mod providers;
 mod rag;
+mod scope;
 mod skills;
 mod state;
 mod util;
@@ -858,6 +859,48 @@ fn download_file_to(state: State<'_, AppState>, source_path: String, dest_path: 
         Ok(())
     });
     Ok(shown)
+}
+
+#[tauri::command]
+fn workspace_rename_entry(state: State<'_, AppState>, relative_path: String, new_relative_path: String) -> Result<String, String> {
+    let root = active_or_given(&state, None).unwrap_or_else(|_| state.download_dir());
+    let src = safe_join_inside(&root, &relative_path)?;
+    let dst = safe_join_inside(&root, &new_relative_path)?;
+    if !src.exists() {
+        return Err("Item does not exist.".into());
+    }
+    if dst.exists() {
+        return Err("A file or folder with that name already exists.".into());
+    }
+    if let Some(parent) = dst.parent() {
+        fs::create_dir_all(parent).map_err(|e| format!("Could not prepare target folder: {e}"))?;
+    }
+    fs::rename(&src, &dst).map_err(|e| format!("Could not rename item: {e}"))?;
+    let shown = util::display_path(&dst);
+    let _ = state.vault_write(|v, _| {
+        push_activity(v, "files", &format!("Renamed {} → {}", relative_path.trim(), new_relative_path.trim()), &shown, Some(&util::display_path(&root)), None);
+        Ok(())
+    });
+    Ok(shown)
+}
+
+#[tauri::command]
+fn workspace_delete_entry(state: State<'_, AppState>, relative_path: String) -> Result<(), String> {
+    let root = active_or_given(&state, None).unwrap_or_else(|_| state.download_dir());
+    let target = safe_join_inside(&root, &relative_path)?;
+    if !target.exists() {
+        return Err("Item does not exist.".into());
+    }
+    if target.is_dir() {
+        fs::remove_dir_all(&target).map_err(|e| format!("Could not delete folder: {e}"))?;
+    } else {
+        fs::remove_file(&target).map_err(|e| format!("Could not delete file: {e}"))?;
+    }
+    let _ = state.vault_write(|v, _| {
+        push_activity(v, "files", &format!("Deleted {}", relative_path.trim()), &util::display_path(&target), Some(&util::display_path(&root)), None);
+        Ok(())
+    });
+    Ok(())
 }
 
 #[tauri::command]
@@ -3285,7 +3328,12 @@ pub fn run() {
             workspace_create_folder,
             workspace_create_file,
             workspace_import_files,
+            workspace_rename_entry,
+            workspace_delete_entry,
             download_file_to,
+            scope::scope_analyze_file,
+            scope::scope_hex_slice,
+            scope::scope_diff_files,
             read_workspace_file,
             read_ionity_file,
             read_folder_note,

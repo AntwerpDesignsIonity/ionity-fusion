@@ -144,7 +144,12 @@ export const api = {
   workspaceCreateFolder: (relativePath: string) => call<string>("workspace_create_folder", { relativePath }),
   workspaceCreateFile: (relativePath: string, content: string) => call<string>("workspace_create_file", { relativePath, content }),
   workspaceImportFiles: (paths: string[], targetDir?: string | null) => call<string[]>("workspace_import_files", { paths, targetDir: targetDir ?? null }),
+  workspaceRenameEntry: (relativePath: string, newRelativePath: string) => call<string>("workspace_rename_entry", { relativePath, newRelativePath }),
+  workspaceDeleteEntry: (relativePath: string) => call<void>("workspace_delete_entry", { relativePath }),
   downloadFileTo: (sourcePath: string, destPath: string) => call<string>("download_file_to", { sourcePath, destPath }),
+  scopeAnalyzeFile: (path: string) => call<import("./types").ScopeAnalysis>("scope_analyze_file", { path }),
+  scopeHexSlice: (path: string, offset: number, length?: number) => call<import("./types").ScopeHexLine[]>("scope_hex_slice", { path, offset, length: length ?? 2048 }),
+  scopeDiffFiles: (pathA: string, pathB: string) => call<import("./types").ScopeDiff>("scope_diff_files", { pathA, pathB }),
   readWorkspaceFile: (relPath: string, path?: string | null) =>
     call<FilePreview>("read_workspace_file", { relPath, path: path ?? null }),
   readIonityFile: (path: string) => call<IonityFileView>("read_ionity_file", { path }),

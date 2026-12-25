@@ -11,10 +11,13 @@ import {
   Folder,
   FolderOpen,
   FolderPlus,
+  Pencil,
   RefreshCw,
+  Save,
   Search,
   ShieldCheck,
   Sparkles,
+  Trash2,
   Upload,
   X,
 } from "lucide-react";
@@ -68,6 +71,8 @@ export function Workspace({
   const [fsBusy, setFsBusy] = useState(false);
   const [dropActive, setDropActive] = useState(false);
   const [treeReload, setTreeReload] = useState(0);
+  const [editing, setEditing] = useState(false);
+  const [editDraft, setEditDraft] = useState("");
 
   const wsPath = workspace?.path ?? "";
   const wsKey = `${wsPath}|${workspace?.last_indexed ?? ""}|${workspace?.files_indexed ?? 0}|${workspace?.note?.total_entries ?? 0}|${treeReload}`;
@@ -162,6 +167,56 @@ export function Workspace({
       toast("success", `Saved to ${saved}`);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const renameSelected = async () => {
+    if (!selected) return;
+    const next = window.prompt("Rename / move relative path:", selected.relative_path);
+    if (!next?.trim() || next.trim() === selected.relative_path) return;
+    try {
+      await api.workspaceRenameEntry(selected.relative_path, next.trim());
+      toast("success", `Renamed to ${next.trim()}`);
+      setSelected(null);
+      setPreview(null);
+      setEditing(false);
+      setTreeReload((n) => n + 1);
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const deleteSelected = async () => {
+    if (!selected) return;
+    if (!window.confirm(`Delete "${selected.relative_path}" from disk? This cannot be undone.`)) return;
+    try {
+      await api.workspaceDeleteEntry(selected.relative_path);
+      toast("success", `Deleted ${selected.name}`);
+      setSelected(null);
+      setPreview(null);
+      setEditing(false);
+      setTreeReload((n) => n + 1);
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    }
+  };
+
+  const saveEditedFile = async () => {
+    if (!selected || selected.is_dir) return;
+    setFsBusy(true);
+    try {
+      await api.workspaceCreateFile(selected.relative_path, editDraft);
+      setPreview((prev) => (prev ? { ...prev, content: editDraft, lines: editDraft.split(/\r?\n/).length, size: editDraft.length, truncated: false } : prev));
+      setEditing(false);
+      toast("success", `Saved ${selected.name}`);
+      setTreeReload((n) => n + 1);
+      await onRefresh();
+    } catch (err) {
+      toast("error", err instanceof Error ? err.message : String(err));
+    } finally {
+      setFsBusy(false);
     }
   };
 
@@ -370,12 +425,25 @@ export function Workspace({
             </div>
             {selected && !selected.is_dir ? (
               <div className="row gap-6" style={{ flex: "none", alignItems: "center" }}>
+                {preview && !selected.is_ionity_note ? (
+                  editing ? (
+                    <>
+                      <button type="button" className="btn btn-primary btn-sm" onClick={() => void saveEditedFile()} disabled={fsBusy} title="Save changes (Ctrl+S)">
+                        <Save size={13} /> Save
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => setEditing(false)}>Cancel</button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn btn-secondary btn-sm" onClick={() => { setEditDraft(preview.content); setEditing(true); }} title="Edit file inline">
+                      <Pencil size={13} /> Edit
+                    </button>
+                  )
+                ) : null}
                 <button type="button" className="btn btn-secondary btn-sm" onClick={() => void downloadSelected()} title="Save a copy of this file">
                   <Download size={13} /> Download
                 </button>
-                {!selected.is_ionity_note ? (
-                  selected.indexed ? <span className="badge badge-green"><ShieldCheck size={11} /> Indexed</span> : <span className="badge">Not indexed</span>
-                ) : null}
+                <button type="button" className="icon-btn" title="Rename file" onClick={() => void renameSelected()}><Pencil size={13} /></button>
+                <button type="button" className="icon-btn danger" title="Delete file" onClick={() => void deleteSelected()}><Trash2 size={13} /></button>
               </div>
             ) : null}
           </div>
@@ -403,7 +471,18 @@ export function Workspace({
                   {preview.truncated ? <span className="badge badge-amber">Truncated preview</span> : null}
                   {selected.is_skill ? <span className="badge badge-violet">Agent instruction</span> : null}
                 </div>
-                <pre className="preview-pre">{preview.content}</pre>
+                {editing ? (
+                  <textarea
+                    className="textarea mono"
+                    rows={18}
+                    value={editDraft}
+                    onChange={(e) => setEditDraft(e.target.value)}
+                    onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); void saveEditedFile(); } }}
+                    style={{ width: "100%", minHeight: 360 }}
+                  />
+                ) : (
+                  <pre className="preview-pre">{preview.content}</pre>
+                )}
               </>
             ) : null}
           </div>
