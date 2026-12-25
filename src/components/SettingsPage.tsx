@@ -24,8 +24,9 @@ import { formatDate } from "../lib/format";
 import { CopyButton, Spinner, Toggle, useToast } from "./ui";
 import { VaultPrivacy } from "./VaultPrivacy";
 import { CloudBackupPanel } from "./CloudBackup";
+import { NestPanel } from "./NestPanel";
 
-type SettingsTab = "general" | "vault" | "cloud";
+type SettingsTab = "general" | "vault" | "nest" | "cloud";
 
 export function SettingsHub({
   bootstrap,
@@ -48,12 +49,15 @@ export function SettingsHub({
       <div className="hub-topbar">
         <div className="hub-tabs">
           <button type="button" className={tab === "general" ? "active" : ""} onClick={() => setTab("general")}><Settings2 size={14} /> General &amp; storage</button>
+          <button type="button" className={tab === "nest" ? "active" : ""} onClick={() => setTab("nest")}><HardDrive size={14} /> AI Nest &amp; training</button>
           <button type="button" className={tab === "vault" ? "active" : ""} onClick={() => setTab("vault")}><ShieldCheck size={14} /> Vault &amp; privacy</button>
           <button type="button" className={tab === "cloud" ? "active" : ""} onClick={() => setTab("cloud")}><Cloud size={14} /> Google &amp; cloud backup</button>
         </div>
       </div>
       {tab === "general" ? (
         <GeneralSettings bootstrap={bootstrap} dashboard={dashboard} onRefresh={onRefresh} onOpenLegal={onOpenLegal} />
+      ) : tab === "nest" ? (
+        <NestPanel bootstrap={bootstrap} onRefresh={onRefresh} />
       ) : tab === "vault" ? (
         <VaultPrivacy bootstrap={bootstrap} dashboard={dashboard} onRefresh={onRefresh} onLock={onLock} onNavigate={onNavigate} />
       ) : (

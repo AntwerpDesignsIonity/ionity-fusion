@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Check, Cloud, Eye, FolderOpen, Plug, ShieldCheck, Sparkles, X } from "lucide-react";
+import { open } from "@tauri-apps/plugin-dialog";
+import { Check, Cloud, Eye, FolderOpen, FolderTree, Plug, ShieldCheck, Sparkles, X } from "lucide-react";
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, ViewId } from "../lib/types";
 import { Toggle, useToast } from "./ui";
@@ -26,9 +27,25 @@ export function SetupAssistant({
 }) {
   const toast = useToast();
   const [sightBusy, setSightBusy] = useState(false);
+  const [nestBusy, setNestBusy] = useState(false);
   const [error, setError] = useState("");
   const sightOn = !!bootstrap.settings.aedi_sight_enabled;
   const workspace = dashboard.workspace;
+
+  const chooseNest = async () => {
+    try {
+      const picked = await open({ title: "Where should Fusion NEST AI files (RAG, ML, vectors, relations)?", directory: true, multiple: false });
+      if (typeof picked !== "string" || !picked) return;
+      setNestBusy(true);
+      await api.nestSetDir(picked);
+      await onRefresh();
+      toast("success", "AI Nest folder updated and RAG/ML nested there.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setNestBusy(false);
+    }
+  };
 
   const toggleSight = async (next: boolean) => {
     setSightBusy(true);
@@ -86,9 +103,17 @@ export function SetupAssistant({
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => { onNavigate("settings"); onClose(); }}>Google &amp; cloud</button>
           </div>
 
+          <div className="setup-step" title="Pick where Fusion NESTS the AI side: RAG vectors, ML model/dataset, relations, telemetry, presets and documents. Default is .Ionity Fusion/AEDi/<device>/<workspace>/… next to your project. Human folders stay structured as you made them.">
+            <div className="setup-step-icon"><FolderTree size={17} /></div>
+            <div className="grow"><b>6 · Nest AI files <span className="badge" style={{ marginLeft: 6 }}>RAG · ML</span></b></div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void chooseNest()} disabled={nestBusy} title={bootstrap.settings.nest_dir || "Default .Ionity Fusion/AEDi"}>
+              {nestBusy ? <span className="spinner" /> : null} Choose nest
+            </button>
+          </div>
+
           <div className="setup-step done" title="WIPO + GDPR/POPIA guardrails are always on. Vault, memories, folder notes and AEDi/ folder stay encrypted or local on this PC.">
             <div className="setup-step-icon"><ShieldCheck size={17} /></div>
-            <div className="grow"><b>5 · Privacy &amp; guardrails</b></div>
+            <div className="grow"><b>7 · Privacy &amp; guardrails</b></div>
             <span className="badge badge-green"><Check size={11} /> Active</span>
           </div>
         </div>

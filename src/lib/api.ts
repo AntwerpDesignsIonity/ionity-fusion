@@ -189,6 +189,10 @@ export const api = {
   dropzoneInspect: (path: string) => call<import("./types").DropzoneReport>("dropzone_inspect", { path }),
   dropzoneTestScript: (path: string, timeoutSecs?: number, runId?: string) => call<import("./types").DropzoneTestResult>("dropzone_test_script", { path, timeoutSecs: timeoutSecs ?? 8, runId: runId ?? null }),
   dropzoneStopTest: (id: string) => call<boolean>("dropzone_stop_test", { id }),
+  nestStatus: () => call<import("./types").NestStatus>("nest_status"),
+  nestSetDir: (path?: string | null) => call<import("./types").NestStatus>("nest_set_dir", { path: path ?? null }),
+  nestAddData: (kind: string, name: string, content: string) => call<string>("nest_add_data", { kind, name, content }),
+  nestListData: () => call<import("./types").NestDataItem[]>("nest_list_data"),
   readWorkspaceFile: (relPath: string, path?: string | null) =>
     call<FilePreview>("read_workspace_file", { relPath, path: path ?? null }),
   readIonityFile: (path: string) => call<IonityFileView>("read_ionity_file", { path }),

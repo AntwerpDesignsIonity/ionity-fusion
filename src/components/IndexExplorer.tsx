@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, FolderPlus, Layers, RefreshCw, Search } from "lucide-react";
 import { api } from "../lib/api";
-import type { Dashboard, IndexFolderNode } from "../lib/types";
+import type { Dashboard, IndexFolderNode, NestStatus } from "../lib/types";
 import { cls, relativeTime } from "../lib/format";
 import { Spinner, useToast } from "./ui";
 
@@ -19,11 +19,17 @@ export function IndexExplorer({
   const [newLabel, setNewLabel] = useState("");
   const [creating, setCreating] = useState(false);
   const [filter, setFilter] = useState("");
+  const [nest, setNest] = useState<NestStatus | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
     try {
-      setFolders(await api.indexFoldersList());
+      const [foldersList, nestStatus] = await Promise.all([
+        api.indexFoldersList(),
+        api.nestStatus().catch(() => null),
+      ]);
+      setFolders(foldersList);
+      setNest(nestStatus);
     } catch (err) {
       toast("error", err instanceof Error ? err.message : String(err));
     } finally {
@@ -66,6 +72,19 @@ export function IndexExplorer({
           <button type="button" className="btn btn-secondary btn-sm" onClick={() => void load()} disabled={loading}>
             <RefreshCw size={13} className={loading ? "spin" : ""} /> Refresh
           </button>
+        </div>
+      </div>
+
+      <div className="grid-2 mb-16">
+        <div className="card card-pad col gap-6">
+          <div className="card-title"><span className="head-ico"><Layers size={13} /></span><span className="glare-head">Human side · structured folders</span></div>
+          <div className="small muted">Normal project folders and files you organise — every folder gets an append-only <b>.ionity.ai</b> note.</div>
+          <div className="mono small" style={{ overflowWrap: "anywhere" }}>{nest?.human_root || dashboard.workspace?.path || "No workspace open"}</div>
+        </div>
+        <div className="card card-pad col gap-6">
+          <div className="card-title"><span className="head-ico"><Layers size={13} /></span><span className="glare-head">AI side · nested RAG &amp; ML</span></div>
+          <div className="small muted">Vectors, ML model/dataset, relations, telemetry, presets and documents live in the AI Nest{!nest?.enabled ? " (currently OFF — app-data fallback)" : ""}.</div>
+          <div className="mono small" style={{ overflowWrap: "anywhere" }}>{nest?.root_dir || "Open Settings → AI Nest & training"}</div>
         </div>
       </div>
 

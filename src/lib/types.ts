@@ -95,6 +95,9 @@ export interface Settings {
   agent_permission_mode: "strict" | "balanced" | "speedy" | string;
   agent_read_downloads: boolean;
   aedi_sight_enabled: boolean;
+  nest_enabled?: boolean;
+  nest_dir?: string | null;
+  share_ml_telemetry?: boolean;
 }
 
 export interface Bootstrap {
@@ -721,6 +724,32 @@ export interface PreferencesInput {
   autopilot?: boolean;
   lock_screen_enabled?: boolean;
   aedi_sight_enabled?: boolean;
+  nest_enabled?: boolean;
+  share_ml_telemetry?: boolean;
+}
+
+export interface NestStatus {
+  enabled: boolean;
+  configured: string | null;
+  base_dir: string;
+  root_dir: string;
+  human_root: string;
+  ai_root: string;
+  machine_tag: string;
+  workspace_tag: string;
+  subfolders: string[];
+  share_ml_telemetry: boolean;
+  telemetry_lines: number;
+  telemetry_deep_files: number;
+  note: string;
+}
+
+export interface NestDataItem {
+  kind: string;
+  name: string;
+  path: string;
+  size: number;
+  updated_at: string;
 }
 
 export interface AutoSetupResult {

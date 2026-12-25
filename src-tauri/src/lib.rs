@@ -14,6 +14,7 @@ mod ionity_index;
 mod mcp;
 mod missions;
 mod ml;
+mod nest;
 mod preview;
 mod projects;
 mod cliproviders;
@@ -146,6 +147,8 @@ struct PreferencesInput {
     autopilot: Option<bool>,
     lock_screen_enabled: Option<bool>,
     aedi_sight_enabled: Option<bool>,
+    nest_enabled: Option<bool>,
+    share_ml_telemetry: Option<bool>,
 }
 
 #[derive(Deserialize)]
@@ -407,6 +410,12 @@ fn update_preferences(state: State<'_, AppState>, prefs: PreferencesInput) -> Re
             if let Some(v) = prefs.aedi_sight_enabled {
                 s.aedi_sight_enabled = v;
             }
+            if let Some(v) = prefs.nest_enabled {
+                s.nest_enabled = v;
+            }
+            if let Some(v) = prefs.share_ml_telemetry {
+                s.share_ml_telemetry = v;
+            }
             ensure_device_metadata(s);
         })
         .map_err(|e| format!("{e:#}"))?;
@@ -415,6 +424,12 @@ fn update_preferences(state: State<'_, AppState>, prefs: PreferencesInput) -> Re
         push_activity(vault, "settings", "Preferences updated", "Appearance, indexing, connector or privacy preferences changed.", updated.active_workspace.as_deref(), Some(actor.clone()));
         Ok(())
     });
+    if prefs.nest_enabled.is_some() || prefs.share_ml_telemetry.is_some() {
+        crate::ml::sync_artifacts_for_state(&state);
+        if let Some(ws) = state.active_workspace() {
+            let _ = crate::nest::sync_rag_export(&state, &ws);
+        }
+    }
     Ok(state.bootstrap())
 }
 
@@ -720,6 +735,7 @@ fn open_workspace(state: State<'_, AppState>, path: String) -> Result<WorkspaceS
 async fn index_workspace(state: State<'_, AppState>, path: Option<String>) -> Result<IndexReport, String> {
     let root = active_or_given(&state, path)?;
     let report = indexer::index_workspace(&state, &root).map_err(|e| format!("{e:#}"))?;
+    let _ = nest::sync_rag_export(&state, &root);
     Ok(report)
 }
 
@@ -1161,6 +1177,7 @@ fn save_memory(state: State<'_, AppState>, input: MemoryInput) -> Result<MemoryV
         &format!("Content:\n{}\n\nTags: {}\nLinked memories: {}\nRelated files: {}", truncate_chars(&content, 1600), if tags.is_empty() { "—".into() } else { tags.join(", ") }, if links.is_empty() { "—".into() } else { links.join(", ") }, if related_paths.is_empty() { "—".into() } else { related_paths.join(", ") }),
         vec!["memory".into()],
     );
+    nest::record_deidentified(&state, "memory", &title, &content);
     Ok(view)
 }
 
@@ -1865,6 +1882,98 @@ fn detect_local_save_intent(message: &str) -> Option<LocalSaveIntent> {
     Some(LocalSaveIntent { as_file: file_trigger, content, file_hint })
 }
 
+#[derive(Clone, Debug)]
+struct NotifyIntent {
+    title: String,
+    detail: String,
+    prompt: String,
+    due_at: String,
+    recurrence: String,
+    wants_email: bool,
+}
+
+fn parse_notify_due(lower: &str) -> (String, String) {
+    let now = chrono::Local::now();
+    let recurrence = if lower.contains("every day") || lower.contains("daily") {
+        "daily"
+    } else if lower.contains("every week") || lower.contains("weekly") {
+        "weekly"
+    } else {
+        "once"
+    };
+    if let Ok(re) = regex::Regex::new(r"in\s+(\d+)\s*(minute|min|hour|hr|day|week)s?") {
+        if let Some(c) = re.captures(lower) {
+            let n: i64 = c.get(1).and_then(|m| m.as_str().parse().ok()).unwrap_or(15);
+            let unit = c.get(2).map(|m| m.as_str()).unwrap_or("min");
+            let dur = match unit {
+                "hour" | "hr" => chrono::Duration::hours(n),
+                "day" => chrono::Duration::days(n),
+                "week" => chrono::Duration::weeks(n),
+                _ => chrono::Duration::minutes(n),
+            };
+            return (recurrence.into(), (now + dur).to_rfc3339());
+        }
+    }
+    if let Ok(re) = regex::Regex::new(r"at\s+(\d{1,2})[:.](\d{2})") {
+        if let Some(c) = re.captures(lower) {
+            let h: u32 = c.get(1).and_then(|m| m.as_str().parse().ok()).unwrap_or(9);
+            let m: u32 = c.get(2).and_then(|m| m.as_str().parse().ok()).unwrap_or(0);
+            let mut target = now.with_hour(h.min(23)).and_then(|d| d.with_minute(m.min(59))).and_then(|d| d.with_second(0)).unwrap_or(now + chrono::Duration::minutes(15));
+            let tomorrow = lower.contains("tomorrow");
+            if tomorrow || target <= now {
+                if !tomorrow && target + chrono::Duration::hours(12) > now && !lower.contains("tonight") {
+                    // Same-day time already passed and no "tomorrow": keep short reminder window unless explicitly overnight.
+                }
+                target = target + chrono::Duration::days(1);
+            }
+            return (recurrence.into(), target.to_rfc3339());
+        }
+    }
+    if lower.contains("tomorrow") {
+        let base = now + chrono::Duration::days(1);
+        let target = base.with_hour(9).and_then(|d| d.with_minute(0)).and_then(|d| d.with_second(0)).unwrap_or(base);
+        return (recurrence.into(), target.to_rfc3339());
+    }
+    (recurrence.into(), (now + chrono::Duration::minutes(15)).to_rfc3339())
+}
+
+use chrono::Timelike;
+
+fn detect_notify_intent(message: &str) -> Option<NotifyIntent> {
+    let trimmed = message.trim();
+    let low = trimmed.to_lowercase();
+    let starts = low.starts_with("notify") || low.starts_with("remind me") || low.starts_with("reminder") || low.starts_with("set a reminder") || low.starts_with("schedule a reminder") || low.starts_with("please notify") || low.starts_with("please remind");
+    if !starts {
+        return None;
+    }
+    let wants_email = low.contains("email") || low.contains("e-mail") || low.contains("gmail") || low.contains("mail me");
+    let (recurrence, due_at) = parse_notify_due(&low);
+    let mut body = trimmed.to_string();
+    for p in [
+        "please notify me", "please notify", "notify me", "notify", "please remind me", "remind me", "reminder",
+        "set a reminder", "schedule a reminder",
+    ] {
+        if body.to_lowercase().starts_with(p) {
+            body = body[p.len()..].trim().trim_start_matches([':', ',', '-']).trim().to_string();
+            break;
+        }
+    }
+    let title = crate::util::truncate_chars(&body.split_whitespace().collect::<Vec<_>>().join(" "), 72);
+    let prompt = if wants_email {
+        format!("Send an email notification as requested: {} — use connected Gmail MCP tools if available; otherwise draft the email text and tell the user to connect Gmail access in Connections → MCP Tools / Browser.", body)
+    } else {
+        format!("Notify and remind the user about: {}", body)
+    };
+    Some(NotifyIntent {
+        title: if title.is_empty() { "Scheduled notification".into() } else { title },
+        detail: format!("Auto-setup from chat at {}{}", due_at, if wants_email { " · email requested (Gmail access)" } else { "" }),
+        prompt,
+        due_at,
+        recurrence,
+        wants_email,
+    })
+}
+
 fn auto_memory_title(content: &str) -> String {
     let first = content.lines().map(|l| l.trim()).find(|l| !l.is_empty()).unwrap_or("Remembered note");
     let cleaned = first.trim_start_matches(['#', '-', '*']).trim();
@@ -2132,6 +2241,7 @@ async fn send_chat(
     // Natural-language local saves: "remember this / save this" -> encrypted local memory;
     // "save this to a file / notes/plan.md" -> a real local file inside the project (or downloads).
     let save_intent = detect_local_save_intent(&message);
+    let notify_intent = detect_notify_intent(&message);
     let auto_save_prompt = if let Some(intent) = save_intent.as_ref().filter(|i| i.as_file) {
         let root = active_ws.clone().unwrap_or_else(|| state.download_dir());
         match save_local_note_file(&root, intent.file_hint.as_deref(), &intent.content) {
@@ -2241,12 +2351,37 @@ async fn send_chat(
                 let _ = notes::append_entry(ws, ws, &actor, NoteInput::new("memory", &format!("Memory saved from chat: {title}"), &truncate_chars(&content, 180), &format!("Saved automatically from chat because the user said to remember/save this.\nMemory id: {memory_id}\n\nContent:\n{}", truncate_chars(&content, 1800))).with_tags(vec!["memory".into(), "remembered".into(), "chat".into()]));
             }
         }
+        if let Some(n) = &notify_intent {
+            let now = now_iso();
+            let task = ChatTask {
+                id: new_id(),
+                title: n.title.clone(),
+                detail: n.detail.clone(),
+                project_id: vault.chats.iter().find(|c| c.id == session_id).and_then(|c| c.project_id.clone()),
+                due_at: Some(n.due_at.clone()),
+                recurrence: n.recurrence.clone(),
+                prompt: n.prompt.clone(),
+                status: "open".into(),
+                last_run_at: None,
+                last_result: String::new(),
+                last_chat_id: None,
+                created_at: now.clone(),
+                updated_at: now,
+            };
+            vault.tasks.push(task.clone());
+            push_activity(vault, "task", &format!("Task auto-created from chat: {}", n.title), &n.detail, ws_disp.as_deref(), Some(notes::actor_from_settings(&settings)));
+            let extra = format!("FUSION AUTO-CREATED TASK: The user asked to notify/remind. A scheduled task \"{}\" was saved for {} (recurrence: {}). Confirm the task details.{}{}", n.title, n.due_at, n.recurrence, if n.wants_email { " Email delivery was requested — use Gmail MCP tools if connected, otherwise tell the user exactly where to connect Gmail access (Connections → MCP Tools) and keep the email script/prompt saved." } else { "" }, if auto_prompt.is_empty() { "" } else { " Also " });
+            auto_prompt = if auto_prompt.is_empty() { extra } else { format!("{}\n{}", auto_prompt, extra) };
+        }
         if sight_clean.is_some() {
             citations.push(Citation { label: "[S]".into(), title: "AEDi Sight OCR (local on-device OCR)".into(), path: None, kind: "ocr".into(), score: 1.0, memory_id: None });
         }
         vault.active_chat = Some(session_id.clone());
         Ok((history, system, context, citations, auto_prompt))
     })?;
+    if let Some(intent) = save_intent.as_ref().filter(|i| !i.as_file) {
+        nest::record_deidentified(&state, "memory", "chat-remembered", &intent.content);
+    }
 
     // Every chat mode runs on the bundled OpenCode engine. Answer uses its read-only agent;
     // AEDi and Agent use the full workspace agent governed by the permission mode. When Main AI
@@ -3651,6 +3786,10 @@ pub fn run() {
             dropzone::dropzone_inspect,
             dropzone::dropzone_test_script,
             dropzone::dropzone_stop_test,
+            nest::nest_status,
+            nest::nest_set_dir,
+            nest::nest_add_data,
+            nest::nest_list_data,
             read_workspace_file,
             read_ionity_file,
             read_folder_note,
@@ -3822,5 +3961,17 @@ mod local_save_tests {
         assert!(escaped.starts_with(&base), "path traversal must stay inside the workspace root");
         assert!(escaped.to_string_lossy().ends_with(".md"), "escaped={}", escaped.display());
         let _ = fs::remove_dir_all(&base);
+    }
+
+    #[test]
+    fn notify_intent_parses_reminder_with_email_and_memory_context() {
+        let n = detect_notify_intent("notify me in 30 minutes to email the client report and remember this: send PDF by 5pm").expect("notify intent");
+        assert!(n.wants_email);
+        assert!(n.prompt.contains("email"));
+        assert!(n.title.to_lowercase().contains("email the client report"));
+        assert!(detect_notify_intent("what is the time?").is_none());
+        let mem = detect_local_save_intent("remember this: production deploy key rotates on Fridays at 09:00").expect("remember intent");
+        assert!(!mem.as_file);
+        assert!(mem.content.contains("deploy key rotates"));
     }
 }

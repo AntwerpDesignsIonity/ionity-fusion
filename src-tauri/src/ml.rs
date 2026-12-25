@@ -43,9 +43,25 @@ fn migrate_legacy_dir(parent: &Path) -> PathBuf {
     new_dir
 }
 
-/// Local AEDi folder in app data (always on this PC — never synced or uploaded).
+/// Local ML/AEDi directory: nested `.Ionity Fusion/AEDi/<device>/<workspace>/ml` by default, or the
+/// legacy app-data `AEDi/` folder when NEST is turned OFF.
 pub fn ml_dir(state: &AppState) -> PathBuf {
-    migrate_legacy_dir(&state.dir)
+    if state.load_settings().nest_enabled {
+        let dir = crate::nest::resolve_ai_dir(state).join("ml");
+        let _ = fs::create_dir_all(&dir);
+        dir
+    } else {
+        let migrated = migrate_legacy_dir(&state.dir);
+        let _ = fs::create_dir_all(&migrated);
+        migrated
+    }
+}
+
+/// Re-materialise ML artifacts after changing nest location or toggles.
+pub fn sync_artifacts_for_state(state: &AppState) {
+    if let Ok(vault) = state.vault_read(|v| Ok(v.clone())) {
+        let _ = write_artifacts(state, &vault);
+    }
 }
 
 /// Read every `.ionity.ai` folder note under the workspace and turn its append-only breadcrumbs into
@@ -348,6 +364,7 @@ pub async fn record_feedback(state: State<'_, AppState>, message_id: String, rat
                 mode: assistant.mode.clone(),
             };
             example_title = truncate_chars(&example.prompt, 80);
+            crate::nest::record_deidentified(&state, "feedback", &example.prompt, &format!("Rating: {}\nPrompt: {}\nAnswer: {}\nNote: {}", example.rating, example.prompt, example.answer, example.note));
             ml.examples.push(example);
             if ml.examples.len() > 200 {
                 let drain = ml.examples.len() - 200;

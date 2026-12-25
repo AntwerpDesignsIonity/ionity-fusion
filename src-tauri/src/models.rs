@@ -164,6 +164,14 @@ pub struct Settings {
     /// AEDi Sight: optional lightweight on-device OCR (Tesseract, ~17 MB, English) that reads
     /// attached/pasted images locally and guides Main AI. Off by default; nothing leaves this PC.
     pub aedi_sight_enabled: bool,
+    /// NEST: keep AI/RAG/ML files in a nested `.Ionity Fusion/AEDi/<device>/<workspace>/...` tree
+    /// (default ON). When OFF, AI files stay in the local app-data `AEDi/` folder.
+    pub nest_enabled: bool,
+    /// Optional custom NEST base folder. None = default next to the workspace/install.
+    pub nest_dir: Option<String>,
+    /// Opt-in (default OFF): share de-identified, stripped ML training data via the Firebase-style ML
+    /// dataset outbox to train and deepen the system's relations.
+    pub share_ml_telemetry: bool,
 }
 
 impl Default for Settings {
@@ -196,6 +204,9 @@ impl Default for Settings {
             agent_permission_mode: "balanced".into(),
             agent_read_downloads: true,
             aedi_sight_enabled: false,
+            nest_enabled: true,
+            nest_dir: None,
+            share_ml_telemetry: false,
         }
     }
 }

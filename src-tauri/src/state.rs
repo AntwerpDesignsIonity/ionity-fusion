@@ -97,6 +97,11 @@ impl AppState {
         path
     }
 
+    /// Nested AI folder (RAG, ML, vectors, relations, telemetry, presets, documents).
+    pub fn nest_root(&self) -> PathBuf {
+        crate::nest::resolve_ai_dir(self)
+    }
+
     /// Environment overrides for connector child processes so npm/npx and uv caches live in the chosen folder.
     pub fn connector_cache_env(&self) -> Vec<(String, String)> {
         let base = self.download_dir();

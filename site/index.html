@@ -3,646 +3,234 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Ionity Fusion — Agentic Coding &amp; Development · Cross-System AI Programming Interface</title>
-<meta name="description" content="Ionity Fusion is an Agentic Coding and Development — Cross-System AI Programming Interface for Windows and Linux. A Main AI orchestrates an open-source coding Agent across your files, CLIs, cloud services, MCP tools, browsers, databases, sandboxes and local models, with folder memory, guardrails and an encrypted local vault." />
+<title>Ionity Fusion — Agentic Coding &amp; Development</title>
+<meta name="description" content="Ionity Fusion is the Cross-System AI Programming Interface: a local-first desktop agentic coding workspace with folder memory, RAG, MCP tools, local models and governed guardrails." />
 <meta name="theme-color" content="#ffffff" />
-<meta property="og:title" content="Ionity Fusion — Agentic Coding &amp; Development · Cross-System AI Programming Interface" />
-<meta property="og:description" content="A desktop agentic coding and development interface that connects local files, CLIs, cloud, MCP, browsers, databases and local models through one governed AI." />
+<meta property="og:title" content="Ionity Fusion — Agentic Coding & Development" />
+<meta property="og:description" content="The Cross-System AI Programming Interface. Local-first desktop agentic coding and development." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://ai.ionity.co.za/" />
 <link rel="icon" href="assets/app-icon-256.png" />
 <style>
-  :root{
-    --blue:#1565c0;--blue-2:#1976d2;--blue-dark:#0d47a1;--navy:#0b1b33;--ink:#13233b;--ink-2:#3c4f6b;--muted:#64748b;
-    --line:#e2e9f3;--line-2:#cfdbeb;--soft:#f5f8fd;--soft-2:#eef4fc;--white:#fff;--green:#0f8a5f;--amber:#b45309;--red:#b42318;
-    --shadow:0 18px 50px -28px rgba(15,50,100,.28);--radius:16px;--max:1120px;--mono:ui-monospace,"Cascadia Mono","JetBrains Mono",Consolas,monospace;
+  :root {
+    --blue: #1565c0; --blue-dark: #0d47a1; --cyan: #00a8e8; --navy: #0b1b33;
+    --ink: #13233b; --ink-2: #465a76; --muted: #708199; --line: #e5ecf5; --soft: #f6f9fd;
+    --white: #fff; --mono: ui-monospace, "Cascadia Mono", "JetBrains Mono", Consolas, monospace;
   }
-  *{box-sizing:border-box}
-  html{scroll-behavior:smooth}
-  body{margin:0;font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.55;-webkit-font-smoothing:antialiased}
-  a{color:var(--blue);text-decoration:none}
-  a:hover{text-decoration:underline}
-  .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
-  .mono{font-family:var(--mono)}
-  /* Header */
-  header.site{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.9);backdrop-filter:blur(14px);border-bottom:1px solid var(--line)}
-  .nav{display:flex;align-items:center;gap:20px;height:68px}
-  .brand{display:flex;align-items:center;gap:10px;color:var(--navy);font-weight:800;font-size:15px;letter-spacing:.01em}
-  .brand img.wordmark{height:26px;width:auto;display:block}
-  .brand .pill{font-size:9px;font-weight:800;letter-spacing:.14em;color:var(--blue);border:1px solid #c9dcf4;background:#f2f7fe;padding:2px 7px;border-radius:99px}
-  .nav-links{display:flex;align-items:center;gap:24px;margin-left:auto}
-  .nav-links a{color:var(--ink-2);font-size:14px;font-weight:550}
-  .nav-links a:hover{color:var(--blue);text-decoration:none}
-  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:11px 18px;border-radius:11px;font-weight:650;font-size:14px;border:1px solid transparent;cursor:pointer;transition:transform .12s ease,box-shadow .12s ease,background .12s ease;text-decoration:none!important;line-height:1.2}
-  .btn:hover{transform:translateY(-1px)}
-  .btn-primary,.nav-links a.btn-primary,.nav-links a.btn-primary:hover,.hero-cta a.btn-primary,.dl-actions a.btn-primary{background:var(--blue);color:#fff;box-shadow:0 10px 24px -12px rgba(21,101,192,.7)}
-  .btn-primary:hover{background:var(--blue-dark)}
-  .btn-ghost{background:#fff;color:var(--ink);border-color:var(--line-2)}
-  .btn-ghost:hover{border-color:#b9cce6;background:#f8fbff}
-  .btn-soft{background:var(--soft-2);color:var(--blue-dark);border-color:#d6e4f7}
-  .btn-sm{padding:8px 13px;font-size:13px;border-radius:9px}
-  /* Hero */
-  .hero{padding:72px 0 36px;text-align:center;background:
-    radial-gradient(900px 420px at 50% -10%, rgba(21,101,192,.11), transparent 65%),
-    linear-gradient(180deg,#f8fbff 0%,#ffffff 85%)}
-  .hero-lockup{display:inline-flex;align-items:center;gap:10px;padding:9px 16px;border:1px solid var(--line);border-radius:999px;background:#fff;box-shadow:0 6px 20px -14px rgba(15,50,100,.3);margin-bottom:22px}
-  .hero-lockup img{height:24px;width:auto}
-  .hero-lockup b{font-size:15px;color:var(--navy);letter-spacing:.01em}
-  .hero-lockup i{font-style:normal;color:var(--blue);font-weight:750}
-  h1{font-size:clamp(38px,5.6vw,64px);line-height:1.04;letter-spacing:-.035em;margin:0 0 16px;font-weight:820;color:var(--navy)}
-  .hero .sub{font-size:18px;color:var(--ink-2);max-width:640px;margin:0 auto 24px}
-  .chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:780px;margin:0 auto 26px}
-  .chip{font-size:13px;font-weight:600;color:var(--ink-2);background:#fff;border:1px solid var(--line);border-radius:999px;padding:6px 13px}
-  .hero-cta{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-bottom:16px}
-  .hero-note{font-size:12.5px;color:var(--muted)}
-  .hero-note b{color:var(--ink-2);font-weight:600}
-  /* Mock */
-  .mock{margin:40px auto 0;max-width:980px;border:1px solid var(--line);border-radius:18px;background:#fff;box-shadow:var(--shadow);overflow:hidden;text-align:left}
-  .mock-bar{display:flex;align-items:center;gap:8px;padding:11px 14px;border-bottom:1px solid var(--line);background:#f8fbff;font-size:12px;color:var(--muted)}
-  .mock-bar img{width:19px;height:19px;border-radius:5px}
-  .mock-bar span.dots{display:inline-flex;gap:5px;margin-right:4px}
-  .mock-bar span.dots i{width:8px;height:8px;border-radius:99px;background:#d5e1f0}
-  .mock-body{display:grid;grid-template-columns:1.15fr .85fr;min-height:310px}
-  .mock-chat{padding:18px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:11px;background:#fff}
-  .mock-chips{display:flex;flex-wrap:wrap;gap:6px}
-  .tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:3px 8px;border-radius:99px;border:1px solid #d5e3f6;background:#f1f7ff;color:#0d4e9c}
-  .tag.green{border-color:#c4e8d7;background:#edf9f3;color:#0c6f4d}
-  .tag.violet{border-color:#dcd3fb;background:#f4f0ff;color:#5332c9}
-  .bubble-u{align-self:flex-end;background:var(--blue);color:#fff;border-radius:14px 14px 4px 14px;padding:9px 12px;font-size:12.5px;max-width:86%;box-shadow:0 8px 18px -12px rgba(21,101,192,.6)}
-  .bubble-a{background:var(--soft);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:12.5px;color:var(--ink-2)}
-  .bubble-a b{color:var(--navy)}
-  .mock-right{padding:16px;background:#fbfdff;display:flex;flex-direction:column;gap:7px}
-  .mock-label{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:2px 0 2px}
-  .qa{display:flex;align-items:center;gap:9px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:#fff;font-size:12.5px;font-weight:600;color:var(--ink-2);box-shadow:0 3px 10px -8px rgba(15,50,100,.25)}
-  .qa .ic{width:18px;text-align:center;color:var(--blue)}
-  .qa kbd{margin-left:auto;font-family:var(--mono);font-size:8.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:2px 4px;background:#f7faff}
-  .tree{font-size:12px;color:var(--ink-2);display:flex;flex-direction:column;gap:3px}
-  .tree div{display:flex;align-items:center;gap:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .tree .d{color:#9a6a16;font-weight:650}
-  .tree .sel{background:#eef5ff;border:1px solid #c9dcf4;color:#0d4e9c;border-radius:6px;padding:2px 6px;margin-left:-6px;font-weight:600}
-  .tree .in{padding-left:16px}
-  /* Sections */
-  section{padding:68px 0}
-  .sec-head{text-align:center;max-width:760px;margin:0 auto 34px}
-  .kicker{font-size:11px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--blue);margin-bottom:10px}
-  h2{font-size:clamp(27px,3.4vw,40px);letter-spacing:-.03em;line-height:1.12;margin:0 0 12px;color:var(--navy);font-weight:800}
-  .lead{color:var(--ink-2);font-size:16px;margin:0}
-  .band{background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  .feature{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px;transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
-  .feature:hover{border-color:#c4d7ef;box-shadow:0 18px 40px -28px rgba(15,50,100,.3);transform:translateY(-2px)}
-  .feature .ic{width:38px;height:38px;border-radius:10px;background:#eef5ff;border:1px solid #d3e3f8;color:var(--blue);display:flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;margin-bottom:14px}
-  .feature h3{margin:0 0 6px;font-size:16.5px;letter-spacing:-.01em;color:var(--navy)}
-  .feature p{margin:0;font-size:14px;color:var(--ink-2)}
-  /* Personas */
-  .personas{display:grid;grid-template-columns:repeat(2,1fr);gap:12px 34px;max-width:960px;margin:0 auto}
-  .persona{display:flex;gap:11px;padding:14px 0;border-bottom:1px solid var(--line);font-size:14px;color:var(--ink-2)}
-  .persona b{color:var(--navy);white-space:nowrap}
-  .persona .dot{width:8px;height:8px;border-radius:99px;background:var(--blue);margin-top:7px;flex:none}
-  /* Security */
-  .sec-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
-  .sec-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:20px 22px}
-  .sec-card h3{margin:0 0 5px;font-size:15.5px;color:var(--navy);display:flex;align-items:center;gap:8px}
-  .sec-card h3 span{width:26px;height:26px;border-radius:8px;background:#eef5ff;border:1px solid #d3e3f8;display:inline-flex;align-items:center;justify-content:center;color:var(--blue);font-size:12px}
-  .sec-card p{margin:0;font-size:13.5px;color:var(--ink-2)}
-  /* Quick actions band */
-  .qa-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}
-  .qa-feature{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
-  .qa-feature .row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:6px}
-  .qa-feature b{font-size:14px;color:var(--navy)}
-  .qa-feature kbd{font-family:var(--mono);font-size:8.5px;color:var(--muted);border:1px solid var(--line);border-radius:4px;padding:2px 4px;background:#f7faff;white-space:nowrap}
-  .qa-feature p{margin:0;font-size:12.5px;color:var(--ink-2)}
-  /* Downloads */
-  .dl-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px}
-  .dl-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:22px}
-  .dl-card h3{margin:0 0 4px;font-size:17px;color:var(--navy);display:flex;align-items:center;gap:8px}
-  .dl-card .os{font-size:10px;font-weight:800;letter-spacing:.1em;color:var(--blue);background:#eef5ff;border:1px solid #d3e3f8;border-radius:6px;padding:2px 6px}
-  .dl-card p{margin:0 0 14px;font-size:13.5px;color:var(--ink-2)}
-  .dl-actions{display:flex;flex-wrap:wrap;gap:8px}
-  .dl-meta{display:flex;flex-wrap:wrap;gap:14px;margin-top:12px;font-size:12px;color:var(--muted)}
-  .notice{margin-top:18px;border:1px solid #f0d9b5;background:#fff9ef;border-radius:12px;padding:14px 16px;font-size:13px;color:#7a4a0c}
-  .notice b{color:#5c3607}
-  /* References strip */
-  .ref-band{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;background:linear-gradient(135deg,#0f4c9a,#1565c0 55%,#1976d2);color:#fff;border-radius:20px;padding:30px 32px;box-shadow:var(--shadow)}
-  .ref-band h2{color:#fff;font-size:26px;margin:0 0 6px}
-  .ref-band p{margin:0;color:#d7e7ff;font-size:14px;max-width:620px}
-  .ref-band .btn-ghost{background:rgba(255,255,255,.12);color:#fff;border-color:rgba(255,255,255,.35)}
-  .ref-band .btn-ghost:hover{background:rgba(255,255,255,.2)}
-  .ref-band .btn-primary{background:#fff;color:var(--blue-dark);box-shadow:none}
-  /* Stats */
-  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:22px}
-  .stat{background:#fff;border:1px solid var(--line);border-radius:14px;padding:15px 16px;text-align:left}
-  .stat b{display:block;font-size:22px;color:var(--navy);letter-spacing:-.02em}
-  .stat span{font-size:12px;color:var(--muted)}
-  footer{border-top:1px solid var(--line);padding:30px 0 40px;color:var(--muted);font-size:12.5px;background:#fff}
-  .foot-top{display:flex;flex-wrap:wrap;justify-content:space-between;gap:20px;align-items:flex-start;margin-bottom:18px}
-  .foot-links{display:flex;flex-wrap:wrap;gap:18px}
-  .foot-links a{color:var(--ink-2)}
-  .foot-legal{border-top:1px solid var(--line);padding-top:16px;display:flex;flex-wrap:wrap;gap:8px 18px;justify-content:space-between}
-  @media (max-width:960px){
-    .nav-links a:not(.btn){display:none}
-    .grid-3{grid-template-columns:1fr 1fr}
-    .qa-grid{grid-template-columns:1fr 1fr}
-    .mock-body{grid-template-columns:1fr}.mock-chat{border-right:0;border-bottom:1px solid var(--line)}
-    .stats{grid-template-columns:1fr 1fr}
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0; background: var(--white); color: var(--ink);
+    font-family: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    line-height: 1.55; -webkit-font-smoothing: antialiased;
+    background-image:
+      radial-gradient(720px 320px at 50% -80px, rgba(21,101,192,.09), transparent 70%),
+      radial-gradient(520px 260px at 88% 8%, rgba(0,168,232,.06), transparent 70%);
+    background-repeat: no-repeat;
   }
-  @media (max-width:640px){
-    .grid-3,.sec-grid,.personas,.dl-grid,.qa-grid{grid-template-columns:1fr}
-    .hero{padding-top:48px}
-    section{padding:50px 0}
+  a { color: var(--blue); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 960px; margin: 0 auto; padding: 0 24px; }
+
+  header {
+    position: sticky; top: 0; z-index: 20;
+    background: rgba(255,255,255,.94); backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--line);
   }
+  .nav { display: flex; align-items: center; gap: 22px; height: 62px; }
+  .brand { display: inline-flex; align-items: center; gap: 8px; }
+  .brand img { height: 22px; width: auto; display: block; }
+  .nav-links { margin-left: auto; display: flex; align-items: center; gap: 18px; }
+  .nav-links a { color: var(--ink-2); font-size: 13.5px; font-weight: 550; }
+  .nav-links a:hover { color: var(--blue); text-decoration: none; }
 
-  /* ===== Backdrop, mouse-reactive headings & open-source agent section ===== */
-  .brand img.fusion-word { height: 26px; width: auto; display: block; margin-left: 2px; opacity: .95; }
-  .hero { position: relative; overflow: hidden; isolation: isolate; background: linear-gradient(180deg,#f2f8ff 0%,#ffffff 88%) !important; }
-  .hero-bg { position: absolute; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
-  .hero .wrap { position: relative; z-index: 2; }
-  .hero-bg .grid { position: absolute; inset: -4px; background-image: linear-gradient(rgba(21,101,192,.06) 1px, transparent 1px), linear-gradient(90deg, rgba(21,101,192,.06) 1px, transparent 1px); background-size: 58px 58px; -webkit-mask-image: radial-gradient(ellipse 78% 68% at 50% 22%, #000 28%, transparent 78%); mask-image: radial-gradient(ellipse 78% 68% at 50% 22%, #000 28%, transparent 78%); animation: gridDrift 28s linear infinite; }
-  .hero-bg .orb { position: absolute; border-radius: 50%; filter: blur(8px); will-change: transform; transition: transform .25s ease-out; }
-  .hero-bg .o1 { width: 620px; height: 620px; left: -180px; top: -250px; background: radial-gradient(circle at 38% 36%, rgba(25,166,238,.42), rgba(21,101,192,.14) 46%, transparent 70%); transform: translate3d(calc(var(--hx,0)*26px), calc(var(--hy,0)*18px), 0); animation: floatA 16s ease-in-out infinite; }
-  .hero-bg .o2 { width: 540px; height: 540px; right: -150px; top: -200px; background: radial-gradient(circle at 50% 50%, rgba(99,102,241,.30), rgba(25,166,238,.12) 50%, transparent 72%); transform: translate3d(calc(var(--hx,0)*-24px), calc(var(--hy,0)*16px), 0); animation: floatB 19s ease-in-out infinite; }
-  .hero-bg .o3 { width: 560px; height: 360px; left: 50%; bottom: -230px; margin-left: -280px; background: radial-gradient(ellipse at 50% 40%, rgba(25,166,238,.24), rgba(21,101,192,.08) 48%, transparent 72%); animation: floatC 22s ease-in-out infinite; }
-  .hero-bg .beam { position: absolute; left: 50%; top: -160px; width: 980px; height: 330px; margin-left: -490px; transform: rotate(-8deg); background: linear-gradient(90deg, transparent, rgba(255,255,255,.8), transparent); filter: blur(26px); opacity: .7; animation: beamSweep 12s ease-in-out infinite; }
-  .hero-bg .spot { position: absolute; inset: 0; background: radial-gradient(circle 520px at calc(50% + var(--hx,0)*28%) calc(32% + var(--hy,0)*20%), rgba(25,166,238,.20), rgba(99,102,241,.09) 38%, transparent 68%); mix-blend-mode: multiply; }
-  .mock { transform: perspective(1200px) rotateX(calc(var(--hy,0)*-1.1deg)) rotateY(calc(var(--hx,0)*1.5deg)); transition: transform .3s ease-out, box-shadow .3s ease; will-change: transform; }
-  .mock:hover { box-shadow: 0 30px 70px -28px rgba(15,60,130,.42); }
-  .band { background: linear-gradient(180deg,#f7faff 0%,#f2f7fe 52%,#f7faff 100%) !important; position: relative; }
-  section#what::before, section#security::before, section#downloads::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: radial-gradient(600px 260px at 88% 0%, rgba(25,166,238,.08), transparent 70%), radial-gradient(520px 240px at 6% 100%, rgba(21,101,192,.07), transparent 72%); }
-  section#what, section#security, section#downloads { position: relative; overflow: hidden; }
-  section#what > .wrap, section#security > .wrap, section#downloads > .wrap { position: relative; z-index: 1; }
-
-  /* Mouse-reactive heading letters */
-  h1, h2 { transition: color .2s ease; }
-  .mag-word { display: inline-block; white-space: nowrap; }
-  h1 .mag-char, h2 .mag-char { display: inline-block; will-change: transform; transform: translate3d(calc(var(--mx,0) * 5px * var(--d,0)), calc(var(--my,0) * 4px * var(--d,0)), 0) rotate(calc(var(--mx,0) * 1.4deg * var(--d,0))); transition: transform .2s cubic-bezier(.2,.7,.2,1), color .2s ease; }
-  h1:hover .mag-char, h2:hover .mag-char { color: var(--blue); }
-  .cursor-ripple { position: fixed; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; border: 2px solid rgba(21,101,192,.45); pointer-events: none; z-index: 9999; animation: ripple .65s ease-out forwards; }
-  .reveal { opacity: 0; transform: translateY(16px); transition: opacity .55s ease, transform .55s cubic-bezier(.2,.7,.2,1); }
-  .reveal.revealed { opacity: 1; transform: none; }
-
-  /* Open-source AI coding agent section */
-  .agent-section { background: radial-gradient(900px 420px at 50% -10%, rgba(21,101,192,.10), transparent 70%), linear-gradient(180deg,#ffffff 0%,#f6faff 100%); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
-  .agent-layout { display: grid; grid-template-columns: 1.25fr .75fr; gap: 22px; align-items: start; }
-  .agent-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .agent-card { border: 1px solid var(--line); border-radius: 14px; padding: 16px 17px; background: #fff; transition: border-color .15s ease, box-shadow .15s ease; }
-  .agent-card:hover { border-color: #c4d7ef; box-shadow: 0 18px 40px -28px rgba(15,50,100,.3); }
-  .agent-num { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 22px; border-radius: 7px; background: #eef5ff; border: 1px solid #d3e3f8; color: var(--blue); font-size: 10px; font-weight: 800; letter-spacing: .08em; margin-bottom: 9px; }
-  .agent-card h3 { margin: 0 0 5px; font-size: 14.5px; color: var(--navy); }
-  .agent-card p { margin: 0; font-size: 12.8px; color: var(--ink-2); line-height: 1.55; }
-  .agent-terminal { position: sticky; top: 88px; border-radius: 16px; overflow: hidden; background: #07182f; border: 1px solid #17365f; box-shadow: 0 24px 60px -30px rgba(3,20,50,.65); color: #cfe4ff; }
-  .term-bar { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid rgba(140,190,255,.16); background: rgba(255,255,255,.03); font-size: 11px; color: #8fb1d8; }
-  .term-bar i { width: 8px; height: 8px; border-radius: 99px; background: #2b4b76; display: inline-block; }
-  .term-bar span { margin-left: 6px; font-family: var(--mono); }
-  .agent-terminal pre { margin: 0; padding: 16px 16px 18px; font-family: var(--mono); font-size: 11.5px; line-height: 1.75; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .term-prompt { color: #5bd3ff; font-weight: 700; }
-  .term-dim { color: #6f92bb; }
-  .term-ok { color: #39d99a; }
-  .term-file { color: #bfe0ff; text-decoration: underline; text-decoration-color: rgba(191,224,255,.4); }
-  .term-str { color: #ffd28a; }
-  .term-cursor { display: inline-block; width: 7px; height: 13px; background: #5bd3ff; vertical-align: -2px; margin-left: 2px; animation: blink 1.1s steps(2, start) infinite; }
-  @keyframes blink { 50% { opacity: 0; } }
-  @keyframes gridDrift { from { transform: translate3d(0,0,0); } to { transform: translate3d(58px,58px,0); } }
-  @keyframes floatA { 0%,100% { margin: 0; } 50% { margin: 18px 0 0 22px; } }
-  @keyframes floatB { 0%,100% { margin: 0; } 50% { margin: 20px 18px 0 0; } }
-  @keyframes floatC { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-18px); } }
-  @keyframes beamSweep { 0%,100% { opacity: .45; transform: translateX(-30px) rotate(-8deg); } 50% { opacity: .8; transform: translateX(30px) rotate(-8deg); } }
-  @keyframes ripple { from { transform: scale(.4); opacity: .9; } to { transform: scale(3.6); opacity: 0; } }
-  @media (max-width: 960px) { .agent-layout { grid-template-columns: 1fr; } .agent-terminal { position: static; } }
-  @media (max-width: 640px) { .agent-cards { grid-template-columns: 1fr; } }
-  @media (prefers-reduced-motion: reduce) {
-    .hero-bg .grid, .hero-bg .orb, .hero-bg .beam, .term-cursor { animation: none !important; }
-    h1 .mag-char, h2 .mag-char { transform: none !important; }
-    .reveal { opacity: 1 !important; transform: none !important; }
-    .mock { transform: none !important; }
-    .cursor-ripple { display: none; }
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 9px 15px; border-radius: 10px; font-size: 13.5px; font-weight: 650;
+    border: 1px solid transparent; line-height: 1.2; text-decoration: none !important;
+    transition: transform .12s ease, box-shadow .15s ease, background .15s ease;
   }
+  .btn:hover { transform: translateY(-1px); }
+  .btn-sm { padding: 7px 12px; font-size: 12.5px; border-radius: 9px; }
+  .btn-primary { background: linear-gradient(120deg, var(--blue), #1976d2 55%, var(--cyan)); color: #fff; box-shadow: 0 10px 22px -12px rgba(21,101,192,.7); }
+  .btn-primary:hover { box-shadow: 0 14px 26px -12px rgba(0,168,232,.65); }
+  .btn-ghost { background: #fff; color: var(--ink); border-color: var(--line); }
+  .btn-ghost:hover { border-color: #c3d6ee; background: #f8fbff; }
 
-
-  /* Cross-system interface positioning */
-  .hero-claim{font-size:clamp(20px,2.6vw,30px);font-weight:800;letter-spacing:-.02em;color:var(--blue);margin:-4px 0 14px;line-height:1.15}
-  .hero .sub{max-width:760px}
-  .interface-section{background:radial-gradient(900px 420px at 50% -10%, rgba(87,70,227,.08), transparent 70%),linear-gradient(180deg,#ffffff 0%,#f7fbff 100%);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
-  .interface-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-  .flow{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:7px 8px;max-width:1000px;margin:0 auto 28px;font-size:12.5px;font-weight:650;color:var(--ink-2)}
-  .flow span{padding:6px 11px;border:1px solid #d7e4f5;border-radius:999px;background:linear-gradient(180deg,#fff,#f3f8ff);box-shadow:0 5px 14px -12px rgba(15,50,100,.35)}
-  .flow i{font-style:normal;color:var(--blue);font-weight:800}
-  .flow em{flex-basis:100%;text-align:center;font-style:normal;margin-top:4px;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--blue-dark);font-weight:800}
-  .qa-grid-6{grid-template-columns:repeat(3,1fr)}
-  @media (max-width:960px){.interface-grid{grid-template-columns:1fr 1fr}.qa-grid-6{grid-template-columns:1fr 1fr}}
-  @media (max-width:640px){.interface-grid,.qa-grid-6{grid-template-columns:1fr}}
-
-
-  /* ===== Glare, gloss and special effects (inspired by ionity.co.za) ===== */
-  .fx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; opacity: .78; }
-  .hero-claim {
-    background: linear-gradient(100deg, #0d47a1 0%, #1976d2 36%, #00b8ff 48%, #1976d2 60%, #0d47a1 100%);
-    background-size: 240% 100%;
+  main { padding: 74px 0 24px; }
+  .hero { text-align: center; max-width: 720px; margin: 0 auto; }
+  .lockup {
+    display: inline-flex; align-items: center; gap: 8px; padding: 6px 13px;
+    border: 1px solid var(--line); border-radius: 999px; background: #fff;
+    box-shadow: 0 6px 18px -14px rgba(15,50,100,.35); margin-bottom: 22px;
+  }
+  .lockup img { height: 18px; width: auto; }
+  .lockup span { font-size: 12px; font-weight: 600; color: var(--muted); }
+  h1 {
+    margin: 0 0 10px; font-size: clamp(34px, 5vw, 52px); line-height: 1.08;
+    letter-spacing: -.035em; font-weight: 820; color: var(--navy);
+    background-image: linear-gradient(100deg, var(--navy) 0%, var(--navy) 38%, var(--blue) 46%, var(--cyan) 50%, var(--blue) 54%, var(--navy) 62%, var(--navy) 100%);
+    background-size: 260% 100%; background-position: 130% 0;
     -webkit-background-clip: text; background-clip: text; color: transparent;
-    animation: claimGlare 7s ease-in-out infinite;
-    filter: drop-shadow(0 6px 16px rgba(0,150,230,.20));
+    animation: glare 8s ease-in-out infinite;
   }
-  @keyframes claimGlare { 0%, 52% { background-position: 130% 0; } 80%, 100% { background-position: -130% 0; } }
+  @keyframes glare { 0%, 55% { background-position: 130% 0; } 85%, 100% { background-position: -130% 0; } }
+  .claim { font-size: 16px; font-weight: 650; color: var(--blue); margin: 0 0 12px; }
+  .sub { margin: 0 auto 24px; max-width: 580px; font-size: 15px; color: var(--ink-2); }
+  .cta { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; }
+  .note { margin-top: 16px; font-size: 12px; color: var(--muted); }
 
-  /* Animated light-glare sweeping across heading letters */
-  h1 .mag-char, h2 .mag-char {
-    background-image: linear-gradient(100deg, var(--navy) 0%, var(--navy) 38%, #1976d2 45%, #00b8ff 50%, #1976d2 55%, var(--navy) 62%, var(--navy) 100%);
-    background-size: 280% 100%;
-    background-position: 130% 0;
-    -webkit-background-clip: text; background-clip: text;
-    color: transparent;
-    animation: headGlare 8.5s ease-in-out infinite;
-  }
-  @keyframes headGlare { 0%, 58% { background-position: 130% 0; } 82%, 100% { background-position: -130% 0; } }
-  h1:hover .mag-char, h2:hover .mag-char { color: transparent; filter: brightness(1.06) saturate(1.18); }
+  section { padding: 46px 0; }
+  .sec-title { text-align: center; margin-bottom: 20px; }
+  .sec-title h2 { margin: 0 0 4px; font-size: 20px; letter-spacing: -.02em; color: var(--navy); }
+  .sec-title p { margin: 0; font-size: 13px; color: var(--muted); }
 
-  /* Sheen / pointer glare + tilt on cards */
-  .feature, .agent-card, .sec-card, .dl-card, .qa-feature, .ref-band, .mock, .hero-lockup, .stat {
-    position: relative;
-    overflow: hidden;
-    transform: perspective(1100px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(var(--ty, 0px));
-    transition: transform .18s ease, border-color .15s ease, box-shadow .2s ease;
-    will-change: transform;
-  }
-  .feature:hover, .agent-card:hover, .sec-card:hover, .dl-card:hover, .qa-feature:hover, .stat:hover { --ty: -2px; }
-  .feature::before, .agent-card::before, .sec-card::before, .dl-card::before, .qa-feature::before, .ref-band::before, .mock::before, .hero-lockup::before, .stat::before {
-    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; z-index: -1;
-    background: radial-gradient(300px circle at var(--gx, 50%) var(--gy, 0%), rgba(255,255,255,.62), rgba(0,190,255,.18) 32%, transparent 64%);
-    opacity: 0; transition: opacity .25s ease;
-  }
-  .feature:hover::before, .agent-card:hover::before, .sec-card:hover::before, .dl-card:hover::before, .qa-feature:hover::before, .ref-band:hover::before, .mock:hover::before, .hero-lockup:hover::before, .stat:hover::before { opacity: 1; }
-  .feature::after, .agent-card::after, .sec-card::after, .dl-card::after, .qa-feature::after, .ref-band::after, .mock::after, .hero-lockup::after, .stat::after {
-    content: ""; position: absolute; inset: -35%; border-radius: inherit; pointer-events: none; z-index: -1;
-    background: linear-gradient(115deg, transparent 38%, rgba(255,255,255,.72) 46%, rgba(0,190,255,.24) 51%, transparent 60%);
-    transform: translateX(-85%) rotate(2deg);
-    animation: sheenSweep 10.5s cubic-bezier(.3,.08,.2,1) infinite;
-    animation-delay: var(--sheen-delay, 0s);
-    opacity: .62;
-  }
-  @keyframes sheenSweep { 0%, 58% { transform: translateX(-85%) rotate(2deg); } 82%, 100% { transform: translateX(85%) rotate(2deg); } }
+  .pillars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .pillar { border: 1px solid var(--line); border-radius: 14px; padding: 18px; background: #fff; }
+  .pillar h3 { margin: 0 0 4px; font-size: 14.5px; color: var(--navy); }
+  .pillar p { margin: 0; font-size: 12.8px; color: var(--ink-2); }
+  .pillar .k { font-size: 10px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--blue); margin-bottom: 8px; }
 
-  /* Primary button pulse + moving glare */
-  .btn-primary, .nav-links a.btn-primary, .hero-cta a.btn-primary, .dl-actions a.btn-primary {
-    position: relative; overflow: hidden;
-    background: linear-gradient(120deg, #0079e3 0%, #009fe8 52%, #00c6ff 100%) !important;
-    box-shadow: 0 12px 28px -12px rgba(0,150,235,.78), 0 0 0 1px rgba(255,255,255,.10) inset !important;
-    animation: btnPulse 3s ease-in-out infinite;
-  }
-  .btn-primary::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(115deg, transparent 32%, rgba(255,255,255,.55) 48%, transparent 64%); transform: translateX(-140%); animation: btnGlare 4.8s ease-in-out infinite; }
-  @keyframes btnPulse { 0%,100% { box-shadow: 0 12px 28px -12px rgba(0,150,235,.72), 0 0 0 0 rgba(0,180,255,.0) !important; } 50% { box-shadow: 0 14px 32px -10px rgba(0,165,245,.92), 0 0 0 4px rgba(0,185,255,.12) !important; } }
-  @keyframes btnGlare { 0%, 55% { transform: translateX(-140%); } 80%, 100% { transform: translateX(140%); } }
-  .feature .ic, .agent-num, .sec-card h3 span { animation: icoFloat 5.5s ease-in-out infinite; }
-  .feature:nth-child(3n+2) .ic, .agent-card:nth-child(3n+2) .agent-num { animation-delay: -1.6s; }
-  .feature:nth-child(3n+3) .ic, .agent-card:nth-child(3n+3) .agent-num { animation-delay: -3.1s; }
-  @keyframes icoFloat { 0%,100% { transform: translateY(0) rotate(0deg); } 50% { transform: translateY(-4px) rotate(-3deg); } }
-  .brand img, .hero-lockup img { transition: transform .25s ease, filter .25s ease; }
-  .brand:hover img.wordmark, .brand:hover img.fusion-word { transform: translateY(-1px); filter: drop-shadow(0 4px 8px rgba(0,150,230,.28)); }
-  .hero-lockup { background: linear-gradient(135deg, rgba(255,255,255,.96), rgba(235,247,255,.86)); }
-  .ref-band { background: linear-gradient(135deg, #0d47a1, #1565c0 48%, #00a8e8 110%) !important; }
-  @media (prefers-reduced-motion: reduce) {
-    .hero-claim, h1 .mag-char, h2 .mag-char, .feature::after, .agent-card::after, .sec-card::after, .dl-card::after, .qa-feature::after, .ref-band::after, .mock::after, .hero-lockup::after, .stat::after, .btn-primary, .btn-primary::after, .feature .ic, .agent-num, .sec-card h3 span { animation: none !important; }
-    .feature, .agent-card, .sec-card, .dl-card, .qa-feature, .ref-band, .mock, .hero-lockup, .stat { transform: none !important; }
-  }
+  .downloads { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); background: var(--soft); }
+  .dl-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+  .dl-card { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 17px; }
+  .dl-card h3 { margin: 0 0 3px; font-size: 14.5px; color: var(--navy); display: flex; align-items: center; gap: 8px; }
+  .dl-card h3 span { font-size: 9.5px; font-weight: 800; letter-spacing: .1em; color: var(--blue); background: #eef5ff; border: 1px solid #d3e3f8; border-radius: 5px; padding: 1px 6px; }
+  .dl-card p { margin: 0 0 10px; font-size: 12.5px; color: var(--ink-2); }
+  .dl-actions { display: flex; flex-wrap: wrap; gap: 7px; }
+  .notice { margin-top: 12px; font-size: 11.5px; color: var(--muted); line-height: 1.55; }
 
+  footer { padding: 28px 0 34px; }
+  .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+  .foot-brand { display: flex; flex-direction: column; gap: 3px; font-size: 11.5px; color: var(--muted); }
+  .foot-brand .brand img { height: 18px; }
+  .foot-links { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; }
+  .foot-links a { color: var(--ink-2); }
+
+  @media (max-width: 760px) {
+    .pillars, .dl-grid { grid-template-columns: 1fr; }
+    .nav-links a:not(.btn) { display: none; }
+    main { padding-top: 48px; }
+  }
+  @media (prefers-reduced-motion: reduce) { h1 { animation: none; color: var(--navy); } .btn { transition: none; } }
 </style>
 </head>
 <body>
 
-<header class="site">
+<header>
   <div class="wrap nav">
     <a class="brand" href="/" aria-label="Ionity Fusion home">
-      <img class="wordmark" src="assets/ionity-wordmark.png" alt="Ionity" />
-      <img class="fusion-word" src="assets/ionity-fusion-word.png" alt="Fusion" />
+      <img src="assets/ionity-wordmark.png" alt="Ionity" />
+      <img src="assets/ionity-fusion-word.png" alt="Fusion" />
     </a>
     <nav class="nav-links">
-      <a href="#interface">Interface</a>
-      <a href="#what">What it does</a>
-      <a href="#agent">Agent</a>
-      <a href="#security">Security</a>
-      <a href="#downloads">Downloads</a>
-      <a href="#references">References</a>
-      <a href="https://github.com/AntwerpDesignsIonity/ionity-fusion" target="_blank" rel="noopener">Source</a>
+      <a href="#overview">Overview</a>
+      <a href="#downloads">Download</a>
+      <a href="https://github.com/AntwerpDesignsIonity/ionity-fusion" target="_blank" rel="noopener">GitHub</a>
       <a class="btn btn-primary btn-sm" href="#downloads">Download Fusion</a>
     </nav>
   </div>
 </header>
 
-<section class="hero">
-  <div class="hero-bg" aria-hidden="true">
-    <div class="beam"></div>
-    <div class="orb o1"></div>
-    <div class="orb o2"></div>
-    <div class="orb o3"></div>
-    <div class="grid"></div>
-    <div class="spot"></div>
-    <canvas class="fx-canvas" id="fxCanvas" aria-hidden="true"></canvas>
-  </div>
-  <div class="wrap">
-    <div class="hero-lockup">
+<main>
+  <div class="wrap hero">
+    <div class="lockup">
       <img src="assets/app-icon-256.png" alt="" />
-      <b>Ionity Fusion</b><i>with AEDi</i>
+      <span>Ionity Fusion · with AEDi</span>
     </div>
     <h1>Agentic Coding &amp; Development</h1>
-    <div class="hero-claim">The Cross-System AI Programming Interface</div>
-    <p class="sub">Ionity Fusion is a desktop agentic coding and development interface where a <b>Main AI</b> plans and an open-source coding <b>Agent</b> builds, fixes, tests and ships across your folders, CLIs, cloud services, MCP tools, browsers, databases and local models — in one governed workspace.</p>
-    <div class="chips">
-      <span class="chip">Agentic coding &amp; development</span>
-      <span class="chip">Cross-system: local + cloud</span>
-      <span class="chip">OpenCode agent engine</span>
-      <span class="chip">MCP tools · CLI Providers</span>
-      <span class="chip">Folder memory · RAG</span>
-      <span class="chip">Local &amp; small models</span>
-      <span class="chip">Sandbox · permissions</span>
-      <span class="chip">Command palette · Ctrl+K</span>
-    </div>
-    <div class="hero-cta">
+    <div class="claim">The Cross-System AI Programming Interface</div>
+    <p class="sub">Plan with Main AI, build with an open-source coding Agent, and keep your files, memory and keys on your PC. One governed desktop workspace for local folders, CLIs, MCP tools, browsers and models.</p>
+    <div class="cta">
       <a class="btn btn-primary" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_x64-setup.exe">Download for Windows</a>
       <a class="btn btn-ghost" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_amd64.AppImage">Linux AppImage</a>
-      <a class="btn btn-soft" href="#interface">Explore the interface</a>
     </div>
-    <div class="hero-note"><b>Local-first desktop</b> · Local profiles · Optional Google sign-in · AES-256-GCM vault · WIPO + GDPR/POPIA guardrails · Policy 986 AED · License AED 900</div>
+    <div class="note">Local-first desktop · Local profiles &amp; optional Google sign-in · AES-256-GCM vault · WIPO + GDPR/POPIA guardrails</div>
+  </div>
+</main>
 
-    <div class="mock" aria-hidden="true">
-      <div class="mock-bar"><span class="dots"><i></i><i></i><i></i></span><img src="assets/app-icon-256.png" alt="" /><span>Ionity Fusion</span><span style="margin-left:auto" class="mono">Chat · workspace</span></div>
-      <div class="mock-body">
-        <div class="mock-chat">
-          <div class="mock-chips"><span class="tag violet">Orchestration ON</span><span class="tag green">Main AI → Agent</span><span class="tag">Shared thread</span></div>
-          <div class="bubble-u">Fix the failing auth test and write a release checklist for this folder.</div>
-          <div class="bubble-a"><b>Main AI</b> handed this workload to the <b>Agent</b> with the full thread, workspace and memory context.</div>
-          <div class="bubble-a">Done — patched <span class="mono">src/auth.ts</span>, created <span class="mono">RELEASE_CHECKLIST.md</span> and verified with <span class="mono">npm test</span>. <span class="tag">Hand off to Main AI</span></div>
-        </div>
-        <div class="mock-right">
-          <div class="mock-label">Quick actions</div>
-          <div class="qa"><span class="ic">◈</span> Review <kbd>CTRL ALT R</kbd></div>
-          <div class="qa"><span class="ic">◎</span> Browser <kbd>CTRL ALT B</kbd></div>
-          <div class="qa"><span class="ic">▸</span> Terminal <kbd>CTRL ALT T</kbd></div>
-          <div class="qa"><span class="ic">❐</span> Open file <kbd>CTRL ALT P</kbd></div>
-          <div class="mock-label" style="margin-top:8px">Files</div>
-          <div class="tree">
-            <div class="d">▾ docs</div>
-            <div class="in">architecture.md</div>
-            <div class="in sel">▸ pricing.md</div>
-            <div class="d">▾ src</div>
-            <div class="in">auth.ts</div>
-            <div class="in">billing.ts</div>
-            <div>README.md</div>
-          </div>
-        </div>
+<section id="overview">
+  <div class="wrap">
+    <div class="pillars">
+      <div class="pillar">
+        <div class="k">Memory &amp; RAG</div>
+        <h3>Your folders, remembered</h3>
+        <p>Append-only <span style="font-family: var(--mono)">.ionity.ai</span> folder notes, hybrid vector + keyword retrieval and a nested AI side for RAG vectors, ML and relations.</p>
+      </div>
+      <div class="pillar">
+        <div class="k">Agentic engine</div>
+        <h3>Plan, build, verify</h3>
+        <p>Bundled open-source OpenCode engine reads code, edits files, runs tests, calls MCP tools and hands results back to Main AI.</p>
+      </div>
+      <div class="pillar">
+        <div class="k">Private by design</div>
+        <h3>Governed, local-first</h3>
+        <p>Encrypted vault, strict/balanced/speedy permissions, sandboxed runs, optional local OCR and offline models with no forced login.</p>
       </div>
     </div>
   </div>
 </section>
 
-<section id="interface" class="interface-section">
+<section id="downloads" class="downloads">
   <div class="wrap">
-    <div class="sec-head">
-      <div class="kicker">What is a cross-system AI programming interface?</div>
-      <h2>One AI interface across every system you build with</h2>
-      <p class="lead">Most dev tools stop at a chat box or autocomplete. Ionity Fusion is an <b>agentic coding and development cockpit</b> that connects the systems your work already lives in — local projects, terminals, cloud providers, MCP tools, browsers, databases, sandboxes and local models — behind one governed interface.</p>
-    </div>
-    <div class="flow" aria-label="Cross-system flow">
-      <span>Local files &amp; folders</span><i>→</i>
-      <span>Terminal &amp; CLIs</span><i>→</i>
-      <span>Cloud &amp; APIs</span><i>→</i>
-      <span>MCP tools</span><i>→</i>
-      <span>Browser sessions</span><i>→</i>
-      <span>Databases</span><i>→</i>
-      <span>Local models</span>
-      <em>→ Fusion Agentic Interface → verify → remember</em>
-    </div>
-    <div class="interface-grid">
-      <article class="feature"><div class="ic">▣</div><h3>Local project system</h3><p>Open any folder: Fusion indexes files, builds a searchable file tree and writes append-only, hash-chained <span class="mono">.ionity.ai</span> folder memory plus a local <span class="mono">AEDi/</span> memory and semantic-index folder.</p></article>
-      <article class="feature"><div class="ic">⌘</div><h3>Agentic coding engine</h3><p>Bundled open-source <b>OpenCode</b> (MIT) runs the Agent: it reads code, edits files, runs commands, git, builds and tests. Main AI orchestrates and hands workloads to the Agent in the shared thread.</p></article>
-      <article class="feature"><div class="ic">⇄</div><h3>Cloud, CLI &amp; MCP layer</h3><p>Connect AI providers through OpenCode accounts or API keys; wire official MCP servers; sign in to Google Cloud, Azure, Cloudflare, AWS, GoDaddy and GitHub CLIs; connect databases and the in-app browser.</p></article>
-      <article class="feature"><div class="ic">◈</div><h3>Local &amp; small models</h3><p>Run fully local with Ollama, LM Studio, llama.cpp, vLLM or Jan, or one-click pull small models like llama3.2:1b — ideal for private coding, offline work and agent tasks.</p></article>
-      <article class="feature"><div class="ic">⛨</div><h3>Governed by design</h3><p>Always-on <b>WIPO + GDPR/POPIA guardrails</b>, strict/balanced/speedy permissions, explicit path grants, encrypted Sandbox environment snapshots and an optional lock screen protect every action.</p></article>
-      <article class="feature"><div class="ic">✦</div><h3>Desktop GUI built for flow</h3><p>Command palette (<span class="mono">Ctrl+K</span>), inline folder-location picker, compact catalog cards, optional local <b>AEDi Sight</b> OCR, encrypted vault, local profiles and optional Google sign-in.</p></article>
-    </div>
-  </div>
-</section>
-
-<section id="what">
-  <div class="wrap">
-    <div class="sec-head">
-      <div class="kicker">Inside the interface</div>
-      <h2>From idea to verified change — across every system</h2>
-      <p class="lead">Read → plan → act → verify → remember. Every answer is grounded in your files and folder memory; every change is made by the Agent with your permission.</p>
-    </div>
-    <div class="grid-3">
-      <article class="feature"><div class="ic">⇄</div><h3>Main AI ↔ Agent handoffs</h3><p>Main AI answers questions and hands hands-on work to the Agent with the shared thread, workspace, memory and local AEDi context — in either direction. Orchestration is ON by default and toggleable in Chat.</p></article>
-      <article class="feature"><div class="ic">◈</div><h3>Local &amp; small models</h3><p>Connect Ollama, LM Studio, llama.cpp, vLLM or Jan with no cloud key. Pull small models like llama3.2:1b or qwen2.5:1.5b for fully offline work; switch to cloud accounts when you need more power.</p></article>
-      <article class="feature"><div class="ic">◫</div><h3>Folder memory, RAG &amp; local AEDi</h3><p>Every folder carries a hash-chained <span class="mono">.ionity.ai</span> memory. Hybrid vector + keyword retrieval cites exact files and lines, while the local <span class="mono">AEDi/</span> folder holds memory, breadcrumbs and semantic index.</p></article>
-      <article class="feature"><div class="ic">✧</div><h3>Guardrails &amp; clean memory</h3><p><b>WIPO + GDPR/POPIA</b> guardrails apply to every Main AI, AEDi and Agent prompt. Personal data stays local; secrets are redacted; conversations and memory can be inspected, exported, corrected or erased.</p></article>
-      <article class="feature"><div class="ic">⚙</div><h3>Automation recipes</h3><p>Six one-click scheduled automations: morning briefing, work log, weekly health check, secrets &amp; dependency sweep, backup reminder and AI memory review — editable in Chat → Tasks.</p></article>
-      <article class="feature"><div class="ic">⌁</div><h3>CLI Providers &amp; in-app Browser</h3><p>Connect Google Cloud, Azure, Cloudflare, GoDaddy, GitHub and major CLIs over HTTPS with green / orange / red status lines. Use <b>Connect all platforms</b> in the browser to open sign-in windows and wire MCP connectors automatically.</p></article>
-      <article class="feature"><div class="ic">⛨</div><h3>Sandbox &amp; permissions</h3><p>Create a Sandbox: copy all environments encrypted (OS, security credentials, CLI Providers, databases, AI keys), build a folder structure and choose sandbox-only, extra folders or whole-machine access.</p></article>
-      <article class="feature"><div class="ic">◉</div><h3>AEDi Sight — optional local OCR</h3><p>A small built-in on-device OCR engine reads pasted or attached images locally and guides Main AI. Off by default, no large vision model required and nothing leaves your PC.</p></article>
-      <article class="feature"><div class="ic">⌘</div><h3>Command palette &amp; folder picker</h3><p>Press <span class="mono">Ctrl+K</span> to jump between pages, start chats, switch themes, open folders or log out. Change the active project folder right from the Chat composer.</p></article>
-    </div>
-  </div>
-</section>
-
-<section id="agent" class="agent-section">
-  <div class="wrap">
-    <div class="sec-head">
-      <div class="kicker">Open-source agent engine</div>
-      <h2>An open-source coding Agent, orchestrated inside your desktop</h2>
-      <p class="lead">At the core of the cross-system interface is the open-source <b>OpenCode</b> engine (MIT). Main AI plans, the Agent reads your code, edits files, runs commands and tests, calls MCP tools and verifies results — while your keys, files, memory and local models stay under your control.</p>
-    </div>
-    <div class="agent-layout">
-      <div class="agent-cards">
-        <article class="agent-card">
-          <div class="agent-num">01</div>
-          <h3>OpenCode engine inside</h3>
-          <p>The agent is not a black box. Fusion bundles the open-source OpenCode engine and keeps its fork public (<a href="https://github.com/AntwerpDesignsIonity/opencode" target="_blank" rel="noopener">AntwerpDesignsIonity/opencode</a>, MIT), driven through Fusion's own clean UI and vault.</p>
-        </article>
-        <article class="agent-card">
-          <div class="agent-num">02</div>
-          <h3>Reads, edits, runs, verifies</h3>
-          <p>Codebase-aware answers with exact file paths and line numbers; the Agent can edit files, run git, tests and build commands, then report what changed and what was verified.</p>
-        </article>
-        <article class="agent-card">
-          <div class="agent-num">03</div>
-          <h3>MCP tools &amp; CLI Providers</h3>
-          <p>Official remote MCP connectors (Canva, Figma, Slack, GitHub, Notion, Linear, Stripe, Supabase…) plus HTTPS-connected cloud and DNS CLIs — Google Cloud, Azure, Cloudflare, AWS, GoDaddy and more.</p>
-        </article>
-        <article class="agent-card">
-          <div class="agent-num">04</div>
-          <h3>Cloud models or fully local</h3>
-          <p>Use connected OpenCode accounts, API-key providers or run local and small models with Ollama, LM Studio, llama.cpp, vLLM or Jan. No key needed locally; pull a small model like llama3.2:1b in one click.</p>
-        </article>
-        <article class="agent-card">
-          <div class="agent-num">05</div>
-          <h3>Human-in-the-loop permissions</h3>
-          <p>Strict, Balanced or Speedy modes; explicit folder grants; in-app permission prompts for outside paths; Sandbox scopes where whole-machine access is a separate confirmed red grant.</p>
-        </article>
-        <article class="agent-card">
-          <div class="agent-num">06</div>
-          <h3>Memory, skills &amp; automation</h3>
-          <p>Append-only hash-chained <span class="mono">.ionity.ai</span> folder memory, hybrid RAG, reusable skills, scheduled automations and a local <span class="mono">AEDi/</span> folder with profile, engagement, working ways and breadcrumbs.</p>
-        </article>
-      </div>
-      <div class="agent-terminal" aria-hidden="true">
-        <div class="term-bar"><i></i><i></i><i></i><span>agent · opencode engine</span></div>
-        <pre><span class="term-prompt">❯</span> Main AI handed a workload to the Agent
-<span class="term-dim">context</span> workspace · .ionity.ai · memories · AEDi/
-
-<span class="term-prompt">❯</span> Fix the failing auth test and run the suite
-<span class="term-dim">tool</span> read <span class="term-file">src/auth.ts</span>
-<span class="term-dim">tool</span> grep <span class="term-str">"issueTokens"</span>
-<span class="term-ok">✓</span> patched refresh-token rotation
-<span class="term-dim">tool</span> bash <span class="term-str">npm test</span>
-<span class="term-ok">✓</span> 14 passed · 0 failed
-<span class="term-dim">result</span> handoff ready → Main AI verifies &amp; summarises
-<span class="term-cursor"></span></pre>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="built-for">
-  <div class="wrap">
-    <div class="sec-head">
-      <div class="kicker">Built for the way you work</div>
-      <h2>One workspace for makers, operators and engineers</h2>
-    </div>
-    <div class="personas">
-      <div class="persona"><span class="dot"></span><div><b>Developers &amp; engineers</b> — read code, fix bugs, run tests, review changes and use your real CLIs, databases and keys.</div></div>
-      <div class="persona"><span class="dot"></span><div><b>Founders &amp; operators</b> — daily briefings, decision logs, documents and folder memory that stays with the business.</div></div>
-      <div class="persona"><span class="dot"></span><div><b>Researchers &amp; analysts</b> — grounded answers over large folders with exact citations and a searchable memory vault.</div></div>
-      <div class="persona"><span class="dot"></span><div><b>Agencies &amp; consultants</b> — keep each client folder separate, capture pages with the extension and reuse your working ways.</div></div>
-      <div class="persona"><span class="dot"></span><div><b>IT &amp; power users</b> — connect cloud and DNS CLIs, copy environments into a Sandbox and control exactly what the Agent can reach.</div></div>
-      <div class="persona"><span class="dot"></span><div><b>Privacy-first teams</b> — local models, OS device-key vault, no telemetry and no forced login.</div></div>
-    </div>
-  </div>
-</section>
-
-<section id="security">
-  <div class="wrap">
-    <div class="sec-head">
-      <div class="kicker">Security you can explain to a client</div>
-      <h2>Private by default. Explicit by design.</h2>
-      <p class="lead">Your files, memory, keys and conversations stay on your PC unless you connect a cloud model or provider yourself. Guardrails are built into every prompt.</p>
-    </div>
-    <div class="sec-grid">
-      <div class="sec-card"><h3><span>1</span> Encrypted vault</h3><p>Memory, index, chats, connector tokens, CLI credentials and database DSNs live in one AES-256-GCM vault file with a fresh nonce per save.</p></div>
-      <div class="sec-card"><h3><span>2</span> Local profiles, optional Google</h3><p>Fusion opens with a local profile on this PC — no forced login. Google/Firebase sign-in is optional and remembers your profile across devices; the lock screen is optional too.</p></div>
-      <div class="sec-card"><h3><span>3</span> WIPO + GDPR/POPIA guardrails</h3><p>Copyright, attribution, data minimisation, consent, purpose limitation, redaction and data-subject rights are enforced across Main AI, AEDi and Agent runs. Secrets never enter prompts.</p></div>
-      <div class="sec-card"><h3><span>4</span> HTTPS-only CLI Providers</h3><p>Vendor OAuth/device login opens in the browser; token validation uses allowlisted HTTPS endpoints only. Each provider line shows green, orange or red status.</p></div>
-      <div class="sec-card"><h3><span>5</span> Sandbox &amp; permission prompts</h3><p>Copy all environments (optional per group, including Security &amp; signing credentials), build a folder structure and choose the scope. Whole-machine access requires explicit confirmation and is logged.</p></div>
-      <div class="sec-card"><h3><span>6</span> Hash-chained folder memory</h3><p>Every action in <span class="mono">.ionity.ai</span> is append-only and hash-chained; integrity verification is built into Settings → Vault &amp; privacy. New folders are noted and indexed automatically.</p></div>
-      <div class="sec-card"><h3><span>7</span> No telemetry</h3><p>Usage engagement and the ML profile stay in the local <span class="mono">AEDi/</span> folder and encrypted vault. Nothing leaves the PC for analytics.</p></div>
-      <div class="sec-card"><h3><span>8</span> Policy 986 AED · License AED 900</h3><p>Authorship, provenance and governance are defined by the Ionity / Antwerp Designs policy pack. MIT core · CP-ionity connector layer.</p></div>
-    </div>
-  </div>
-</section>
-
-<section class="band" id="quick-actions">
-  <div class="wrap">
-    <div class="sec-head">
-      <div class="kicker">Right-side quick actions</div>
-      <h2>One shortcut away from the next step</h2>
-    </div>
-    <div class="qa-grid qa-grid-6">
-      <div class="qa-feature"><div class="row"><b>⌘ Command palette</b><kbd>CTRL K</kbd></div><p>Search pages, run actions, jump to recent folders, toggle theme, lock or log out.</p></div>
-      <div class="qa-feature"><div class="row"><b>◈ Review</b><kbd>CTRL ALT R</kbd></div><p>Run an AEDi review of the active folder and write the report to its memory.</p></div>
-      <div class="qa-feature"><div class="row"><b>◎ Browser</b><kbd>CTRL ALT B</kbd></div><p>Open the in-app browser with persistent sessions and Connect-for-AI tiles.</p></div>
-      <div class="qa-feature"><div class="row"><b>▸ Terminal</b><kbd>CTRL ALT T</kbd></div><p>Jump to the Canvas local CLI to run commands inside your workspace.</p></div>
-      <div class="qa-feature"><div class="row"><b>❐ Open file</b><kbd>CTRL ALT P</kbd></div><p>Preview any allowed local file in Canvas without leaving the conversation.</p></div>
-      <div class="qa-feature"><div class="row"><b>▣ Folder location</b><kbd>INLINE</kbd></div><p>Switch the active project folder directly from the Chat composer toolbar.</p></div>
-    </div>
-  </div>
-</section>
-
-<section id="downloads" class="band">
-  <div class="wrap">
-    <div class="sec-head">
-      <div class="kicker">Downloads · v1.0.0</div>
-      <h2>Get Ionity Fusion</h2>
-      <p class="lead">Built for Windows x64 and Linux x64 from the same source. Verify checksums before installing.</p>
+    <div class="sec-title">
+      <h2>Download Ionity Fusion</h2>
+      <p>Version 1.0.0 · Windows x64 &amp; Linux x64</p>
     </div>
     <div class="dl-grid">
       <div class="dl-card">
-        <h3>Windows <span class="os">X64</span></h3>
-        <p>Installer (NSIS, current user) or portable executable with bundled resources and the OpenCode engine.</p>
+        <h3>Windows <span>X64</span></h3>
+        <p>Installer or portable executable with bundled resources and engine.</p>
         <div class="dl-actions">
-          <a class="btn btn-primary btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_x64-setup.exe">Download installer</a>
+          <a class="btn btn-primary btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_x64-setup.exe">Installer</a>
           <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/IonityFusion.exe">Portable EXE</a>
         </div>
-        <div class="dl-meta"><span>WebView2 runtime</span><span>SHA-256 in SHA256SUMS.txt</span></div>
       </div>
       <div class="dl-card">
-        <h3>Linux <span class="os">X64</span></h3>
-        <p>AppImage, Debian package, or portable binary + resources tarball. Built and tested in Ubuntu 22.04.</p>
+        <h3>Linux <span>X64</span></h3>
+        <p>AppImage, Debian package, or portable tarball.</p>
         <div class="dl-actions">
           <a class="btn btn-primary btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_amd64.AppImage">AppImage</a>
           <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/Ionity.Fusion_1.0.0_amd64.deb">.deb</a>
-          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/IonityFusion-linux-x64.tar.gz">Portable tar.gz</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/IonityFusion-linux-x64.tar.gz">tar.gz</a>
         </div>
-        <div class="dl-meta"><span>WebKitGTK 4.1</span><span>SHA256SUMS-linux.txt</span></div>
       </div>
       <div class="dl-card">
-        <h3>Browser capture extension</h3>
-        <p>Manifest V3 side panel for Chrome, Edge and Brave with bundled offline OCR (English + Afrikaans) and a native bridge — no open port.</p>
+        <h3>Browser extension</h3>
+        <p>Manifest V3 capture extension for Chrome, Edge and Brave.</p>
         <div class="dl-actions">
-          <a class="btn btn-soft btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/IonityFusion-chrome-extension.zip">Download extension zip</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/IonityFusion-chrome-extension.zip">Extension zip</a>
         </div>
-        <div class="dl-meta"><span>Pinned ID opojoiifndlojbpiknledokhlcfinahn</span></div>
       </div>
       <div class="dl-card">
-        <h3>Source, docs &amp; checksums</h3>
-        <p>MIT-licensed source, architecture and security docs, QA evidence and release checksums on GitHub.</p>
+        <h3>Source &amp; checksums</h3>
+        <p>Public repository, releases, SHA-256 checksums and references.</p>
         <div class="dl-actions">
-          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion" target="_blank" rel="noopener">Public repository</a>
-          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/SHA256SUMS.txt">SHA256SUMS.txt</a>
-          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/SHA256SUMS-linux.txt">Linux checksums</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion" target="_blank" rel="noopener">Repository</a>
+          <a class="btn btn-ghost btn-sm" href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/SHA256SUMS.txt">SHA256SUMS</a>
+          <a class="btn btn-ghost btn-sm" href="references.pdf">References PDF</a>
         </div>
-        <div class="dl-meta"><span>Policy 986 AED</span><span>License AED 900</span></div>
       </div>
     </div>
-    <div class="notice"><b>Build notes:</b> Windows binaries are not yet Authenticode-signed, so SmartScreen may warn on first install. Local profiles work without any account; Google/Firebase sign-in is optional and needs your own OAuth client + Firebase project details (configurable on the start screen). Vendor CLI/OAuth providers require your own sign-in at runtime. Linux packages are from the previous build; Windows assets are current.</div>
-  </div>
-</section>
-
-<section id="references" style="padding:56px 0">
-  <div class="wrap">
-    <div class="ref-band">
-      <div>
-        <h2>SOLID UNSEEN — References &amp; Evidence</h2>
-        <p>Public websites, profiles, public repositories (private counts only), gallery works, logos, licences, markets, security posture and a Microsoft ecosystem section with public links and pending login-gated items.</p>
-      </div>
-      <div class="dl-actions">
-        <a class="btn btn-primary" href="references.pdf">Open references PDF</a>
-        <a class="btn btn-ghost" href="https://index.ionity.co.za" target="_blank" rel="noopener">Ionity Index</a>
-      </div>
-    </div>
+    <div class="notice">Build notes: Windows binaries are unsigned, so SmartScreen may warn on first install. Local profiles need no account; Google sign-in is optional. Linux packages are from the previous build.</div>
   </div>
 </section>
 
 <footer>
-  <div class="wrap">
-    <div class="foot-top">
-      <div>
-        <a class="brand" href="/" style="margin-bottom:10px"><img class="wordmark" src="assets/ionity-wordmark.png" alt="Ionity" /><img class="fusion-word" src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
-        <div>Ionity Global (Pty) Ltd · Antwerp Designs (Est. 2018)</div>
-        <div>Founder: Johan Wilhelm van Antwerp · ORCID 0009-0005-7181-0347</div>
-        <div style="margin-top:6px">Policy 986 AED · License AED 900 · MIT core · CP-ionity connector layer</div>
-      </div>
-      <div class="foot-links">
-        <a href="https://github.com/AntwerpDesignsIonity/ionity-fusion" target="_blank" rel="noopener">GitHub</a>
-        <a href="https://github.com/AntwerpDesignsIonity/ionity-fusion/releases" target="_blank" rel="noopener">Releases</a>
-        <a href="https://index.ionity.co.za" target="_blank" rel="noopener">Ionity Index</a>
-        <a href="https://www.ionity.co.za" target="_blank" rel="noopener">ionity.co.za</a>
-        <a href="https://www.ionity.today" target="_blank" rel="noopener">ionity.today</a>
-        <a href="references.pdf">References PDF</a>
-      </div>
+  <div class="wrap foot">
+    <div class="foot-brand">
+      <a class="brand" href="/"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
+      <span>Ionity Global (Pty) Ltd · Antwerp Designs (Est. 2018) · Centurion, South Africa</span>
+      <span>Policy 986 AED · License AED 900 · © 2018–2026 All Rights Reserved</span>
     </div>
-    <div class="foot-legal">
-      <span>© 2018–2026 Antwerp Designs | Ionity (Pty) Ltd | Ionity Global (Pty) Ltd — All Rights Reserved — TM · Centurion, South Africa</span>
-      <span>Local-first · Data stays on your PC · Ionity Global is independent of the European EV-charging network IONITY GmbH.</span>
+    <div class="foot-links">
+      <a href="https://github.com/AntwerpDesignsIonity/ionity-fusion" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.ionity.co.za" target="_blank" rel="noopener">ionity.co.za</a>
+      <a href="https://index.ionity.co.za" target="_blank" rel="noopener">Ionity Index</a>
+      <a href="references.pdf">References</a>
     </div>
   </div>
 </footer>
 
-<script src="assets/site.js" defer></script>
 </body>
 </html>
