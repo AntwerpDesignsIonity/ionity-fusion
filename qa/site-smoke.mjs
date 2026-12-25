@@ -93,6 +93,7 @@ for (const d of devices) {
     console.log(`${charMove ? "PASS" : "FAIL"} magnetic headline (${d.name}) ${charMove.slice(0, 70)}`);
     const h2 = page.locator(".sec-head h2").first();
     await h2.scrollIntoViewIfNeeded();
+    await page.waitForTimeout(650);
     const hb = await h2.boundingBox();
     if (hb) {
       await page.mouse.move(hb.x + hb.width * 0.55, hb.y + hb.height * 0.5);
