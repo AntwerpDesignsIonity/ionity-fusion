@@ -94,7 +94,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;back
 <div class="badge-row"><span class="tag green">v1.0.0</span><span class="tag">Node 22+</span><span class="tag">MIT core</span><span class="tag violet">Python + TypeScript SDKs</span><span class="tag">VSIX published</span></div>
 <h2>Install &amp; run</h2>
 <pre><code># Install the fusion bin from the public repository
-npm install -g github:AntwerpDesignsIonity/ionity-fusion
+npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/ionity-fusion-1.0.0.tgz
 
 # Headless run (uses the bundled/local OpenCode engine, or FUSION_OPENCODE)
 fusion run "Harden the APK release pipeline" --workspace . --json
@@ -110,6 +110,7 @@ fusion serve --port 8791
 
 # CDP browser-agent verify loop with proof screenshot
 fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
+<p class="note"><b>Prefer a pinned package?</b> Install the release tarball: <code>npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/ionity-fusion-1.0.0.tgz</code> (97 KB, SHA-256 <code>3743b45bad5a7978f148e6aa75b4420cec72edc97d6dd1eabb64cdbdb788dbc6</code>). The root package ships only <code>cli/</code>, <code>sdk/</code>, <code>extensions/vscode/</code>, the Neumathway worker, README, licence and server.json (28 files, 233 KB unpacked).</p>
 <h2>Command map</h2>
 <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th><th>Engine / network</th></tr></thead><tbody>
 <tr><td><code>fusion run "&lt;prompt&gt;"</code></td><td>Runs the prompt; returns answer, tools, engine path, model, timing. <code>--json</code> for machines; <code>--workspace</code>, <code>--model</code>, <code>--auto</code>, <code>--local</code>, <code>--strict</code>.</td><td>Bundled / PATH OpenCode engine. Falls back to the deterministic offline workspace analyst and reports <code>engine_source</code> / <code>engine_error</code>; <code>--strict</code> fails instead.</td></tr>

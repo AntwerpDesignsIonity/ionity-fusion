@@ -9,6 +9,15 @@
   "bin": {
     "fusion": "cli/bin/fusion.mjs"
   },
+  "files": [
+    "cli/",
+    "sdk/",
+    "extensions/vscode/",
+    "cloudflare/worker/worker.mjs",
+    "server.json",
+    "README.md",
+    "LICENSE"
+  ],
   "scripts": {
     "fusion": "node cli/bin/fusion.mjs",
     "dev": "vite --port 1420 --strictPort",

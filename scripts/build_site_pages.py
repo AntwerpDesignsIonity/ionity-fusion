@@ -201,8 +201,8 @@ def faq_ld(items):
 # 1) Download page — all binaries, hashes, signing status, install command
 # ---------------------------------------------------------------------------
 WINDOWS = [
-    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.4 MB", "2026-12-25", "f11edb1f90c3776655ddc22760bba26655dc3b33b2923f171a664ec83a97bfbb", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
-    ("Windows Portable (x64)", "IonityFusion.exe", "22.8 MB", "2026-12-25", "d689cd8d2d7d4c883056b347c7d353acac611d80ce8b47991463530b621c80e5", "No installation · run from any folder", "Unsigned"),
+    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.4 MB", "2026-12-26", "fc5694c7e7f1dadf2912bcda1db5e9774223287a2621037a9a9b525351e55f48", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
+    ("Windows Portable (x64)", "IonityFusion.exe", "22.8 MB", "2026-12-26", "baf5a677917e694e5f668d8b4320173ebeb0bd431ebd2dd3768b55b1710877df", "No installation · run from any folder", "Unsigned"),
 ]
 LINUX = [
     ("Linux AppImage (x64)", "Ionity.Fusion_1.0.0_amd64.AppImage", "193.6 MB", "2026-12-21", "3a3af53219a40f87dcf2f99e7ca052e51857b8340c2f116b0771d745d269b5e4", "Ubuntu 22.04 build · previous release", "Checksums published"),
@@ -211,7 +211,7 @@ LINUX = [
     ("Linux binary (x64)", "IonityFusion-linux-x64", "10.4 MB", "2026-12-21", "6ca125828c81c79bf520843c76149de038bbef12a4d28dda427417800923c480", "Binary only (pair with resources) · previous release", "Checksums published"),
 ]
 OTHER = [
-    ("Browser extension", "IonityFusion-chrome-extension.zip", "17.0 MB", "2026-12-21", "d82e2ec1ed494490bcb77bd5208364546db678456d5afc64aeddc942a76ff86a", "Manifest V3 side panel for Chrome, Edge and Brave - offline OCR - pinned ID opojoiifndlojbpiknledokhlcfinahn", "Zip - unsigned"),
+    ("Browser extension", "IonityFusion-chrome-extension.zip", "17.0 MB", "2026-12-26", "d70250302e56e6b23b9130276ec2ac04c876882bcb5d2d5f6bbc454f8fd94885", "Manifest V3 side panel for Chrome, Edge and Brave - offline OCR - pinned ID opojoiifndlojbpiknledokhlcfinahn", "Zip - unsigned"),
     ("VS Code extension (VSIX)", "ionity-fusion-1.0.0.vsix", "72 KB", "2026-12-26", "996ef420f9d22f36295e80ee80668d0e105f3c977d7f4a4f327002a2ab31367d", "Agent panel - explain selection - diff-reviewed patches with Apply/Reject gate - local FIM Tab completions - LSP diagnostics - CDP page verify", "VSIX - unsigned"),
 ]
 
@@ -241,7 +241,7 @@ download_body = f"""<div class="kicker">Download &middot; v1.0.0</div>
 <div class="card"><p class="note" style="margin:0 0 10px">The website is an installable Progressive Web App - same brand, same navigation, offline shell. On iPhone/iPad use Safari &rarr; Share &rarr; <b>Add to Home Screen</b>. On Android use Chrome &rarr; Menu &rarr; <b>Install app</b>. No app store required.</p><a class="btn btn-soft" href="index.html">Open the installable web app</a></div>
 <h2>CLI, local server, SDK &amp; VS Code extension</h2>
 <pre><code># Global CLI (from the public repository)
-npm install -g github:AntwerpDesignsIonity/ionity-fusion
+npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/ionity-fusion-1.0.0.tgz
 
 # Run a prompt headlessly (CI / terminal)
 fusion run "Harden this APK release pipeline" --workspace . --json
@@ -253,6 +253,7 @@ fusion plan "build RAG over this folder"
 
 # CDP browser-agent verify loop with proof screenshot
 fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
+<p class="note"><b>CLI package:</b> <a href="{RELEASES}ionity-fusion-1.0.0.tgz">ionity-fusion-1.0.0.tgz</a> (97 KB, SHA-256 <code>3743b45bad5a7978f148e6aa75b4420cec72edc97d6dd1eabb64cdbdb788dbc6</code>) - the tarball installs the <code>fusion</code> bin with the CLI, SDKs, VS Code extension source and Neumathway planner; no React/Tauri dependencies are pulled in.</p>
 <p class="note">Full commands, Python/TS SDK snippets and VS Code install notes: <a href="cli.html">CLI &amp; SDK</a> &middot; <a href="agent-manager.html">Agents &amp; IDE parity</a>. Install the VS Code extension from the downloaded <code>.vsix</code> (Extensions &rarr; &hellip; &rarr; Install from VSIX).</p>
 <h2>Verify a download</h2>
 <pre><code># Windows PowerShell
@@ -541,7 +542,7 @@ cli_body = f"""<div class="kicker">CLI &middot; local server &middot; SDK &middo
 <div class="badge-row"><span class="tag green">v1.0.0</span><span class="tag">Node 22+</span><span class="tag">MIT core</span><span class="tag violet">Python + TypeScript SDKs</span><span class="tag">VSIX published</span></div>
 <h2>Install &amp; run</h2>
 <pre><code># Install the fusion bin from the public repository
-npm install -g github:AntwerpDesignsIonity/ionity-fusion
+npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/ionity-fusion-1.0.0.tgz
 
 # Headless run (uses the bundled/local OpenCode engine, or FUSION_OPENCODE)
 fusion run "Harden the APK release pipeline" --workspace . --json
@@ -557,6 +558,7 @@ fusion serve --port 8791
 
 # CDP browser-agent verify loop with proof screenshot
 fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
+<p class="note"><b>Prefer a pinned package?</b> Install the release tarball: <code>npm install -g {RELEASES}ionity-fusion-1.0.0.tgz</code> (97 KB, SHA-256 <code>3743b45bad5a7978f148e6aa75b4420cec72edc97d6dd1eabb64cdbdb788dbc6</code>). The root package ships only <code>cli/</code>, <code>sdk/</code>, <code>extensions/vscode/</code>, the Neumathway worker, README, licence and server.json (28 files, 233 KB unpacked).</p>
 <h2>Command map</h2>
 <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th><th>Engine / network</th></tr></thead><tbody>
 <tr><td><code>fusion run "&lt;prompt&gt;"</code></td><td>Runs the prompt; returns answer, tools, engine path, model, timing. <code>--json</code> for machines; <code>--workspace</code>, <code>--model</code>, <code>--auto</code>, <code>--local</code>, <code>--strict</code>.</td><td>Bundled / PATH OpenCode engine. Falls back to the deterministic offline workspace analyst and reports <code>engine_source</code> / <code>engine_error</code>; <code>--strict</code> fails instead.</td></tr>

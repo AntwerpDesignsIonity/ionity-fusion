@@ -14,7 +14,7 @@ const read = (rel) => fs.readFileSync(path.join(site, rel), "utf8");
 const PAGES = ["index.html", "download.html", "agent-manager.html", "pricing.html", "faq.html", "compare.html", "trust.html", "changelog.html", "cli.html", "local-memory.html", "vault.html", "mcp.html"];
 const REQUIRED = [
   ...PAGES,
-  "llms.txt", "llms-full.txt", "humans.txt", "security.txt", "server.json", "sitemap.xml", "robots.txt", "manifest.webmanifest", "sw.js",
+  "offline.html", "llms.txt", "llms-full.txt", "humans.txt", "security.txt", "server.json", "sitemap.xml", "robots.txt", "manifest.webmanifest", "sw.js",
   ".well-known/security.txt", ".well-known/security.txt.asc", ".well-known/agent.json", ".well-known/agent-card.json",
   "assets/Fusion-Governance-Statement-v1.0.pdf", "assets/Fusion-Vault-Crypto-Spec-v1.0.pdf", "assets/ionity-security-pgp.asc",
   "assets/SBOM.cdx.json", "assets/SBOM.cdx.json.sha256", "assets/VAULT_CRYPTO_SPEC.md", "assets/og-cover.png", "assets/icon-192.png", "assets/icon-512.png",

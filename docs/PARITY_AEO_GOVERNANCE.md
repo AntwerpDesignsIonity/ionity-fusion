@@ -59,7 +59,9 @@ This is the delivery map for the Tier 1–4 request. Every claim points to real 
 - `node qa/vscode-extension-test.mjs` — activation, 7 commands, webview HTML/CSP, FIM provider, endpoint guard: **passed**.
 - `node qa/aeo-test.mjs` — 12 pages, 19 FAQ items, JSON-LD, security.txt + PGP armor/signature, agent card, server.json, sitemap, 274 internal links, SBOM: **passed**.
 - `mcp-publisher validate server.json` — **valid** (schema 2025-12-11).
-- Live: all 12 page URLs + AEO/governance files return **HTTP 200**; 11 subpages checked via CDP at desktop + mobile with **0 console / 0 network errors**; subpages have **no horizontal overflow** at 360/390/768/1440; homepage smoke passes 5 viewports.
+- Live: all 12 page URLs + AEO/governance files return **HTTP 200** (clean URLs; `.html` requests redirect to clean URLs); 11 subpages checked via CDP at desktop + mobile with **0 console / 0 network errors**; subpages have **no horizontal overflow** at 360/390/768/1440; homepage smoke passes 5 viewports; `qa/site-ui-smoke.mjs` passes **179/179** checks across 9 device sizes after enlarging the mobile Get Fusion tap target to 44 px.
+- Desktop app rebuilt with the new UI/backend (Tauri NSIS build, installer 112.4 MB), packaged (`scripts/package.ps1`) and installed at `%LOCALAPPDATA%\Ionity Fusion\ionity-fusion.exe`; Windows hashes on the Download page match the refreshed GitHub release digests.
+- CLI install was verified from the pinned release tarball (`ionity-fusion-1.0.0.tgz`, 97 KB): `npm install -g <release-tarball>` installs the `fusion` bin; `fusion --version`, `fusion plan`, `fusion --mini --local` and the real bundled-engine run all succeeded. (On Windows npm 11, `npm install -g github:...` produced a broken junction to a cleaned cache dir; the published tarball URL is the reliable install path and is what the site documents.)
 - Cloudflare Worker deployed; version `5d86afa4-e615-4159-a978-2d70c91233bf` (or newer after redeploy).
 
 ## Honest gaps / next actions
@@ -69,4 +71,5 @@ This is the delivery map for the Tier 1–4 request. Every claim points to real 
 3. **JetBrains plugin**: planned next; not shipped.
 4. **Desktop LSP**: the VS Code extension has language-server diagnostics via VS Code; the desktop CodeMirror editor has language packs + local FIM/proposals, not a full LSP client.
 5. **Real local FIM model**: FIM was verified against a mocked local Ollama-format endpoint; no Ollama model was installed on the build PC. Configure `qwen2.5-coder:1.5b` (or similar) to use it live.
-6. **PGP key custody**: private key + passphrase are in `E:\.DeepSeek\.Ionity Fusion\.secrets\security-pgp` (outside the repository); move them into an offline vault/password manager and back them up. The key is published and the detached security.txt signature verifies.
+6. **GitHub Actions billing lock**: CI / Deploy Site runs for this push failed to start with `The job was not started because your account is locked due to a billing issue` (no steps ran). The workflow files are committed and validated locally; they will execute once the account billing issue is resolved. The site was deployed manually through Cloudflare.
+7. **PGP key custody**: private key + passphrase are in `E:\.DeepSeek\.Ionity Fusion\.secrets\security-pgp` (outside the repository); move them into an offline vault/password manager and back them up. The key is published and the detached security.txt signature verifies.

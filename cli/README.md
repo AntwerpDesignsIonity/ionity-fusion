@@ -3,8 +3,8 @@
 Headless access to the same governed workspace as the Ionity Fusion desktop app: `fusion run`, `fusion --mini`, deterministic Neumathway plans, a local HTTP + NDJSON + WebSocket API, and a CDP browser-agent verify loop.
 
 ```bash
-# From the public repository (root package exposes the fusion bin)
-npm install -g github:AntwerpDesignsIonity/ionity-fusion
+# Install the pinned release tarball (97 KB; exposes the fusion bin)
+npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/ionity-fusion-1.0.0.tgz
 # or run without installing
 node cli/bin/fusion.mjs --help
 ```
