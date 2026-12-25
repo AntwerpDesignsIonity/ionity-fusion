@@ -60,18 +60,33 @@ if ($GitHubPages) {
 }
 
 # Default: Cloudflare Worker Static Assets with custom domain ai.ionity.co.za.
-$workersToken = [System.Environment]::GetEnvironmentVariable('DNS IONITY GLOBAL CLOUDFLARE')
-if ($workersToken) {
-  $env:CLOUDFLARE_API_TOKEN = $workersToken
-} elseif (-not $env:CLOUDFLARE_API_TOKEN) {
-  throw "Set CLOUDFLARE_API_TOKEN (Workers Scripts: Edit + Workers Routes: Edit) or run 'npx wrangler@4 login' and unset the API token."
-}
+# Auth order: existing CLOUDFLARE_API_TOKEN / Workers token, then wrangler OAuth login.
+# A token must have Account -> Workers Scripts: Edit + Workers Routes: Edit. If the token is
+# missing or scoped only for DNS, the deploy falls back to the local wrangler OAuth session.
 $env:CLOUDFLARE_ACCOUNT_ID = if ($env:CLOUDFLARE_ACCOUNT_ID) { $env:CLOUDFLARE_ACCOUNT_ID } else { "6c0280c272d9755d9e9d38845ecca0db" }
 $env:WRANGLER_HIDE_BANNER = "true"
 $env:WRANGLER_SEND_METRICS = "false"
+$workersToken = [System.Environment]::GetEnvironmentVariable('DNS IONITY GLOBAL CLOUDFLARE')
+if (-not $env:CLOUDFLARE_API_TOKEN -and $workersToken) { $env:CLOUDFLARE_API_TOKEN = $workersToken }
 Push-Location $root
 try {
-  npx --yes wrangler@4 deploy --config cloudflare\worker\wrangler.toml
+  $deployArgs = @("--yes", "wrangler@4", "deploy", "--config", "cloudflare\worker\wrangler.toml")
+  & npx @deployArgs
+  $code = $LASTEXITCODE
+  if ($code -ne 0) {
+    Write-Warning "Deploy with the environment API token failed (missing Workers Scripts edit permission?). Retrying with the wrangler OAuth session..."
+    $savedToken = $env:CLOUDFLARE_API_TOKEN
+    Remove-Item Env:CLOUDFLARE_API_TOKEN -ErrorAction SilentlyContinue
+    try {
+      & npx @deployArgs
+      $code = $LASTEXITCODE
+    } finally {
+      if ($savedToken) { $env:CLOUDFLARE_API_TOKEN = $savedToken }
+    }
+  }
+  if ($code -ne 0) {
+    throw "Cloudflare deploy failed. Run 'npx wrangler@4 login' or set a CLOUDFLARE_API_TOKEN with Workers Scripts: Edit + Workers Routes: Edit."
+  }
 } finally {
   Pop-Location
 }

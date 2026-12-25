@@ -1,0 +1,48 @@
+name: Deploy site
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "site/**"
+      - "cloudflare/worker/**"
+      - "scripts/deploy-site.ps1"
+      - ".github/workflows/deploy-site.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-site-ai-ionity
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      CF_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CF_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Site + Neumathway checks
+        run: |
+          node --check site/assets/site-app.js
+          node --check cloudflare/worker/worker.mjs
+          node qa/neumathway-test.mjs
+
+      - name: Deploy ai.ionity.co.za Worker + Static Assets
+        if: env.CF_API_TOKEN != ''
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ env.CF_API_TOKEN }}
+          accountId: ${{ env.CF_ACCOUNT_ID || '6c0280c272d9755d9e9d38845ecca0db' }}
+          command: deploy --config cloudflare/worker/wrangler.toml
+          wranglerVersion: "4"
+
+      - name: Cloudflare secret not configured
+        if: env.CF_API_TOKEN == ''
+        run: echo "::notice::Add repository secret CLOUDFLARE_API_TOKEN (Workers Scripts: Edit + Workers Routes: Edit) to enable automatic deploys. Site was not deployed."

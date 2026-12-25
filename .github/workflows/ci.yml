@@ -42,6 +42,10 @@ jobs:
           node --check cloudflare/worker/worker.mjs
           node qa/neumathway-test.mjs
 
+      - name: Site cross-device UI smoke + visual fit (9 viewports)
+        shell: bash
+        run: node qa/site-ui-smoke.mjs
+
       - name: Guard against committed secrets and huge binaries
         shell: pwsh
         run: |
