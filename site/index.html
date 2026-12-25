@@ -91,7 +91,19 @@
     -webkit-mask-image: radial-gradient(650px 420px at 50% 24%, #000 18%, transparent 76%);
     mask-image: radial-gradient(650px 420px at 50% 24%, #000 18%, transparent 76%);
   }
-  #heroFx { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; opacity: .85; }
+  #heroFx {
+    position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1;
+    opacity: 0.92;
+    -webkit-mask-image: linear-gradient(180deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.88) 58%, rgba(0,0,0,0) 98%);
+    mask-image: linear-gradient(180deg, rgba(0,0,0,.95) 0%, rgba(0,0,0,.88) 58%, rgba(0,0,0,0) 98%);
+  }
+  /* Soft paper veil so text stays crisp over the halftone matrix while edges stay vivid */
+  .hero > .wrap::before {
+    content: ""; position: absolute; left: 50%; top: 8px; width: min(760px, 92vw); height: 470px;
+    transform: translateX(-50%); z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse at 50% 42%, rgba(255,255,255,.82) 0%, rgba(255,255,255,.58) 48%, rgba(255,255,255,0) 76%);
+    filter: blur(2px);
+  }
   .hero > .wrap { position: relative; z-index: 2; }
 
   .hero-lockup {
@@ -300,7 +312,7 @@
 </header>
 
 <section class="hero" id="hero">
-  <canvas id="heroFx" aria-hidden="true"></canvas>
+  <canvas id="heroFx" aria-hidden="true" title="AETHER Matrix white-edition halftone wave backdrop — click for ripples, double-click for wave modes"></canvas>
   <div class="wrap">
     <div class="hero-lockup">
       <img src="assets/app-icon-256.png" alt="" />
@@ -630,7 +642,6 @@
       hero.style.setProperty("--px", (px * 100).toFixed(1) + "%");
       hero.style.setProperty("--py", (py * 100).toFixed(1) + "%");
     }
-    if (fxCtx) { fxPointer.x = e.clientX; fxPointer.y = e.clientY; fxPointer.active = true; }
     if (!reduce && fine) {
       tiltEls.forEach((el) => {
         const r = el.getBoundingClientRect();
@@ -647,7 +658,6 @@
   };
   const onLeave = () => {
     pointer.active = false;
-    if (fxPointer) fxPointer.active = false;
     if (hero) { hero.style.setProperty("--px", "50%"); hero.style.setProperty("--py", "35%"); }
     tiltEls.forEach((el) => {
       el.style.setProperty("--rx", "0deg"); el.style.setProperty("--ry", "0deg");
@@ -666,73 +676,335 @@
     }
   }, { passive: true });
 
-  /* ---------- 3. Hero particle constellation ---------- */
-  let fxCtx = null;
-  const fxPointer = { x: -9999, y: -9999, active: false };
+  /* ---------- 3. Aether Matrix v3 — WHITE / light mode WebGL chromatic halftone backdrop ---------- */
   const fxCv = document.getElementById("heroFx");
-  if (fxCv && !reduce) {
-    const ctx = fxCv.getContext("2d");
-    fxCtx = ctx;
-    let cw = 0, ch = 0, dpr = 1, parts = [], fxRaf = null, fxVisible = true;
-    const palette = ["21,101,192", "0,168,232", "79,70,229", "14,165,233"];
-    const resizeFx = () => {
-      const r = hero ? hero.getBoundingClientRect() : { width: innerWidth, height: 560 };
-      cw = Math.max(320, r.width); ch = Math.max(380, r.height);
-      dpr = Math.min(2, window.devicePixelRatio || 1);
-      fxCv.width = Math.round(cw * dpr); fxCv.height = Math.round(ch * dpr);
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const count = Math.max(26, Math.min(56, Math.round((cw * ch) / 22000)));
-      parts = Array.from({ length: count }, (_, i) => ({
-        x: Math.random() * cw, y: Math.random() * ch,
-        vx: (Math.random() - 0.5) * 0.24, vy: (Math.random() - 0.5) * 0.24,
-        r: 1 + Math.random() * 1.7, a: 0.15 + Math.random() * 0.32,
-        c: palette[i % palette.length],
-      }));
-    };
-    const drawFx = () => {
-      fxRaf = null;
-      if (!fxVisible || document.hidden) return;
-      ctx.clearRect(0, 0, cw, ch);
-      const hr = hero ? hero.getBoundingClientRect() : { left: 0, top: 0 };
-      const lx = fxPointer.active ? fxPointer.x - hr.left : -9999;
-      const ly = fxPointer.active ? fxPointer.y - hr.top : -9999;
-      for (let i = 0; i < parts.length; i++) {
-        const p = parts[i];
-        p.x += p.vx; p.y += p.vy;
-        if (p.x < -10) p.x = cw + 10; if (p.x > cw + 10) p.x = -10;
-        if (p.y < -10) p.y = ch + 10; if (p.y > ch + 10) p.y = -10;
-        const dxm = p.x - lx, dym = p.y - ly, dm = Math.hypot(dxm, dym);
-        if (dm < 130 && dm > 1) { p.x += (dxm / dm) * 0.22; p.y += (dym / dm) * 0.22; }
-        for (let j = i + 1; j < parts.length; j++) {
-          const q = parts[j];
-          const dx = p.x - q.x, dy = p.y - q.y, d2 = dx * dx + dy * dy;
-          if (d2 < 12000) {
-            const alpha = (1 - d2 / 12000) * 0.14;
-            ctx.strokeStyle = "rgba(21,101,192," + alpha.toFixed(3) + ")";
-            ctx.lineWidth = 1;
-            ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(q.x, q.y); ctx.stroke();
+  if (fxCv && !reduce && hero) {
+    const gl = fxCv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
+    if (gl) {
+      const vertSrc = `
+        attribute vec2 aPos;
+        void main() { gl_Position = vec4(aPos, 0.0, 1.0); }
+      `;
+      const fragSrc = `
+        precision highp float;
+        uniform vec2  uRes;
+        uniform float uTime;
+        uniform vec2  uMouse;
+        uniform float uMouseActive;
+        uniform int   uMode;
+        uniform vec4  uRipples[4];
+
+        float hash(vec2 p) {
+          p = fract(p * vec2(123.34, 456.21));
+          p += dot(p, p + 45.32);
+          return fract(p.x * p.y);
+        }
+        float noise(vec2 p) {
+          vec2 i = floor(p);
+          vec2 f = fract(p);
+          vec2 u = f * f * (3.0 - 2.0 * f);
+          float a = hash(i);
+          float b = hash(i + vec2(1.0, 0.0));
+          float c = hash(i + vec2(0.0, 1.0));
+          float d = hash(i + vec2(1.0, 1.0));
+          return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+        }
+        float fbm(vec2 p) {
+          float v = 0.0;
+          float amp = 0.5;
+          mat2 m = mat2(0.80, -0.60, 0.60, 0.80);
+          for (int i = 0; i < 4; i++) {
+            v += amp * noise(p);
+            p = m * p * 2.02 + vec2(13.1, 7.7);
+            amp *= 0.5;
           }
+          return v;
         }
-        ctx.beginPath();
-        ctx.fillStyle = "rgba(" + p.c + "," + p.a.toFixed(2) + ")";
-        ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2); ctx.fill();
-        if (dm < 150) {
-          ctx.strokeStyle = "rgba(0,168,232," + ((1 - dm / 150) * 0.24).toFixed(3) + ")";
-          ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(lx, ly); ctx.stroke();
+
+        /* Fluid luminous wave field — 5 selectable styles (same engine as aether-matrix-v3) */
+        float waveField(vec2 p, float t) {
+          vec2 q = vec2(
+            fbm(p * 1.35 + vec2(t * 0.16, -t * 0.12)),
+            fbm(p * 1.35 + vec2(-t * 0.11 + 4.2, t * 0.15 + 1.8))
+          );
+          float val = 0.0;
+          if (uMode == 0) {
+            // Mode 1: Iridescent Sweep
+            vec2 wp = p + (q - 0.5) * 0.62;
+            float diag = dot(wp, normalize(vec2(0.76, 0.65)));
+            float sweep1 = sin(diag * 3.1 - t * 0.95 + q.x * 2.4);
+            float sweep2 = sin(dot(wp, normalize(vec2(-0.55, 0.83))) * 2.4 + t * 0.62 + q.y * 2.0);
+            float ribbon = smoothstep(-0.15, 0.92, sweep1 * 0.72 + sweep2 * 0.34);
+            float fold = exp(-abs(sin(diag * 1.8 - t * 0.55 + q.y * 1.9)) * 3.2);
+            val = clamp(ribbon * 0.88 + fold * 0.36, 0.0, 1.25);
+          } else if (uMode == 1) {
+            // Mode 2: Free-Floating Liquid Orbs
+            float field = 0.0;
+            for (int i = 0; i < 4; i++) {
+              float fi = float(i);
+              vec2 center = vec2(
+                0.55 * sin(t * (0.28 + fi * 0.07) + fi * 1.7) + 0.22 * cos(t * 0.19 - fi),
+                0.42 * cos(t * (0.23 + fi * 0.06) + fi * 2.3) + 0.18 * sin(t * 0.17 + fi * 1.1)
+              );
+              vec2 d = (p + (q - 0.5) * 0.32) - center;
+              float r = 0.34 + 0.08 * sin(t * 0.7 + fi * 2.0);
+              field += exp(-dot(d, d) / (r * r));
+            }
+            val = smoothstep(0.32, 1.45, field);
+          } else if (uMode == 2) {
+            // Mode 3: Aurora Interference
+            vec2 wp = p + (q - 0.5) * 0.48;
+            float w1 = sin(wp.x * 4.2 + wp.y * 2.6 - t * 1.05);
+            float w2 = cos(wp.x * 2.8 - wp.y * 4.4 + t * 0.82);
+            float w3 = sin(length(wp) * 5.2 - t * 1.25);
+            val = smoothstep(-0.25, 0.95, (w1 * 0.45 + w2 * 0.35 + w3 * 0.35));
+          } else if (uMode == 3) {
+            // Mode 4: Deep Plasma Caustics
+            vec2 r = vec2(
+              fbm(p * 1.7 + q * 1.4 + vec2(t * 0.20, 0.0)),
+              fbm(p * 1.7 + q * 1.4 + vec2(0.0, -t * 0.18))
+            );
+            float f = fbm(p * 1.6 + r * 1.35);
+            val = smoothstep(0.32, 0.82, f) * 1.15;
+          } else {
+            // Mode 5: Minimal Pearl Glass Sweep
+            vec2 wp = p + (q - 0.5) * 0.35;
+            float d = dot(wp, normalize(vec2(0.82, 0.57)));
+            float band = exp(-pow(sin(d * 1.9 - t * 0.65), 2.0) * 5.5);
+            val = band * 1.08;
+          }
+          if (uMouseActive > 0.01) {
+            float md = length(p - uMouse);
+            val += exp(-md * md * 7.5) * 0.65 * uMouseActive;
+          }
+          for (int i = 0; i < 4; i++) {
+            vec4 rp = uRipples[i];
+            if (rp.w > 0.5) {
+              float dist = length(p - rp.xy);
+              float radius = rp.z * 0.95;
+              float ring = exp(-pow((dist - radius) * 11.0, 2.0));
+              float fade = max(0.0, 1.0 - rp.z * 0.65);
+              val += ring * fade * 0.85;
+            }
+          }
+          return clamp(val, 0.0, 1.35);
         }
+
+        void main() {
+          vec2 uv = gl_FragCoord.xy / uRes;
+          float minDim = min(uRes.x, uRes.y);
+          vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / minDim;
+
+          // Subtle optical lens curvature
+          float r2 = dot(p, p);
+          vec2 lp = p * (1.0 + 0.06 * r2);
+
+          // Rotated high-density diagonal micro-dot matrix
+          float gridAngle = 0.68;
+          float ca = cos(gridAngle), sa = sin(gridAngle);
+          mat2 rot = mat2(ca, -sa, sa, ca);
+          mat2 invRot = mat2(ca, sa, -sa, ca);
+          float density = clamp(minDim * 0.135, 78.0, 142.0);
+          vec2 gUV = rot * lp * density;
+          vec2 cell = floor(gUV);
+          vec2 local = fract(gUV) - 0.5;
+          vec2 cellP = invRot * ((cell + 0.5) / density);
+
+          // Chromatic dispersion
+          vec2 radialDir = normalize(cellP + vec2(0.0001));
+          vec2 sweepDir = normalize(vec2(0.76, 0.65));
+          float dispStrength = (uMode == 4) ? 0.013 : 0.030 + 0.026 * r2;
+          vec2 disp = mix(sweepDir, radialDir, 0.45) * dispStrength;
+
+          float wR = waveField(cellP + disp, uTime);
+          float wG = waveField(cellP, uTime);
+          float wB = waveField(cellP - disp, uTime);
+
+          // Subpixel shift for authentic halftone sheen
+          float subShift = 0.06;
+          float dR = length(local - vec2(subShift, 0.0));
+          float dG = length(local);
+          float dB = length(local + vec2(subShift, 0.0));
+
+          // Brightness-reactive halftone dot radius (white-paper print look)
+          float radR = mix(0.075, 0.355, clamp(wR, 0.0, 1.0));
+          float radG = mix(0.075, 0.355, clamp(wG, 0.0, 1.0));
+          float radB = mix(0.075, 0.355, clamp(wB, 0.0, 1.0));
+          float aa = max(0.05, 1.1 / (minDim / density));
+          float dotR = 1.0 - smoothstep(radR - aa, radR + aa, dR);
+          float dotG = 1.0 - smoothstep(radG - aa, radG + aa, dG);
+          float dotB = 1.0 - smoothstep(radB - aa, radB + aa, dB);
+
+          float cR = clamp(wR, 0.0, 1.25);
+          float cG = clamp(wG, 0.0, 1.25);
+          float cB = clamp(wB, 0.0, 1.25);
+
+          // WHITE-MODE PALETTE: saturated azure / cyan / violet ink on clean paper
+          vec3 paper = vec3(0.992, 0.996, 1.0);
+          float hue1 = 0.5 + 0.5 * sin(uTime * 0.28 + cellP.x * 2.8 + cellP.y * 1.9);
+          float hue2 = 0.5 + 0.5 * cos(uTime * 0.22 - cellP.x * 1.7 + cellP.y * 2.6);
+          vec3 azure = vec3(0.055, 0.365, 0.80);
+          vec3 cyan = vec3(0.0, 0.585, 0.87);
+          vec3 violet = vec3(0.33, 0.27, 0.85);
+          vec3 ink = mix(azure, cyan, hue1);
+          ink = mix(ink, violet, 0.34 * hue2);
+          if (uMode == 3) ink = mix(vec3(0.12, 0.45, 0.86), vec3(0.48, 0.22, 0.80), hue1);
+          if (uMode == 4) ink = mix(vec3(0.16, 0.42, 0.78), vec3(0.0, 0.62, 0.86), hue1);
+
+          float maskAvg = clamp((dotR * cR + dotG * cG + dotB * cB) / 1.28, 0.0, 1.0);
+          float wash = clamp((cR + cG + cB) / 3.0, 0.0, 1.0);
+          vec3 washTint = mix(vec3(0.85, 0.93, 1.0), vec3(0.91, 0.94, 1.0), hue2);
+          vec3 col = mix(paper, washTint, wash * 0.48);
+
+          // Ink dots multiply onto paper
+          col = mix(col, ink, maskAvg * 0.86);
+          // Prismatic edge shimmer where RGB channels diverge
+          float edge = abs(cR - cB);
+          col = mix(col, vec3(0.0, 0.60, 0.90), maskAvg * edge * 0.42);
+          // Soft inner illumination from cursor / ripples on white
+          float glow = clamp((cR + cG + cB) / 3.0, 0.0, 1.0) * maskAvg;
+          col = mix(col, vec3(0.0, 0.68, 0.95), glow * 0.10);
+
+          // Micro-dither grain
+          col += (hash(gl_FragCoord.xy + fract(uTime) * 100.0) - 0.5) * 0.010;
+
+          // Soft white vignette so the matrix melts into the page
+          float vig = smoothstep(1.28, 0.34, length(p * vec2(0.86, 1.0)));
+          col = mix(paper, col, mix(0.36, 1.0, vig));
+
+          gl_FragColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+        }
+      `;
+
+      function compile(type, src) {
+        const sh = gl.createShader(type);
+        gl.shaderSource(sh, src);
+        gl.compileShader(sh);
+        if (!gl.getShaderParameter(sh, gl.COMPILE_STATUS)) {
+          console.warn("Aether white shader error:", gl.getShaderInfoLog(sh));
+          gl.deleteShader(sh);
+          return null;
+        }
+        return sh;
       }
-      fxRaf = requestAnimationFrame(drawFx);
-    };
-    if ("IntersectionObserver" in window && hero) {
-      new IntersectionObserver((entries) => {
-        fxVisible = entries[0] ? entries[0].isIntersecting : true;
-        if (fxVisible && !fxRaf) drawFx();
-      }, { threshold: 0.01 }).observe(hero);
+      const vs = compile(gl.VERTEX_SHADER, vertSrc);
+      const fs = compile(gl.FRAGMENT_SHADER, fragSrc);
+      if (vs && fs) {
+        const prog = gl.createProgram();
+        gl.attachShader(prog, vs); gl.attachShader(prog, fs);
+        gl.linkProgram(prog);
+        gl.useProgram(prog);
+        const buf = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1,-1, 1,-1, -1,1, -1,1, 1,-1, 1,1]), gl.STATIC_DRAW);
+        const aPos = gl.getAttribLocation(prog, "aPos");
+        gl.enableVertexAttribArray(aPos);
+        gl.vertexAttribPointer(aPos, 2, gl.FLOAT, false, 0, 0);
+
+        const uRes = gl.getUniformLocation(prog, "uRes");
+        const uTime = gl.getUniformLocation(prog, "uTime");
+        const uMouse = gl.getUniformLocation(prog, "uMouse");
+        const uMouseActive = gl.getUniformLocation(prog, "uMouseActive");
+        const uMode = gl.getUniformLocation(prog, "uMode");
+        const uRipples = gl.getUniformLocation(prog, "uRipples");
+
+        const st = {
+          w: 1, h: 1, dpr: 1, time: 0, mode: 0,
+          mx: 0, my: 0, tmx: 0, tmy: 0, ma: 0, tma: 0,
+          ripples: [0,1,2,3].map(() => ({ x: 0, y: 0, age: 0, active: 0 })),
+          next: 0, raf: null, visible: true, last: performance.now(),
+          nextAuto: performance.now() + 16000, autoModes: [0, 4, 2], autoIdx: 0,
+        };
+        const rippleData = new Float32Array(16);
+
+        const spawnRipple = (clientX, clientY) => {
+          const r = hero.getBoundingClientRect();
+          const w = Math.max(1, r.width), h = Math.max(1, r.height);
+          const minDim = Math.min(w, h);
+          const rip = st.ripples[st.next];
+          rip.x = ((clientX - r.left) - w * 0.5) / minDim;
+          rip.y = ((h - (clientY - r.top)) - h * 0.5) / minDim;
+          rip.age = 0; rip.active = 1;
+          st.next = (st.next + 1) % 4;
+        };
+
+        const resize = () => {
+          const r = hero.getBoundingClientRect();
+          st.w = Math.max(320, r.width); st.h = Math.max(360, r.height);
+          st.dpr = Math.min(2, window.devicePixelRatio || 1);
+          fxCv.width = Math.round(st.w * st.dpr);
+          fxCv.height = Math.round(st.h * st.dpr);
+          gl.viewport(0, 0, fxCv.width, fxCv.height);
+          gl.uniform2f(uRes, fxCv.width, fxCv.height);
+        };
+
+        const render = (now) => {
+          st.raf = null;
+          if (!st.visible || document.hidden) return;
+          const dt = Math.min((now - st.last) / 1000, 0.05);
+          st.last = now;
+          st.time += dt;
+
+          // auto-cycle clean modes on the white backdrop unless user just cycled
+          if (now > st.nextAuto) {
+            st.mode = st.autoModes[st.autoIdx % st.autoModes.length];
+            st.autoIdx += 1;
+            st.nextAuto = now + 18000;
+          }
+
+          const ease = 1 - Math.exp(-7 * dt);
+          st.mx += (st.tmx - st.mx) * ease;
+          st.my += (st.tmy - st.my) * ease;
+          st.ma += (st.tma - st.ma) * (1 - Math.exp(-4 * dt));
+
+          for (let i = 0; i < 4; i++) {
+            const rp = st.ripples[i];
+            if (rp.active) { rp.age += dt; if (rp.age > 2.2) rp.active = 0; }
+            rippleData[i * 4 + 0] = rp.x;
+            rippleData[i * 4 + 1] = rp.y;
+            rippleData[i * 4 + 2] = rp.age;
+            rippleData[i * 4 + 3] = rp.active;
+          }
+          gl.uniform1f(uTime, st.time);
+          gl.uniform2f(uMouse, st.mx, st.my);
+          gl.uniform1f(uMouseActive, st.ma);
+          gl.uniform1i(uMode, st.mode);
+          gl.uniform4fv(uRipples, rippleData);
+          gl.drawArrays(gl.TRIANGLES, 0, 6);
+          st.raf = requestAnimationFrame(render);
+        };
+        const start = () => { if (!st.raf) { st.last = performance.now(); st.raf = requestAnimationFrame(render); } };
+
+        hero.addEventListener("pointermove", (e) => {
+          const r = hero.getBoundingClientRect();
+          const minDim = Math.min(Math.max(1, r.width), Math.max(1, r.height));
+          st.tmx = ((e.clientX - r.left) - r.width * 0.5) / minDim;
+          st.tmy = ((r.height - (e.clientY - r.top)) - r.height * 0.5) / minDim;
+          st.tma = 1;
+        }, { passive: true });
+        hero.addEventListener("pointerleave", () => { st.tma = 0; }, { passive: true });
+        hero.addEventListener("click", (e) => {
+          if (e.target.closest("a, button, input, textarea")) return;
+          spawnRipple(e.clientX, e.clientY);
+        });
+        hero.addEventListener("dblclick", (e) => {
+          if (e.target.closest("a, button")) return;
+          st.mode = (st.mode + 1) % 5;
+          st.nextAuto = performance.now() + 20000;
+          spawnRipple(e.clientX, e.clientY);
+        });
+        if ("IntersectionObserver" in window) {
+          new IntersectionObserver((entries) => {
+            st.visible = entries[0] ? entries[0].isIntersecting : true;
+            if (st.visible) start();
+          }, { threshold: 0.01 }).observe(hero);
+        }
+        document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
+        window.addEventListener("resize", () => { resize(); }, { passive: true });
+        resize();
+        start();
+      }
     }
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && !fxRaf) drawFx(); });
-    window.addEventListener("resize", () => { resizeFx(); if (!fxRaf) drawFx(); }, { passive: true });
-    resizeFx();
-    drawFx();
   }
 
   /* ---------- 4. Scroll reveal ---------- */
