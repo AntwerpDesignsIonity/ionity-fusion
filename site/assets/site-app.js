@@ -532,6 +532,34 @@
     reveals.forEach((el) => io.observe(el));
   }
 
+  /* ---------- 4a. Top segment: Get Fusion audience dropdown ---------- */
+  const getFusionBtn = document.getElementById("getFusionBtn");
+  const getFusionMenu = document.getElementById("getFusionMenu");
+  if (getFusionBtn && getFusionMenu) {
+    const closeSegMenu = () => {
+      getFusionMenu.classList.remove("open");
+      getFusionBtn.setAttribute("aria-expanded", "false");
+    };
+    getFusionBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const open = getFusionMenu.classList.toggle("open");
+      getFusionBtn.setAttribute("aria-expanded", open ? "true" : "false");
+    });
+    getFusionMenu.querySelectorAll("a[data-segment]").forEach((a) => {
+      a.addEventListener("click", () => {
+        const seg = a.getAttribute("data-segment") || "";
+        try { localStorage.setItem("fusion.segment", seg); } catch (err) { /* ignore */ }
+        const kicker = document.querySelector("#downloads .kicker");
+        if (kicker && seg) kicker.textContent = "Download · " + seg;
+        closeSegMenu();
+      });
+    });
+    document.addEventListener("click", (e) => {
+      if (!getFusionMenu.contains(e.target) && e.target !== getFusionBtn) closeSegMenu();
+    });
+    document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSegMenu(); });
+  }
+
   /* ---------- 4b. Mobile navigation ---------- */
   const navBurger = document.getElementById("navBurger");
   const navMobile = document.getElementById("navMobile");
