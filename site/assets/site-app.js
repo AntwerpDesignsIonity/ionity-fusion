@@ -198,7 +198,7 @@
 
   /* ---------- 3. Aether Matrix v3 — WHITE / light mode WebGL chromatic halftone backdrop ---------- */
   const fxCv = document.getElementById("heroFx");
-  if (fxCv && !reduce && hero) {
+  if (fxCv && !reduce) {
     const gl = fxCv.getContext("webgl", { alpha: false, antialias: false, depth: false, stencil: false, powerPreference: "high-performance" });
     if (gl) {
       const vertSrc = `
@@ -438,20 +438,18 @@
         const rippleData = new Float32Array(16);
 
         const spawnRipple = (clientX, clientY) => {
-          const r = hero.getBoundingClientRect();
-          const w = Math.max(1, r.width), h = Math.max(1, r.height);
+          const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
           const minDim = Math.min(w, h);
           const rip = st.ripples[st.next];
-          rip.x = ((clientX - r.left) - w * 0.5) / minDim;
-          rip.y = ((h - (clientY - r.top)) - h * 0.5) / minDim;
+          rip.x = (clientX - w * 0.5) / minDim;
+          rip.y = ((h - clientY) - h * 0.5) / minDim;
           rip.age = 0; rip.active = 1;
           st.next = (st.next + 1) % 4;
         };
 
         const resize = () => {
-          const r = hero.getBoundingClientRect();
-          st.w = Math.max(320, r.width); st.h = Math.max(360, r.height);
-          st.dpr = Math.min(fine ? 2 : 1.4, window.devicePixelRatio || 1);
+          st.w = Math.max(320, window.innerWidth); st.h = Math.max(360, window.innerHeight);
+          st.dpr = Math.min(fine ? 1.75 : 1.3, window.devicePixelRatio || 1);
           fxCv.width = Math.round(st.w * st.dpr);
           fxCv.height = Math.round(st.h * st.dpr);
           gl.viewport(0, 0, fxCv.width, fxCv.height);
@@ -495,30 +493,24 @@
         };
         const start = () => { if (!st.raf) { st.last = performance.now(); st.raf = requestAnimationFrame(render); } };
 
-        hero.addEventListener("pointermove", (e) => {
-          const r = hero.getBoundingClientRect();
-          const minDim = Math.min(Math.max(1, r.width), Math.max(1, r.height));
-          st.tmx = ((e.clientX - r.left) - r.width * 0.5) / minDim;
-          st.tmy = ((r.height - (e.clientY - r.top)) - r.height * 0.5) / minDim;
+        window.addEventListener("pointermove", (e) => {
+          const w = Math.max(1, window.innerWidth), h = Math.max(1, window.innerHeight);
+          const minDim = Math.min(w, h);
+          st.tmx = (e.clientX - w * 0.5) / minDim;
+          st.tmy = ((h - e.clientY) - h * 0.5) / minDim;
           st.tma = 1;
         }, { passive: true });
-        hero.addEventListener("pointerleave", () => { st.tma = 0; }, { passive: true });
-        hero.addEventListener("click", (e) => {
-          if (e.target.closest("a, button, input, textarea")) return;
+        document.addEventListener("pointerleave", () => { st.tma = 0; }, { passive: true });
+        window.addEventListener("click", (e) => {
+          if (e.target && e.target.closest && e.target.closest("a, button, input, textarea, select, label")) return;
           spawnRipple(e.clientX, e.clientY);
         });
-        hero.addEventListener("dblclick", (e) => {
-          if (e.target.closest("a, button")) return;
+        window.addEventListener("dblclick", (e) => {
+          if (e.target && e.target.closest && e.target.closest("a, button, input, textarea, select, label")) return;
           st.mode = (st.mode + 1) % 5;
           st.nextAuto = performance.now() + 20000;
           spawnRipple(e.clientX, e.clientY);
         });
-        if ("IntersectionObserver" in window) {
-          new IntersectionObserver((entries) => {
-            st.visible = entries[0] ? entries[0].isIntersecting : true;
-            if (st.visible) start();
-          }, { threshold: 0.01 }).observe(hero);
-        }
         document.addEventListener("visibilitychange", () => { if (!document.hidden) start(); });
         window.addEventListener("resize", () => { resize(); }, { passive: true });
         resize();
