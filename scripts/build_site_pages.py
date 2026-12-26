@@ -201,8 +201,8 @@ def faq_ld(items):
 # 1) Download page — all binaries, hashes, signing status, install command
 # ---------------------------------------------------------------------------
 WINDOWS = [
-    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.4 MB", "2026-12-26", "fc5694c7e7f1dadf2912bcda1db5e9774223287a2621037a9a9b525351e55f48", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
-    ("Windows Portable (x64)", "IonityFusion.exe", "22.8 MB", "2026-12-26", "baf5a677917e694e5f668d8b4320173ebeb0bd431ebd2dd3768b55b1710877df", "No installation · run from any folder", "Unsigned"),
+    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.4 MB", "2026-12-26", "76c3a84791088c9bdd982c1a475154869d08f1c70bbbb35b1612cdf6c684e299", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
+    ("Windows Portable (x64)", "IonityFusion.exe", "22.8 MB", "2026-12-26", "45f5c90b25f06835f122f62ab1b89652b7dff13c4cd3d9558746c03ee6103b48", "No installation · run from any folder", "Unsigned"),
 ]
 LINUX = [
     ("Linux AppImage (x64)", "Ionity.Fusion_1.0.0_amd64.AppImage", "193.6 MB", "2026-12-21", "3a3af53219a40f87dcf2f99e7ca052e51857b8340c2f116b0771d745d269b5e4", "Ubuntu 22.04 build · previous release", "Checksums published"),

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -214,6 +214,9 @@ export function Chat({
   const [convsOpen, setConvsOpen] = useState(false);
   const [canvasOpen, setCanvasOpen] = useState<boolean>(() => localStorage.getItem("fusion.canvas") !== "0");
   const [canvasFile, setCanvasFile] = useState<CanvasFileTarget | null>(null);
+  const [modeOpen, setModeOpen] = useState(false);
+  const modeSwitchRef = useRef<HTMLDivElement | null>(null);
+  const modeCloseTimer = useRef<number | null>(null);
   const [deniedPath, setDeniedPath] = useState<string | null>(null);
   const [orchBusy, setOrchBusy] = useState(false);
   const lastTurnRef = useRef<{ text: string; mode: ChatMode } | null>(null);
@@ -463,6 +466,35 @@ export function Chat({
       return next;
     });
   };
+
+  // Mode dropdown: opens on hover or click, closes on mouse-leave, outside click, Escape or selection.
+  const openModeMenu = () => {
+    if (modeCloseTimer.current) window.clearTimeout(modeCloseTimer.current);
+    setModeOpen(true);
+  };
+  const scheduleModeClose = () => {
+    if (modeCloseTimer.current) window.clearTimeout(modeCloseTimer.current);
+    modeCloseTimer.current = window.setTimeout(() => setModeOpen(false), 150);
+  };
+  const chooseMode = (next: ChatMode) => {
+    setMode(next);
+    setModeOpen(false);
+  };
+  useEffect(() => {
+    if (!modeOpen) return;
+    const onDown = (event: PointerEvent) => {
+      if (modeSwitchRef.current && !modeSwitchRef.current.contains(event.target as Node)) setModeOpen(false);
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setModeOpen(false); };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [modeOpen]);
+  useEffect(() => () => { if (modeCloseTimer.current) window.clearTimeout(modeCloseTimer.current); }, []);
+  useEffect(() => { if (sending) setModeOpen(false); }, [sending]);
 
   const newChat = async (filterOverride?: string) => {
     if (sending) return;
@@ -1143,6 +1175,16 @@ export function Chat({
     );
   };
 
+  const modeOptions: { id: ChatMode; label: string; desc: string; icon: ReactNode; disabled: boolean; hint: string }[] = [
+    { id: "answer", label: "Answer", desc: "Main AI · grounded Q&A; auto-delegates hands-on work", icon: <IonSpark size={15} />, disabled: sending, hint: "Read-only answers, RAG context and automatic handoff to the Agent when Orchestration is ON." },
+    { id: "plan", label: "Plan", desc: "Read-only structured plan and task artifact", icon: <ListChecks size={15} />, disabled: sending, hint: "Creates an Implementation Plan and Task List artifact you can review, comment on and approve." },
+    { id: "prep", label: "Prep", desc: "RAG folders, SDKs, extensions, software and relations", icon: <PackagePlus size={15} />, disabled: sending || !agentAvailable, hint: !agentAvailable ? "Local engine offline." : "Prepares the workspace: RAG folders, required SDKs/extensions, software and relation mapping." },
+    { id: "work", label: "Work", desc: "Full execution, downloads, builds, tests and verification", icon: <Hammer size={15} />, disabled: sending || !agentAvailable, hint: !agentAvailable ? "Local engine offline." : "Workmode: build, download, test and ship end to end, then verify every deliverable." },
+    { id: "aedi", label: "AEDi", desc: "Agent runtime with workspace tools and your permission mode", icon: <IonAedi size={15} />, disabled: sending, hint: "AEDi inspects, debugs and enriches this folder with its tools under your permission mode." },
+    { id: "agent", label: "Agent", desc: "Full workspace tools, MCP connectors and CLI", icon: <IonAgent size={15} />, disabled: sending || !agentAvailable, hint: !agentAvailable ? "Local engine offline." : "Agent: full workspace tools, MCP connectors and CLI." },
+  ];
+  const activeModeOption = modeOptions.find((option) => option.id === mode) ?? modeOptions[0];
+
   return (
     <div className={cls("chat-page-v2", canvasOpen && "canvas-open", dropActive && "drop-target-active")}>
       {dropActive ? (
@@ -1153,6 +1195,18 @@ export function Chat({
             <span>Attached files are shared with AEDi / Agent for this turn.</span>
           </div>
         </div>
+      ) : null}
+      {!canvasOpen ? (
+        <button
+          type="button"
+          className="canvas-edge-tab"
+          onClick={toggleCanvas}
+          aria-label="Slide out Canvas"
+          title="Slide out Canvas - files, images, relations, preview and local CLI"
+        >
+          <PanelRight size={15} />
+          <span>CANVAS</span>
+        </button>
       ) : null}
       <section className="chat-main">
         <header className="chat-top">
@@ -1574,25 +1628,52 @@ export function Chat({
                   </select>
                   <ChevronDown size={11} className="composer-folder-chev" />
                 </label>
-                <div className="segmented" title="Answer = Q&A · Plan = read-only architecture plan · Prep = RAG folders, SDKs, extensions & relations · Work = full execution · AEDi / Agent = tool runtimes">
-                  <button type="button" className={mode === "answer" ? "active" : ""} onClick={() => setMode("answer")} disabled={sending} title="Main AI — grounded Q&A; auto-delegates workloads when Orchestration is ON">
-                    <IonSpark size={13} /> Answer
+                <div
+                  className={cls("mode-switch", modeOpen && "open")}
+                  ref={modeSwitchRef}
+                  onMouseEnter={openModeMenu}
+                  onMouseLeave={scheduleModeClose}
+                >
+                  <button
+                    type="button"
+                    className="mode-trigger"
+                    onClick={() => setModeOpen((open) => !open)}
+                    disabled={sending}
+                    aria-haspopup="menu"
+                    aria-expanded={modeOpen}
+                    title={`${activeModeOption.hint} Click or hover to switch mode.`}
+                  >
+                    <span className="mode-trigger-ico">{activeModeOption.icon}</span>
+                    <span className="mode-trigger-copy">
+                      <small>Mode</small>
+                      <b>{activeModeOption.label}</b>
+                    </span>
+                    <ChevronDown size={13} />
                   </button>
-                  <button type="button" className={mode === "plan" ? "active" : ""} onClick={() => setMode("plan")} disabled={sending} title="Plan mode — read-only structured Implementation Plan & Task List artifact">
-                    <ListChecks size={13} /> Plan
-                  </button>
-                  <button type="button" className={mode === "prep" ? "active" : ""} onClick={() => setMode("prep")} disabled={sending || !agentAvailable} title="Prep mode — create RAG folders, download/install required SDKs, extensions & software, and map relations">
-                    <PackagePlus size={13} /> Prep
-                  </button>
-                  <button type="button" className={mode === "work" ? "active" : ""} onClick={() => setMode("work")} disabled={sending || !agentAvailable} title="Workmode — full end-to-end execution, downloads, builds, tests and verification">
-                    <Hammer size={13} /> Work
-                  </button>
-                  <button type="button" className={mode === "aedi" ? "active" : ""} onClick={() => setMode("aedi")} disabled={sending} title="AEDi — agent runtime with workspace tools under your permission mode">
-                    <IonAedi size={13} /> AEDi
-                  </button>
-                  <button type="button" className={mode === "agent" ? "active" : ""} onClick={() => setMode("agent")} disabled={sending || !agentAvailable} title={!agentAvailable ? "Local engine offline" : "Agent — full workspace tools, MCP connectors and CLI"}>
-                    <IonAgent size={13} /> Agent
-                  </button>
+                  {modeOpen ? (
+                    <div className="mode-menu" role="menu" aria-label="Chat mode">
+                      <div className="mode-menu-head"><span>Choose a mode</span><span>Hover or click</span></div>
+                      {modeOptions.map((option, idx) => (
+                        <button
+                          key={option.id}
+                          type="button"
+                          role="menuitemradio"
+                          aria-checked={mode === option.id}
+                          className={cls("mode-option", mode === option.id && "active")}
+                          disabled={option.disabled}
+                          onClick={() => chooseMode(option.id)}
+                          title={option.hint}
+                        >
+                          <span className={`mode-option-ico tone-${idx + 1}`}>{option.icon}</span>
+                          <span className="mode-option-copy">
+                            <b>{option.id === "answer" ? "Answer \u00b7 Main AI" : option.label}</b>
+                            <small>{option.desc}</small>
+                          </span>
+                          {mode === option.id ? <Check size={14} className="mode-option-check" /> : null}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
                 </div>
                 <label className="composer-effort-picker" title="Effort Force: Auto calculates reasoning depth automatically, or lock Low / Med / High / Max">
                   <Gauge size={12} />

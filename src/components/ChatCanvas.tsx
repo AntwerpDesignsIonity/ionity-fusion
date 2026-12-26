@@ -15,6 +15,7 @@ import {
   Image as ImageIcon,
   ListChecks,
   Network,
+  PanelRightClose,
   Play,
   RefreshCw,
   Search,
@@ -529,6 +530,16 @@ export function ChatCanvas({
 
   return (
     <aside className="canvas-panel" aria-label="Chat Canvas">
+      <button
+        type="button"
+        className="canvas-edge-tab open"
+        onClick={onClose}
+        aria-label="Slide Canvas closed"
+        title="Slide Canvas closed"
+      >
+        <PanelRightClose size={15} />
+        <span>CANVAS</span>
+      </button>
       <div className="canvas-head">
         <div className="canvas-title">
           <span className="canvas-eyebrow">Canvas</span>
