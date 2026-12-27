@@ -102,6 +102,24 @@ function emitAiStatus(detail: {
   window.dispatchEvent(new CustomEvent("fusion:ai-status", { detail }));
 }
 
+/** Rough token estimate (about 4 characters per token) used for per-message metrics. */
+function estimateTokens(text: string): number {
+  const clean = String(text || "").trim();
+  if (!clean) return 0;
+  return Math.max(1, Math.ceil(clean.length / 4));
+}
+
+/** Compact duration label: 420ms, 3.2s, 1m 08s. */
+function formatDurationMs(ms: number): string {
+  const safe = Math.max(0, Math.round(ms));
+  if (safe < 1000) return `${safe}ms`;
+  const seconds = safe / 1000;
+  if (seconds < 60) return `${seconds.toFixed(seconds < 10 ? 1 : 0)}s`;
+  const minutes = Math.floor(seconds / 60);
+  const rest = Math.round(seconds % 60);
+  return `${minutes}m ${String(rest).padStart(2, "0")}s`;
+}
+
 function formatTaskDue(iso: string | null): { text: string; overdue: boolean } {
   if (!iso) return { text: "No due time", overdue: false };
   const date = new Date(iso);
@@ -1363,6 +1381,15 @@ export function Chat({
         </div>
       );
     }
+    const turnMessages = active?.messages ?? [];
+    const turnIndex = turnMessages.findIndex((m) => m.id === msg.id);
+    let prevUser: ChatMessage | null = null;
+    for (let i = turnIndex - 1; i >= 0; i -= 1) {
+      if (turnMessages[i].role === "user") { prevUser = turnMessages[i]; break; }
+    }
+    const aiDurationMs = prevUser ? Math.max(0, new Date(msg.created_at).getTime() - new Date(prevUser.created_at).getTime()) : 0;
+    const turnTokens = estimateTokens(`${prevUser?.content ?? ""} ${msg.content}`);
+    const processCount = (msg.tools ?? []).length;
     return (
       <div key={msg.id} className="cm-row assistant">
         <div className="cm-avatar"><img src="/brand/app-icon-256.png" alt="AEDi" /></div>
@@ -1376,7 +1403,14 @@ export function Chat({
               const delegated = msg.mode === "agent" && prev?.role === "user" && prev.mode === "answer";
               return delegated ? <span className="badge badge-violet" title="Main AI assessed this as a hands-on workload and handed it to the Agent (secondary AI)">Main AI → Agent · delegated</span> : null;
             })()}
-            <span className="cm-time">{formatTime(msg.created_at)}</span>
+            <span className="cm-meta-right">
+              <span className="cm-time">{formatTime(msg.created_at)}</span>
+              <span className="cm-metrics" title={`AI turn metrics: took ${formatDurationMs(aiDurationMs)} · ~${turnTokens} tokens (prompt + reply estimate) · ${processCount} tool process${processCount === 1 ? "" : "es"}`}>
+                <span className="cm-metric cm-metric-time" title={`Time AI took: ${formatDurationMs(aiDurationMs)}`}><Clock size={11} /> {formatDurationMs(aiDurationMs)}</span>
+                <span className="cm-metric cm-metric-tokens" title={`Estimated tokens (prompt + reply): ~${turnTokens}`}><Hash size={11} /> ~{turnTokens.toLocaleString()} tokens</span>
+                <span className="cm-metric cm-metric-processes" title={`${processCount} tool process${processCount === 1 ? "" : "es"} executed for this reply`}><Wrench size={11} /> {processCount} process{processCount === 1 ? "" : "es"}</span>
+              </span>
+            </span>
           </div>
           <div className="cm-bubble">
             <Markdown content={msg.content} />
@@ -1714,7 +1748,11 @@ export function Chat({
                     <div className="typing">
                       <span className="typing-dots"><i /><i /><i /></span>
                       {streamStatus || (pendingMode === "agent" ? "Agent is working in your workspace…" : pendingMode === "aedi" ? "AEDi is working in your workspace…" : useRag ? "Reading your workspace and thinking…" : "Thinking…")}
-                      {elapsed > 0 ? <span className="typing-elapsed">· {elapsed}s</span> : null}
+                      <span className="typing-metrics" title="Live AI turn timer, estimated tokens and tool processes">
+                        <span className="typing-elapsed"><Clock size={11} /> {formatDurationMs(elapsed * 1000)}</span>
+                        <span className="typing-elapsed"><Hash size={11} /> ~{estimateTokens(`${lastTurnRef.current?.text ?? ""} ${streamText || message}`).toLocaleString()} tokens</span>
+                        <span className="typing-elapsed"><Wrench size={11} /> {streamTools.length} process{streamTools.length === 1 ? "" : "es"}</span>
+                      </span>
                     </div>
                     {streamTools.length > 0 ? (
                       <div className="tool-chips mt-8">

@@ -229,8 +229,8 @@ def faq_ld(items):
 # 1) Download page — all binaries, hashes, signing status, install command
 # ---------------------------------------------------------------------------
 WINDOWS = [
-    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.1 MB", "2026-12-27", "a827f60af209014fd80d050326d2008c2c2dddde26cd7a49dc42b2da3fd45327", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
-    ("Windows Portable (x64)", "IonityFusion.exe", "22.9 MB", "2026-12-27", "615c45f557fad5a8f04c65884dfa67556c6e747d1dd6fe4a53c098ceb3629c56", "No installation · run from any folder", "Unsigned"),
+    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.1 MB", "2026-12-27", "17eba4847ec998befed934219a0c69088300e1f65ae03eca37e2f03c6d10a910", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
+    ("Windows Portable (x64)", "IonityFusion.exe", "22.9 MB", "2026-12-27", "c5eaa19cac861deb16fc6ef120a0f1fa3df10b4c3194ef7edd5680211ca18d62", "No installation · run from any folder", "Unsigned"),
 ]
 LINUX = [
     ("Linux AppImage (x64)", "Ionity.Fusion_1.0.0_amd64.AppImage", "193.6 MB", "2026-12-21", "3a3af53219a40f87dcf2f99e7ca052e51857b8340c2f116b0771d745d269b5e4", "Ubuntu 22.04 build · previous release", "Checksums published"),
@@ -565,7 +565,7 @@ changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>Wha
 <div class="card"><h3 style="margin-top:0">2026-12-27 &middot; Notifications, auto-update, source context, version registry &amp; Terraform</h3><ul>
 <li><b>Notifications:</b> top-right title-bar bell with blue idle / green working / orange waiting / red attention states, AI history, system messages, unread badge and native Windows toasts for long waits, replies and errors.</li>
 <li><b>Auto-update:</b> checks private GitHub repo <code>AntwerpDesignsIonity/ionity-fusion-private</code> first (optional token in the bell panel), falls back to the public mirror, checks on launch and every 6 hours, downloads approved GitHub release assets and launches the installer.</li>
-<li><b>Chat sources &amp; context:</b> every AI reply shows a Sources &amp; context block (local files open Canvas, online sources pre-fill the in-chat browser, no-source replies are labelled); web tools become <code>[Wn]</code> citations and the prompt requires a References section. GFM tables render as scrollable sheets; user bubbles are transparent gradient glass with pointer-follow glare.</li>
+<li><b>Chat sources &amp; context:</b> every AI reply shows a Sources &amp; context block (local files open Canvas, online sources pre-fill the in-chat browser, no-source replies are labelled); web tools become <code>[Wn]</code> citations and the prompt requires a References section. GFM tables render as scrollable sheets; user bubbles are transparent gradient glass with pointer-follow glare. AI turn metrics sit next to each reply's timestamp: elapsed time the AI took, estimated tokens and tool process count, with live counters while streaming.</li>
 <li><b>Version registry:</b> <code>versions.json</code>, <code>/api/versions</code>, per-domain changelogs in <code>changelogs/</code>, root <code>CHANGELOG.md</code>, version footer on every page and this domain table.</li>
 <li><b>Terraform:</b> real Cloudflare free-tier Terraform in <code>infra/terraform/</code> (KV/D1/R2, Worker custom domain, opt-in DNS records, outputs, tfvars example, validation workflow).</li>
 <li><b>QoL:</b> CLI <code>fusion versions</code> and <code>fusion changelog</code>, <code>npm run test:versions</code> consistency check, <code>.editorconfig</code>, private mirror release <code>v1.0.0</code> with matching assets.</li>

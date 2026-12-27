@@ -15,6 +15,7 @@ All notable changes to Ionity Fusion, the Ionity-Neuro-Technology INT layer, the
 
 ### Chat, sources & UI
 - User message bubble is transparent gradient glass with pointer-follow glare and subtle 3D tilt.
+- Every AI reply shows **AI turn metrics next to the message time**: how long the AI took (from your message to its reply), an estimated token count (prompt + reply, ~4 chars/token) and the number of tool processes executed. While a reply is streaming, live timer, token estimate and process counters update in the typing row.
 - Every AI reply now shows a **Sources & context** block below it: local files open Canvas, online/web sources pre-fill the in-chat browser, and no-source replies are labelled.
 - Backend prompt requires a References section, forbids invented URLs/paths, and turns web tool URLs into `[Wn]` citations.
 - GFM tables render as scrollable sheet cards inside chat; in-chat browser, Canvas and Mindmap remain docked inside Chat.
