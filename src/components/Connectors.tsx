@@ -56,6 +56,13 @@ const LOGO_BY_TEMPLATE: Record<string, string> = {
   everything: "mcp-everything",
   "ionity-index": "ionity-index",
   "scope-remote": "scope",
+  "ionity-seo": "seopilot",
+  "ionity-pdfpilot": "pdfpilot",
+  "ionity-scraper": "scraper",
+  "ionity-sky": "sky",
+  "ionity-taxpilot": "taxpilot",
+  "ionity-nft": "nft",
+  "ionity-roadmap": "int",
   "remote-mcp": "remote-mcp",
   github: "github",
   "github-remote": "github",
@@ -447,9 +454,18 @@ export function Connectors({
                     </span>
                   </div>
                   {status === "online" && inst.tools.length > 0 ? (
-                    <div className="tool-chips">
-                      {inst.tools.slice(0, 6).map((tool) => <span className="tool-chip" key={tool.name} title={tool.description}>{tool.name}</span>)}
-                      {inst.tools.length > 6 ? <span className="tool-chip more">+{inst.tools.length - 6} more</span> : null}
+                    <div className="connector-tools-summary">
+                      <span className="connector-tools-count"><Wrench size={12} /> {inst.tools.length} tool{inst.tools.length === 1 ? "" : "s"} ready</span>
+                      <span className="connector-tools-preview">{inst.tools.slice(0, 2).map((t) => t.name).join(", ")}{inst.tools.length > 2 ? ` +${inst.tools.length - 2} more` : ""}</span>
+                      <details className="tools-q">
+                        <summary className="help-q" title={`Show all ${inst.tools.length} tools`} aria-label={`Show all ${inst.tools.length} tools discovered on ${prettyName(inst, template)}`}>?</summary>
+                        <div className="tools-q-panel">
+                          <div className="tools-q-head"><b>{inst.tools.length} tools</b><span>discovered via MCP handshake</span></div>
+                          <div className="tool-chips">
+                            {inst.tools.map((tool) => <span className="tool-chip" key={tool.name} title={tool.description}>{tool.name}</span>)}
+                          </div>
+                        </div>
+                      </details>
                     </div>
                   ) : null}
                   {inst.status === "error" && inst.last_error ? (

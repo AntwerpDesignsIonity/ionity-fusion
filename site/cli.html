@@ -4,7 +4,7 @@
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <title>CLI & SDK — Ionity Fusion headless, fusion run, fusion serve</title>
-<meta name="description" content="Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Neumathway routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs." />
+<meta name="description" content="Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Ionity-Neuro-Technology INT routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs." />
 <meta name="author" content="Ionity Global (Pty) Ltd" />
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="geo.region" content="ZA-GT" />
@@ -17,7 +17,7 @@
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <meta property="og:title" content="CLI & SDK — Ionity Fusion headless, fusion run, fusion serve" />
-<meta property="og:description" content="Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Neumathway routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs." />
+<meta property="og:description" content="Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Ionity-Neuro-Technology INT routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs." />
 <meta property="og:type" content="website" />
 <meta property="og:url" content="https://ai.ionity.co.za/cli" />
 <meta property="og:image" content="https://ai.ionity.co.za/assets/og-cover.png" />
@@ -75,6 +75,26 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;back
 .agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
 .agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
 @media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+.int-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin:16px 0}
+.int-card{border:1px solid var(--line);border-radius:14px;padding:16px 17px;background:rgba(255,255,255,.9);box-shadow:0 14px 34px -26px rgba(15,50,100,.4)}
+.int-card h3{margin-top:0}
+.int-diagram{display:flex;flex-direction:column;gap:8px}
+.int-node{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid color-mix(in srgb,#6366f1 20%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,#2563eb 8%,#fff),color-mix(in srgb,#7c3aed 6%,#fff) 55%,color-mix(in srgb,#06b6d4 8%,#fff));font-size:12.5px}
+.int-node b{color:var(--navy)}
+.int-node small{display:block;color:var(--ink-2);font-size:11px;line-height:1.35}
+.int-node .int-dot{width:9px;height:9px;border-radius:99px;background:linear-gradient(135deg,#2563eb,#7c3aed,#06b6d4);flex:none;box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+.int-arrow{align-self:center;color:var(--brand);font-weight:800;font-size:12px;line-height:1}
+.int-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.int-step{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:linear-gradient(160deg,color-mix(in srgb,#2563eb 6%,#fff),#fff 55%,color-mix(in srgb,#7c3aed 5%,#fff))}
+.int-step .n{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:11px;background:linear-gradient(135deg,#2563eb,#7c3aed 58%,#06b6d4);margin-bottom:8px}
+.int-step b{display:block;font-size:13px;margin-bottom:4px;color:var(--navy)}
+.int-step p{font-size:12px;line-height:1.55;color:var(--ink-2);margin:0}
+.int-chip{display:inline-flex;align-items:center;gap:5px;margin:2px 4px 2px 0;padding:2px 7px;border-radius:99px;border:1px solid color-mix(in srgb,#6366f1 18%,var(--line));background:color-mix(in srgb,#2563eb 6%,#fff);font-family:var(--mono);font-size:10.5px;color:var(--brand-dark)}
+.int-kv{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:12.5px}
+.int-kv dt{font-weight:750;color:var(--navy)}
+.int-kv dd{margin:0;color:var(--ink-2)}
+@media(max-width:820px){.int-hero{grid-template-columns:1fr}.int-steps{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.int-steps{grid-template-columns:1fr}.int-kv{grid-template-columns:1fr}.int-kv dd{margin-bottom:6px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion CLI & SDK", "publisher": {"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}}</script>
@@ -84,13 +104,13 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;back
   <div class="wrap nav">
     <a class="brand" href="/" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
     <nav class="links" aria-label="Product pages">
-      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli" class="active">CLI & SDK</a><a href="/changelog">Changelog</a>
+      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli" class="active">CLI & SDK</a><a href="/neuro-technology">Neuro-Tech</a><a href="/changelog">Changelog</a>
       <a class="btn btn-primary" href="/pricing">Get Fusion</a>
     </nav>
   </div>
 </header>
 <main><div class="wrap">
-<div class="kicker">CLI &middot; local server &middot; SDK &middot; VS Code</div><h1>Run Ionity Fusion from any terminal, CI or editor</h1><p class="lead">The <code>fusion</code> CLI exposes the governed workspace headlessly: run prompts through the bundled/local OpenCode engine, print compact mini output, call the deterministic Neumathway planner, start a local HTTP/NDJSON/WebSocket API for automation and SDKs, request local FIM completions, or verify a page with the CDP browser-agent loop. The VS Code extension builds on the same engine and <code>fusion serve</code>.</p>
+<div class="kicker">CLI &middot; local server &middot; SDK &middot; VS Code</div><h1>Run Ionity Fusion from any terminal, CI or editor</h1><p class="lead">The <code>fusion</code> CLI exposes the governed workspace headlessly: run prompts through the bundled/local OpenCode engine, print compact mini output, call the deterministic Ionity-Neuro-Technology INT planner, start a local HTTP/NDJSON/WebSocket API for automation and SDKs, request local FIM completions, or verify a page with the CDP browser-agent loop. The VS Code extension builds on the same engine and <code>fusion serve</code>.</p>
 <div class="badge-row"><span class="tag green">v1.0.0</span><span class="tag">Node 22+</span><span class="tag">MIT core</span><span class="tag violet">Python + TypeScript SDKs</span><span class="tag">VSIX published</span></div>
 <h2>Install &amp; run</h2>
 <pre><code># Install the fusion bin from the public repository
@@ -102,20 +122,26 @@ fusion run "Harden the APK release pipeline" --workspace . --json
 # Compact mini mode for scripts and terminals
 fusion --mini "Summarise this repository"
 
-# Deterministic neuro-symbolic plan (no model call)
-fusion plan "build RAG over this folder and zip the docs"
+# Ionity-Neuro-Technology INT deterministic plan (no model call; fusion plan is an alias)
+fusion int "build RAG over this folder and zip the docs"
+
+# ai.ionity top-level roadmap.ionity: create, add, push server-side, recall
+fusion roadmap --workspace . --add "Ship INT roadmap memory" --phase now
+fusion roadmap --workspace . --push
+fusion roadmap --workspace . --recall
 
 # Local HTTP + NDJSON streaming + WebSocket server (port 8791)
 fusion serve --port 8791
 
 # CDP browser-agent verify loop with proof screenshot
 fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
-<p class="note"><b>Prefer a pinned package?</b> Install the release tarball: <code>npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/ionity-fusion-1.0.0.tgz</code> (97 KB, SHA-256 <code>3743b45bad5a7978f148e6aa75b4420cec72edc97d6dd1eabb64cdbdb788dbc6</code>). The root package ships only <code>cli/</code>, <code>sdk/</code>, <code>extensions/vscode/</code>, the Neumathway worker, README, licence and server.json (28 files, 233 KB unpacked).</p>
+<p class="note"><b>Prefer a pinned package?</b> Install the release tarball: <code>npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/download/v1.0.0/ionity-fusion-1.0.0.tgz</code> (107 KB, SHA-256 <code>82ef454d3afdae7a80c253618a81f3bd38bc8c1dd19805594147ce53c64730bd</code>). The root package ships only <code>cli/</code>, <code>sdk/</code>, <code>extensions/vscode/</code>, the Ionity-Neuro-Technology INT worker, README, licence and server.json (29 files, 272 KB unpacked).</p>
 <h2>Command map</h2>
 <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th><th>Engine / network</th></tr></thead><tbody>
 <tr><td><code>fusion run "&lt;prompt&gt;"</code></td><td>Runs the prompt; returns answer, tools, engine path, model, timing. <code>--json</code> for machines; <code>--workspace</code>, <code>--model</code>, <code>--auto</code>, <code>--local</code>, <code>--strict</code>.</td><td>Bundled / PATH OpenCode engine. Falls back to the deterministic offline workspace analyst and reports <code>engine_source</code> / <code>engine_error</code>; <code>--strict</code> fails instead.</td></tr>
 <tr><td><code>fusion --mini "&lt;prompt&gt;"</code></td><td>Compact one-paragraph output for scripts or quick checks; with no prompt opens a small loop.</td><td>Same engine/fallback path.</td></tr>
-<tr><td><code>fusion plan "&lt;intent&gt;"</code></td><td>Deterministic Neumathway symbols, route, guardrails, de-identified preview and GAT-lite graph attention. <code>--remote</code> calls the live Cloudflare Worker; <code>--nodes</code>/<code>--relations</code> pass JSON or <code>@file</code>.</td><td>No model call. Local by default.</td></tr>
+<tr><td><code>fusion int "&lt;intent&gt;"</code> / <code>fusion plan</code></td><td>Ionity-Neuro-Technology INT deterministic symbols, route, guardrails, de-identified preview and GAT-lite graph attention. <code>--remote</code> calls <code>/api/neuro-technology/plan</code> (legacy <code>/api/neumathway/plan</code> alias works); <code>--nodes</code>/<code>--relations</code> pass JSON or <code>@file</code>.</td><td>No model call. Local by default.</td></tr>
+<tr><td><code>fusion roadmap</code></td><td>Creates/reads the top-level <code>roadmap.ionity</code> in the workspace root (never nested), adds items with <code>--add</code>, pushes with <code>--push</code> to ai.ionity server memory, recalls/merges with <code>--recall</code>.</td><td><code>--push</code>/<code>--recall</code> contact <code>https://ai.ionity.co.za</code> (Cloudflare KV); only roadmap items, folder name and workspace_key are sent.</td></tr>
 <tr><td><code>fusion serve</code></td><td>Local API on <code>127.0.0.1:8791</code> (configurable) for run, stream, plan, FIM and WebSocket clients.</td><td>Engine per request; optional <code>FUSION_SERVER_TOKEN</code> bearer auth.</td></tr>
 <tr><td><code>fusion verify</code></td><td>Launches headless Edge/Chrome, drives actions over CDP, collects console/network errors, checks assertions, saves proof PNG, exits non-zero on failure.</td><td>Only the URL you pass + loopback DevTools port.</td></tr>
 </tbody></table></div>
@@ -123,7 +149,10 @@ fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screens
 <pre><code>fusion serve --port 8791
 
 curl http://127.0.0.1:8791/health
-curl -X POST http://127.0.0.1:8791/v1/plan -H "content-type: application/json" -d '{"query":"zip my docs"}'
+curl -X POST http://127.0.0.1:8791/v1/int/plan -H "content-type: application/json" -d '{"query":"zip my docs"}'
+curl "http://127.0.0.1:8791/v1/roadmap?workspace=."
+curl -X POST http://127.0.0.1:8791/v1/roadmap/push -H "content-type: application/json" -d '{"workspace":"."}'
+curl -X POST http://127.0.0.1:8791/v1/roadmap/recall -H "content-type: application/json" -d '{"workspace":"."}'
 curl -X POST http://127.0.0.1:8791/v1/run -H "content-type: application/json" -d '{"prompt":"Summarise README","workspace":"."}'
 curl -N -X POST http://127.0.0.1:8791/v1/run/stream -H "content-type: application/json" \
   -d '{"prompt":"Summarise README","workspace":".","mini":true}'
@@ -168,8 +197,8 @@ fusion serve --port 8791</code></pre>
 <li><b>Check Local Server Health</b> - pings <code>fusion serve</code>.</li>
 </ul>
 <h2>Environment</h2>
-<ul><li><code>FUSION_OPENCODE</code> - path to the OpenCode executable (defaults to bundled engine, install dir or PATH).</li><li><code>FUSION_MODEL</code> - optional OpenCode model reference (e.g. <code>deepseek/deepseek-flash</code>).</li><li><code>FUSION_ENDPOINT</code> - CLI forwards <code>run</code> to a running <code>fusion serve</code> when set.</li><li><code>FUSION_SERVER_TOKEN</code> - bearer token for the local server and clients.</li><li><code>FUSION_FIM_MODEL</code>, <code>FUSION_FIM_ENDPOINT</code>, <code>FUSION_FIM_STYLE</code> - local-only FIM defaults (<code>ollama</code> or <code>openai</code>).</li><li><code>CHROME_PATH</code> - Chromium/Edge/Chrome executable for <code>fusion verify</code>.</li></ul>
-<p class="note">Source layout: <code>cli/</code> &middot; <code>sdk/</code> &middot; <code>extensions/vscode/</code>. Tests: <code>qa/cli-test.mjs</code> (HTTP, WS, Python/TS SDK, FIM guard, CDP) and <code>qa/vscode-extension-test.mjs</code>. CLI never prints secrets; engine runs inherit only the env they need. No telemetry.</p></div></main>
+<ul><li><code>FUSION_OPENCODE</code> - path to the OpenCode executable (defaults to bundled engine, install dir or PATH).</li><li><code>FUSION_MODEL</code> - optional OpenCode model reference (e.g. <code>deepseek/deepseek-flash</code>).</li><li><code>FUSION_ENDPOINT</code> - CLI forwards <code>run</code> to a running <code>fusion serve</code> when set.</li><li><code>FUSION_SERVER_TOKEN</code> - bearer token for the local server and clients.</li><li><code>FUSION_FIM_MODEL</code>, <code>FUSION_FIM_ENDPOINT</code>, <code>FUSION_FIM_STYLE</code> - local-only FIM defaults (<code>ollama</code> or <code>openai</code>).</li><li><code>CHROME_PATH</code> - Chromium/Edge/Chrome executable for <code>fusion verify</code>.</li><li><code>IONITY_ROADMAP_API</code> - override the roadmap server base URL (default <code>https://ai.ionity.co.za</code>).</li></ul>
+<p class="note">Source layout: <code>cli/</code> &middot; <code>sdk/</code> &middot; <code>extensions/vscode/</code>. Tests: <code>qa/cli-test.mjs</code> (HTTP, WS, Python/TS SDK, FIM guard, CDP, INT + roadmap), <code>qa/roadmap-test.mjs</code> (INT + roadmap MCP/KV) and <code>qa/vscode-extension-test.mjs</code>. CLI never prints secrets; engine runs inherit only the env they need. No telemetry.</p></div></main>
 <footer><div class="wrap foot">
   <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
   <span><a href="/">Home</a> · <a href="mailto:ai@ionity.today">ai@ionity.today</a> · <a href="tel:+27646999877">+27 646 999 877</a> · <a href="/download">Download</a> &middot; <a href="/cli">CLI &amp; SDK</a> · <a href="/trust">Trust</a></span>

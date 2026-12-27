@@ -7,6 +7,7 @@ import fs from "node:fs";
 import { getPlan, PUBLIC_HEALTH_ENDPOINT } from "./planner.mjs";
 import { CLI_VERSION, findEngine, normalizeWorkspace, runPrompt, streamPrompt } from "./engine.mjs";
 import { fimComplete, resolveFimConfig } from "./fim.mjs";
+import { ensureRoadmap, FOLDER_BRAND, pushRoadmap, recallRoadmap, ROADMAP_FILE, roadmapPath } from "./roadmap.mjs";
 
 const WS_GUID = "258EAFA5-E914-47DA-95CA-C5AB0DC85B11";
 const MAX_BODY = 1024 * 1024;
@@ -99,6 +100,8 @@ export function createFusionServer({ host = "127.0.0.1", port = 8791, token = pr
           run: "POST /v1/run",
           stream: "POST /v1/run/stream (application/x-ndjson)",
           fim: "POST /v1/fim  ->  { prefix, suffix?, model?, endpoint?, style? } (local runtimes only)",
+          int_plan: "POST /v1/int/plan  ->  Ionity-Neuro-Technology INT plan (alias of /v1/plan)",
+          roadmap: "GET /v1/roadmap?workspace=... | POST /v1/roadmap/push | POST /v1/roadmap/recall",
           websocket: "WS /v1/ws  ->  { id, action: 'plan' | 'run', ... }",
         },
         auth: token ? "Bearer token required (FUSION_SERVER_TOKEN)" : "loopback only, no token configured",
@@ -113,7 +116,7 @@ export function createFusionServer({ host = "127.0.0.1", port = 8791, token = pr
         version: CLI_VERSION,
         started_at: startedAt,
         engine: engine ? { available: true, source: engine.source } : { available: false, source: "not-found", fallback: "local-workspace-analyst" },
-        capabilities: ["plan", "run", "stream", "websocket", "verify", "fim"],
+        capabilities: ["plan", "int", "run", "stream", "websocket", "verify", "fim", "roadmap"],
         fim: (() => { try { const c = resolveFimConfig(); return { configured: Boolean(c.model), model: c.model || null, endpoint: c.endpoint, style: c.style }; } catch { return { configured: false }; } })(),
         token_required: Boolean(token),
       }, req);
@@ -122,7 +125,7 @@ export function createFusionServer({ host = "127.0.0.1", port = 8791, token = pr
       return sendJson(res, 401, { ok: false, error: "Unauthorized. Send Authorization: Bearer <FUSION_SERVER_TOKEN>." }, req);
     }
     try {
-      if (pathname === "/v1/plan") {
+      if (pathname === "/v1/plan" || pathname === "/v1/int/plan" || pathname === "/v1/neuro-technology/plan") {
         let payload;
         if (req.method === "GET") {
           payload = { query: url.searchParams.get("q") || url.searchParams.get("query") || "" };
@@ -137,6 +140,26 @@ export function createFusionServer({ host = "127.0.0.1", port = 8791, token = pr
         const remote = payload.remote === true || url.searchParams.get("remote") === "1";
         const plan = await getPlan(payload, { remote });
         return sendJson(res, 200, plan, req);
+      }
+      if (pathname === "/v1/roadmap") {
+        if (req.method !== "GET") return sendJson(res, 405, { ok: false, error: "Use GET /v1/roadmap?workspace=..." }, req);
+        const ws = url.searchParams.get("workspace") || process.cwd();
+        const doc = ensureRoadmap(ws);
+        return sendJson(res, 200, { ok: true, brand: FOLDER_BRAND, folder_system: "ai.ionity folder system (top-level roadmap.ionity + append-only .ionity.ai memory)", file: ROADMAP_FILE, path: roadmapPath(ws), workspace_key: doc.workspace_key, name: doc.name, items: doc.items, updated_at: doc.updated_at, server_synced_at: doc.server_synced_at || null, mcp_url: "https://ai.ionity.co.za/api/roadmap/mcp" }, req);
+      }
+      if (pathname === "/v1/roadmap/push" || pathname === "/v1/roadmap/recall") {
+        if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "Use POST JSON { workspace, key? }." }, req);
+        const payload = await readBody(req);
+        const ws = payload.workspace || process.cwd();
+        if (pathname === "/v1/roadmap/push") {
+          const out = await pushRoadmap(ws, { apiBase: payload.apiBase || payload.api_base, key: payload.key });
+          return sendJson(res, 200, out, req);
+        }
+        let key = payload.key || "";
+        if (!key) { try { key = ensureRoadmap(ws).workspace_key || ""; } catch { /* ignore */ } }
+        if (!key) return sendJson(res, 400, { ok: false, error: "key is required (or call /v1/roadmap/push first)." }, req);
+        const out = await recallRoadmap(ws, { apiBase: payload.apiBase || payload.api_base, key });
+        return sendJson(res, 200, { ok: true, item_count: out.item_count, remote_items: out.remote_items, workspace_key: out.workspace_key, local_path: out.local_path }, req);
       }
       if (pathname === "/v1/fim") {
         if (req.method !== "POST") return sendJson(res, 405, { ok: false, error: "Use POST JSON { prefix, suffix?, language?, model?, endpoint?, style? }." }, req);
@@ -185,7 +208,7 @@ export function createFusionServer({ host = "127.0.0.1", port = 8791, token = pr
         const r = await fetch(PUBLIC_HEALTH_ENDPOINT, { headers: { "user-agent": "ionity-fusion-cli/1.0" } });
         return sendJson(res, r.ok ? 200 : 502, await r.json().catch(() => ({ ok: false })), req);
       }
-      return sendJson(res, 404, { ok: false, error: "Not found.", endpoints: ["/health", "/v1/plan", "/v1/run", "/v1/run/stream", "/v1/ws"] }, req);
+      return sendJson(res, 404, { ok: false, error: "Not found.", endpoints: ["/health", "/v1/plan", "/v1/int/plan", "/v1/roadmap", "/v1/roadmap/push", "/v1/roadmap/recall", "/v1/run", "/v1/run/stream", "/v1/ws"] }, req);
     } catch (err) {
       const status = err?.status || 500;
       return sendJson(res, status, { ok: false, error: err instanceof Error ? err.message : String(err) }, req);

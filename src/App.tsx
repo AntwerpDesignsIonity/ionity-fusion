@@ -7,6 +7,9 @@ import { basename, truncate, workspaceLabel } from "./lib/format";
 import { LockScreen, Onboarding } from "./components/Auth";
 import { StartGate } from "./components/StartGate";
 import { SetupAssistant } from "./components/SetupAssistant";
+import { GuidedTour } from "./components/GuidedTour";
+import { FloatingAssistant } from "./components/FloatingAssistant";
+import { HelpTips } from "./components/HelpTips";
 import { CommandPalette } from "./components/CommandPalette";
 import { useQuietUi } from "./lib/quiet";
 import { Sidebar, TitleBar } from "./components/Chrome";
@@ -59,6 +62,9 @@ export default function App() {
   const [autoLandFailed, setAutoLandFailed] = useState(false);
   const [gate, setGate] = useState<"checking" | "show" | "done">("checking");
   const [setupAssistant, setSetupAssistant] = useState(false);
+  const [tourOpen, setTourOpen] = useState(false);
+  const navHistoryRef = useRef<ViewId[]>([]);
+  const [backLabel, setBackLabel] = useState("");
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [view, setView] = useState<ViewId>(() => {
     const saved = localStorage.getItem("fusion.view") as ViewId | null;
@@ -162,11 +168,45 @@ export default function App() {
     }
   }, [toast]);
 
+  const mapView = (next: ViewId): ViewId => (next === "memory" ? "workspace" : next === "skills" ? "aedi" : next === "vault" || next === "legal" ? "settings" : next);
+  const viewRef = useRef<ViewId>(view);
+  viewRef.current = view;
+  const viewTitle = (v: ViewId): string => (({
+    home: "Home", workspace: "Folders & stats", chat: "Chat", aedi: "AEDi", connectors: "Connections",
+    sandbox: "Sandbox", settings: "Settings", scope: "Scope", missions: "Mission Control", report: "Chat Report", dropzone: "Dropzone",
+  } as Partial<Record<ViewId, string>>)[v] ?? "the previous page");
+
   const navigate = useCallback((next: ViewId) => {
-    const mapped: ViewId = next === "memory" ? "workspace" : next === "skills" ? "aedi" : next === "vault" || next === "legal" ? "settings" : next;
+    const mapped = mapView(next);
+    const current = viewRef.current;
+    if (current !== mapped) {
+      navHistoryRef.current.push(current);
+      if (navHistoryRef.current.length > 25) navHistoryRef.current.shift();
+    }
+    viewRef.current = mapped;
     if (next === "memory") setWorkspaceTab("memory");
     setView(mapped);
     localStorage.setItem("fusion.view", next === "memory" ? "memory" : mapped);
+    const prev = navHistoryRef.current[navHistoryRef.current.length - 1];
+    setBackLabel(prev ? viewTitle(prev) : "");
+  }, []);
+
+  // Tour steps move between pages without filling the Back history.
+  const tourNavigate = useCallback((next: ViewId) => {
+    const mapped = mapView(next);
+    viewRef.current = mapped;
+    setView(mapped);
+    localStorage.setItem("fusion.view", mapped);
+  }, []);
+
+  const goBack = useCallback(() => {
+    const prev = navHistoryRef.current.pop();
+    if (!prev) return;
+    viewRef.current = prev;
+    setView(prev);
+    localStorage.setItem("fusion.view", prev);
+    const before = navHistoryRef.current[navHistoryRef.current.length - 1];
+    setBackLabel(before ? viewTitle(before) : "");
   }, []);
 
   const openLegal = useCallback((docId?: string) => setLegalDoc(docId ?? "eula"), []);
@@ -721,7 +761,28 @@ export default function App() {
           onOpenFolder={() => { setSetupAssistant(false); void chooseFolder(); }}
           onRefresh={refreshAll}
           onNavigate={navigate}
+          onStartTour={() => { setSetupAssistant(false); setTourOpen(true); }}
         />
+      ) : null}
+
+      {bootstrap && dashboard && gate === "done" ? (
+        <>
+          <HelpTips />
+          <FloatingAssistant
+            canGoBack={backLabel !== ""}
+            backLabel={backLabel}
+            onBack={goBack}
+            onStartTour={() => { setSetupAssistant(false); setTourOpen(true); }}
+            onOpenSetup={() => setSetupAssistant(true)}
+            onAskAedi={() => navigate("chat")}
+          />
+          <GuidedTour
+            open={tourOpen}
+            onClose={() => setTourOpen(false)}
+            onNavigate={tourNavigate}
+            onOpenSetup={() => setSetupAssistant(true)}
+          />
+        </>
       ) : null}
 
       {opening && !dashboard?.workspace ? (

@@ -64,6 +64,31 @@ fn oauth_remote(id: &str, name: &str, category: &str, url: &str, description: &s
     }
 }
 
+/// Ionity subdomain / MCP Hub remote connector. Endpoints that accept anonymous initialize
+/// work immediately; auth-gated ones take an optional Authorization header (for example a
+/// Scope Firebase ID token or an Ionity `mpk_...` API key) or fail with a clear error.
+fn ionity_remote(id: &str, name: &str, url: &str, badge: &str, description: &str, website: &str) -> McpTemplate {
+    McpTemplate {
+        id: id.into(),
+        name: name.into(),
+        category: "Ionity".into(),
+        description: description.into(),
+        needs_workspace: false,
+        fields: vec![field(
+            "header",
+            "Authorization header (optional)",
+            "Bearer <Firebase ID token or mpk_... ionity API key>",
+            true,
+            false,
+            "",
+            "Leave blank for zero-auth endpoints. For Scope / TaxPilot paste a signed-in Bearer token or Ionity mpk_ API key; it is stored encrypted in the vault.",
+        )],
+        command_preview: format!("npx -y mcp-remote {url}"),
+        website: website.into(),
+        badge: badge.into(),
+    }
+}
+
 /// Google Workspace official remote MCP servers use Google OAuth with a pre-registered client.
 /// Each connector gets its own fixed loopback callback port so the redirect URIs can be registered once.
 fn google_workspace_template(id: &str, name: &str, url: &str, port: u16, description: &str, website: &str) -> McpTemplate {
@@ -296,13 +321,69 @@ pub fn catalog() -> Vec<McpTemplate> {
             website: "https://index.ionity.co.za".into(),
             badge: "Official".into(),
         },
-        oauth_remote(
+        ionity_remote(
             "scope-remote",
             "Scope (official remote)",
-            "Ionity",
             "https://scope.ionity.co.za/mcp",
-            "Connect your signed-in Scope forensic software analysis workbench (firmware, malware, blueprints and binary reports) via official MCP.",
+            "Bearer / OAuth",
+            "Connect your signed-in Scope forensic software analysis workbench (firmware, malware, blueprints and binary reports) via official MCP. Scope requires a signed-in Google/Firebase ID token or an Ionity API key (mpk_...) as Authorization: Bearer - paste it in the header field, then Connect. Auto-added by default and enabled; connect once after signing in to Scope.",
             "https://scope.ionity.co.za",
+        ),
+        ionity_remote(
+            "ionity-seo",
+            "SEOPilot (Ionity MCP Hub)",
+            "https://mcp.ionity.co.za/seo/mcp",
+            "MCP Hub",
+            "Zero-mutation SEO / AEO audits, page tags, sitemaps, competitors, IndexNow and scheduled watches through the Ionity MCP Hub (SEOPilot). Works with the AEDi Framework and any MCP client.",
+            "https://seo.ionity.co.za",
+        ),
+        ionity_remote(
+            "ionity-pdfpilot",
+            "PDFPilot (Ionity MCP Hub)",
+            "https://mcp.ionity.co.za/pdfpilot/mcp",
+            "MCP Hub",
+            "PDF tools: merge, compress, split/reorder/extract pages, images-to-PDF, PDF-to-text, invoice PDF, job status and site audit via the Ionity MCP Hub.",
+            "https://mcp.ionity.co.za/",
+        ),
+        ionity_remote(
+            "ionity-scraper",
+            "Ionity Scraper (MCP Hub)",
+            "https://mcp.ionity.co.za/scraper/mcp",
+            "MCP Hub",
+            "Structured page categorisation and scraping utilities from the Ionity Scraper MCP server.",
+            "https://mcp.ionity.co.za/",
+        ),
+        ionity_remote(
+            "ionity-sky",
+            "Sky AIOS (Ionity MCP Hub)",
+            "https://mcp.ionity.co.za/sky/mcp",
+            "MCP Hub",
+            "Sky AIOS tools via the Ionity MCP Hub. Auto-added; connects automatically when the Sky origin is reachable.",
+            "https://mcp.ionity.co.za/",
+        ),
+        ionity_remote(
+            "ionity-taxpilot",
+            "TaxPilot (Ionity MCP Hub)",
+            "https://mcp.ionity.co.za/taxpilot/mcp",
+            "MCP Hub",
+            "TaxPilot tools via the Ionity MCP Hub. Requires a signed-in TaxPilot/Firebase ID token or Ionity mpk_ API key in the Authorization header field.",
+            "https://mcp.ionity.co.za/",
+        ),
+        ionity_remote(
+            "ionity-nft",
+            "IONITY NFT (Ionity MCP Hub)",
+            "https://mcp.ionity.co.za/nft/mcp",
+            "MCP Hub",
+            "IONITY NFT tools via the Ionity MCP Hub. Auto-added; connects automatically when the NFT origin is reachable.",
+            "https://mcp.ionity.co.za/",
+        ),
+        ionity_remote(
+            "ionity-roadmap",
+            "ai.ionity Roadmap + INT (MCP)",
+            "https://ai.ionity.co.za/api/roadmap/mcp",
+            "Zero-auth",
+            "Server-side ai.ionity roadmap memory and Ionity-Neuro-Technology INT tools (int_plan, int_health, roadmap_recall, roadmap_push, roadmap_append) for AEDi and any AI system.",
+            "https://ai.ionity.co.za/neuro-technology",
         ),
         McpTemplate {
             id: "remote-mcp".into(),
@@ -380,7 +461,7 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
                 "prompt=consent".into(),
             ]
         }
-        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "canva-remote" | "slack-remote" | "figma-remote" | "atlassian-remote" | "ionity-index" | "scope-remote" | "remote-mcp" => {
+        "github-remote" | "notion-remote" | "linear-remote" | "sentry-remote" | "stripe-remote" | "supabase-remote" | "canva-remote" | "slack-remote" | "figma-remote" | "atlassian-remote" | "ionity-index" | "scope-remote" | "ionity-seo" | "ionity-pdfpilot" | "ionity-scraper" | "ionity-sky" | "ionity-taxpilot" | "ionity-nft" | "ionity-roadmap" | "remote-mcp" => {
             let url = match template_id {
                 "github-remote" => "https://api.githubcopilot.com/mcp/".to_string(),
                 "notion-remote" => "https://mcp.notion.com/mcp".to_string(),
@@ -394,6 +475,13 @@ fn command_for_template(template_id: &str, fields: &HashMap<String, String>, wor
                 "atlassian-remote" => "https://mcp.atlassian.com/v1/mcp".to_string(),
                 "ionity-index" => "https://index.ionity.co.za/mcp".to_string(),
                 "scope-remote" => "https://scope.ionity.co.za/mcp".to_string(),
+                "ionity-seo" => "https://mcp.ionity.co.za/seo/mcp".to_string(),
+                "ionity-pdfpilot" => "https://mcp.ionity.co.za/pdfpilot/mcp".to_string(),
+                "ionity-scraper" => "https://mcp.ionity.co.za/scraper/mcp".to_string(),
+                "ionity-sky" => "https://mcp.ionity.co.za/sky/mcp".to_string(),
+                "ionity-taxpilot" => "https://mcp.ionity.co.za/taxpilot/mcp".to_string(),
+                "ionity-nft" => "https://mcp.ionity.co.za/nft/mcp".to_string(),
+                "ionity-roadmap" => "https://ai.ionity.co.za/api/roadmap/mcp".to_string(),
                 _ => require("url")?,
             };
             if !url.starts_with("https://") && !(url.starts_with("http://") && (url.contains("127.0.0.1") || url.contains("localhost"))) {
@@ -987,6 +1075,90 @@ pub async fn mcp_call_tool(state: State<'_, AppState>, id: String, tool: String,
     client.call_tool(&tool, arguments.unwrap_or_else(|| json!({})), Duration::from_secs(30)).map_err(|e| format!("{e:#}"))
 }
 
+/// Ionity subdomain tooling installed automatically on first unlock: (template id, auto_connect).
+/// Zero-auth / hub endpoints that answer `initialize` auto-connect. Scope and TaxPilot are installed
+/// and enabled, but stay paused until a signed-in Bearer token or `mpk_` key is placed in their
+/// Authorization header field (so startup never spams failed OAuth windows).
+pub fn ionity_tooling_seeds() -> Vec<(&'static str, bool)> {
+    vec![
+        ("ionity-index", true),
+        ("ionity-seo", true),
+        ("ionity-pdfpilot", true),
+        ("ionity-scraper", true),
+        ("ionity-roadmap", true),
+        ("ionity-sky", true),
+        ("ionity-nft", true),
+        ("scope-remote", false),
+        ("ionity-taxpilot", false),
+    ]
+}
+
+/// Seed the Ionity tooling connectors once per installation. Returns how many were added.
+/// A settings flag (`ionity_tooling_seeded`) prevents re-adding connectors the user removes later.
+pub fn ensure_ionity_tooling(state: &AppState) -> Result<usize> {
+    if state.load_settings().ionity_tooling_seeded {
+        return Ok(0);
+    }
+    let workspace = active_workspace_string(state);
+    let actor = state.actor();
+    let seeds = ionity_tooling_seeds();
+    let mut added: Vec<String> = Vec::new();
+    state
+        .vault_write(|vault, _| {
+            for (tid, auto) in &seeds {
+                if vault.mcp_instances.iter().any(|i| i.template_id == *tid) {
+                    continue;
+                }
+                let Some(template) = catalog().into_iter().find(|t| t.id == *tid) else { continue };
+                let (command, env) = command_for_template(tid, &HashMap::new(), workspace.as_deref())?;
+                let inst = McpInstance {
+                    id: new_id(),
+                    template_id: (*tid).into(),
+                    name: unique_name(&template.name, &vault.mcp_instances),
+                    status: "offline".into(),
+                    command,
+                    env,
+                    enabled: true,
+                    auto_connect: *auto,
+                    tools: Vec::new(),
+                    last_error: String::new(),
+                    last_checked: None,
+                    added_at: now_iso(),
+                };
+                vault.mcp_instances.push(inst);
+                added.push(template.name.clone());
+            }
+            if !added.is_empty() {
+                push_activity(
+                    vault,
+                    "mcp",
+                    &format!("Ionity tooling auto-added: {} connectors", added.len()),
+                    "Default Ionity tooling is installed automatically: Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect; Scope and TaxPilot stay ready for your signed-in Bearer token.",
+                    workspace.as_deref(),
+                    Some(actor.clone()),
+                );
+            }
+            Ok(())
+        })
+        .map_err(|e| anyhow!("{e}"))?;
+    state.update_settings(|s| {
+        s.ionity_tooling_seeded = true;
+    })?;
+    if !added.is_empty() {
+        log_connector_event(
+            state,
+            "Ionity tooling added by default",
+            &format!("{} Ionity subdomain connectors seeded.", added.len()),
+            &format!(
+                "Connectors: {}\nZero-auth endpoints (Ionity Index, SEOPilot, PDFPilot, Scraper, Sky, NFT, ai.ionity Roadmap) auto-connect. Scope and TaxPilot are installed and enabled; paste a signed-in Firebase ID token or mpk_ API key in their Authorization header field, then Connect.",
+                added.join(", ")
+            ),
+            vec!["mcp".into(), "ionity".into(), "int".into(), "default".into()],
+        );
+    }
+    Ok(added.len())
+}
+
 pub fn disconnect_all(state: &AppState) {
     if let Ok(mut map) = state.mcp.lock() {
         map.clear();
@@ -1059,5 +1231,29 @@ mod tests {
         assert!(!tools.is_empty(), "expected at least one discovered tool");
         println!("Discovered {} tools: {:?}", tools.len(), tools.iter().map(|t| &t.name).collect::<Vec<_>>());
         drop(client);
+    }
+
+    #[test]
+    fn ionity_tooling_templates_are_seeded_and_command_mapped() {
+        let cat = catalog();
+        for (tid, _auto) in ionity_tooling_seeds() {
+            let template = cat.iter().find(|t| t.id == tid).unwrap_or_else(|| panic!("missing Ionity template {tid}"));
+            assert_eq!(template.category, "Ionity", "{tid} must be in the Ionity category");
+            let (cmd, _env) = command_for_template(tid, &HashMap::new(), None).unwrap_or_else(|e| panic!("{tid} command failed: {e}"));
+            assert_eq!(cmd[0], "npx");
+            assert!(cmd.contains(&"mcp-remote".to_string()), "{tid} must run through mcp-remote");
+            assert!(cmd.iter().any(|a| a.starts_with("https://")), "{tid} needs an https URL");
+            if tid != "ionity-index" {
+                assert!(cat.iter().find(|t| t.id == tid).unwrap().fields.iter().any(|f| f.key == "header"), "{tid} should accept an optional Authorization header");
+            }
+        }
+        let (scope_cmd, _) = command_for_template("scope-remote", &HashMap::from([("header".to_string(), "Bearer test-token".to_string())]), None).unwrap();
+        assert!(scope_cmd.iter().any(|a| a == "https://scope.ionity.co.za/mcp"));
+        assert!(scope_cmd.windows(2).any(|w| w[0] == "--header" && w[1] == "Bearer test-token"));
+        let (roadmap_cmd, _) = command_for_template("ionity-roadmap", &HashMap::new(), None).unwrap();
+        assert!(roadmap_cmd.iter().any(|a| a == "https://ai.ionity.co.za/api/roadmap/mcp"));
+        let (seo_cmd, _) = command_for_template("ionity-seo", &HashMap::new(), None).unwrap();
+        assert!(seo_cmd.iter().any(|a| a == "https://mcp.ionity.co.za/seo/mcp"));
+        assert_eq!(ionity_tooling_seeds().len(), 9);
     }
 }

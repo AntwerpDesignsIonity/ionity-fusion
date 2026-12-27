@@ -5,7 +5,7 @@ import fs from "node:fs";
 import http from "node:http";
 import os from "node:os";
 import path from "node:path";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { promisify } from "node:util";
 import { fileURLToPath } from "node:url";
 import { startServer } from "../cli/lib/server.mjs";
@@ -23,15 +23,33 @@ try {
   const health = await (await fetch(`${base}/health`)).json();
   assert.equal(health.ok, true);
   assert.equal(health.name, "ionity-fusion");
-  assert.ok(Array.isArray(health.capabilities) && health.capabilities.includes("websocket"));
+  assert.ok(Array.isArray(health.capabilities) && health.capabilities.includes("websocket") && health.capabilities.includes("int") && health.capabilities.includes("roadmap"));
 
   const planRes = await fetch(`${base}/v1/plan`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "Build a RAG index over my folder and zip the docs", nodes: [{ id: "n1", label: "RAG folder vectors" }, { id: "n2", label: "Zip docs archive" }], relations: [{ from: "n1", to: "n2" }] }) });
   assert.equal(planRes.status, 200);
   const plan = await planRes.json();
-  assert.equal(plan.engine, "Neumathway/1");
+  assert.equal(plan.engine, "Ionity-Neuro-Technology INT/1");
+  assert.equal(plan.legacy_engine, "Neumathway/1");
   assert.ok(plan.route.includes("retrieve_vectors") && plan.route.includes("create_archive"));
   assert.ok(plan.symbols.some((s) => s.id === "rag_retrieval"));
   assert.ok(plan.graph_attention.length === 2);
+
+  const intPlan = await (await fetch(`${base}/v1/int/plan`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ query: "zip my folder memory docs" }) })).json();
+  assert.equal(intPlan.engine, "Ionity-Neuro-Technology INT/1");
+  const tmpRoadmapWs = fs.mkdtempSync(path.join(os.tmpdir(), "fusion-roadmap-ws-"));
+  const localRoadmap = await (await fetch(`${base}/v1/roadmap?workspace=${encodeURIComponent(tmpRoadmapWs)}`)).json();
+  assert.equal(localRoadmap.ok, true);
+  assert.equal(localRoadmap.brand, "ai.ionity");
+  assert.ok(localRoadmap.workspace_key.startsWith("ws_"));
+  assert.ok(fs.existsSync(path.join(tmpRoadmapWs, "roadmap.ionity")), "roadmap.ionity must be created at the workspace root");
+  assert.ok(localRoadmap.items.length >= 2);
+  // CLI roadmap local add/read + deterministic INT plan (no network)
+  const cliRoadmap = JSON.parse(execFileSync(process.execPath, [path.join(root, "cli", "bin", "fusion.mjs"), "roadmap", "--workspace", tmpRoadmapWs, "--add", "CLI roadmap item", "--phase", "now", "--status", "in_progress"], { cwd: root, encoding: "utf8", timeout: 30000 }));
+  assert.equal(cliRoadmap.ok, true);
+  assert.ok(cliRoadmap.items.some((i) => i.title === "CLI roadmap item" && i.status === "in_progress"));
+  const cliInt = JSON.parse(execFileSync(process.execPath, [path.join(root, "cli", "bin", "fusion.mjs"), "int", "build RAG over my folder"], { cwd: root, encoding: "utf8", timeout: 30000 }));
+  assert.equal(cliInt.engine, "Ionity-Neuro-Technology INT/1");
+  fs.rmSync(tmpRoadmapWs, { recursive: true, force: true });
 
   const runRes = await fetch(`${base}/v1/run`, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ prompt: "Summarise this repository", workspace: root, local: true, mini: true }) });
   assert.equal(runRes.status, 200);

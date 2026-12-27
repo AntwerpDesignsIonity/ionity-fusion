@@ -138,6 +138,10 @@ impl AppState {
     }
 
     pub fn bootstrap(&self) -> Bootstrap {
+        // One-time, best-effort: seed Ionity subdomain tooling connectors once the vault is unlocked
+        // and keep the top-level roadmap.ionity file present in the active workspace.
+        let _ = crate::mcp::ensure_ionity_tooling(self);
+        let _ = crate::roadmap::ensure_active(self);
         let settings = self.load_settings();
         let vault_path = self.vault_path();
         let first_run = !vault_path.exists();

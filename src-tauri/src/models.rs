@@ -172,6 +172,10 @@ pub struct Settings {
     /// Opt-in (default OFF): share de-identified, stripped ML training data via the Firebase-style ML
     /// dataset outbox to train and deepen the system's relations.
     pub share_ml_telemetry: bool,
+    /// One-time migration flag: Ionity subdomain tooling connectors (Index, SEOPilot, PDFPilot,
+    /// Scraper, Sky, NFT, Scope, TaxPilot, ai.ionity Roadmap) are seeded on first unlock. Set true
+    /// after seeding so user-removed connectors are not re-added.
+    pub ionity_tooling_seeded: bool,
     /// Strict local-only mode (default OFF). When ON, Fusion blocks non-local model routes for chat,
     /// agent runs and background missions, disables ML sharing, auto-connect MCP, geolocation and
     /// autopilot, and refuses conflicting preference changes. Local runtimes (Ollama, LM Studio,
@@ -213,6 +217,7 @@ impl Default for Settings {
             nest_dir: None,
             share_ml_telemetry: false,
             no_network_mode: false,
+            ionity_tooling_seeded: false,
         }
     }
 }

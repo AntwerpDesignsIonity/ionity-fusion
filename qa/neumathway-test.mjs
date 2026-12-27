@@ -11,7 +11,12 @@ const plan = planNeuroSymbolic({
   ],
   relations: [{ from: "n1", to: "n2", kind: "related" }],
 });
-assert.equal(plan.engine, "Neumathway/1");
+assert.equal(plan.engine, "Ionity-Neuro-Technology INT/1");
+assert.equal(plan.brand, "Ionity-Neuro-Technology INT");
+assert.equal(plan.short_name, "INT");
+assert.equal(plan.layer, "AEDi Framework");
+assert.equal(plan.legacy_engine, "Neumathway/1");
+assert.equal(plan.model_calls, 0);
 assert.ok(plan.deterministic);
 assert.ok(plan.symbols.some((s) => s.id === "rag_retrieval"));
 assert.ok(plan.symbols.some((s) => s.id === "download_archive"));
@@ -23,4 +28,4 @@ assert.ok(plan.deidentified_preview.includes("[TOKEN_REDACTED]"));
 assert.ok(!plan.deidentified_preview.includes("johan@example.com"));
 assert.ok(stripPersonal("call +27 82 123 4567").includes("[PHONE_REDACTED]"));
 assert.deepEqual(tokenize("the RAG vector"), ["rag", "vector"]);
-console.log("NEUMATHWAY SMOKE PASSED", JSON.stringify({ symbols: plan.symbols.map((s) => s.id), route: plan.route, top: plan.graph_attention[0] }));
+console.log("IONITY-NEURO-TECHNOLOGY INT SMOKE PASSED", JSON.stringify({ symbols: plan.symbols.map((s) => s.id), route: plan.route, top: plan.graph_attention[0] }));

@@ -11,7 +11,7 @@ const root = path.resolve(here, "..");
 const site = path.join(root, "site");
 const read = (rel) => fs.readFileSync(path.join(site, rel), "utf8");
 
-const PAGES = ["index.html", "download.html", "agent-manager.html", "pricing.html", "faq.html", "compare.html", "trust.html", "changelog.html", "cli.html", "local-memory.html", "vault.html", "mcp.html"];
+const PAGES = ["index.html", "download.html", "agent-manager.html", "pricing.html", "faq.html", "compare.html", "trust.html", "changelog.html", "cli.html", "neuro-technology.html", "local-memory.html", "vault.html", "mcp.html"];
 const REQUIRED = [
   ...PAGES,
   "offline.html", "llms.txt", "llms-full.txt", "humans.txt", "security.txt", "server.json", "sitemap.xml", "robots.txt", "manifest.webmanifest", "sw.js",
@@ -63,6 +63,7 @@ for (const page of PAGES.filter((p) => p !== "index.html")) {
 assert.ok(ldTypes["faq.html"].includes("FAQPage"), "faq.html must have FAQPage JSON-LD");
 assert.ok(ldTypes["local-memory.html"].includes("HowTo"), "local-memory.html must have HowTo JSON-LD");
 assert.ok(ldTypes["agent-manager.html"].includes("HowTo"), "agent-manager.html must have HowTo JSON-LD");
+assert.ok(ldTypes["neuro-technology.html"].includes("TechArticle") && ldTypes["neuro-technology.html"].includes("HowTo") && ldTypes["neuro-technology.html"].includes("FAQPage"), "neuro-technology.html must have TechArticle + HowTo + FAQPage JSON-LD");
 assert.ok(ldTypes["pricing.html"].includes("FAQPage"), "pricing.html must have FAQPage JSON-LD");
 assert.ok(ldTypes["download.html"].includes("SoftwareApplication"), "download.html must have SoftwareApplication JSON-LD");
 const faqHtml = read("faq.html");
@@ -86,7 +87,10 @@ assert.ok(read(".well-known/security.txt.asc").startsWith("-----BEGIN PGP SIGNAT
 const card = JSON.parse(read(".well-known/agent.json"));
 assert.equal(read(".well-known/agent.json"), read(".well-known/agent-card.json"), "agent-card.json must mirror agent.json");
 assert.ok(card.name.includes("Ionity Fusion") && card.protocolVersion && Array.isArray(card.skills) && card.skills.length >= 2, "A2A card must include skills");
-assert.equal(card.endpoints.plan, "https://ai.ionity.co.za/api/neumathway/plan");
+assert.equal(card.endpoints.plan, "https://ai.ionity.co.za/api/neuro-technology/plan");
+assert.equal(card.endpoints.legacyPlan, "https://ai.ionity.co.za/api/neumathway/plan", "legacy Neumathway endpoint must stay documented as an alias");
+assert.equal(card.endpoints.mcp, "https://ai.ionity.co.za/api/roadmap/mcp");
+assert.ok(card.skills.some((s) => s.id === "int-plan") && card.skills.some((s) => s.id === "int-roadmap-memory"), "agent card must expose INT plan + ai.ionity roadmap skills");
 assert.equal(card.security.fingerprint, "71D154DB203EABE715579A2EAE8092DC78326CBA");
 const server = JSON.parse(read("server.json"));
 assert.equal(read("server.json"), fs.readFileSync(path.join(root, "server.json"), "utf8"), "root server.json must mirror site/server.json");
@@ -136,7 +140,7 @@ for (const page of PAGES) {
 
 // --- llms + humans + governance/crypto content ---
 const llmsFull = read("llms-full.txt");
-for (const needle of ["fusion run", "fusion --mini", "fusion serve", "fusion verify", "Agent Manager canvas", "Artifacts viewer", "No-network mode", "m=19456", "VS Code extension", "Tab autocomplete (FIM)", "security.txt", "agent.json", "server.json", "llms-full.txt"]) {
+for (const needle of ["fusion run", "fusion --mini", "fusion int", "fusion roadmap", "fusion serve", "fusion verify", "Ionity-Neuro-Technology INT", "roadmap.ionity", "ai.ionity folder system", "/api/roadmap/mcp", "Agent Manager canvas", "Artifacts viewer", "No-network mode", "m=19456", "VS Code extension", "Tab autocomplete (FIM)", "security.txt", "agent.json", "server.json", "llms-full.txt"]) {
   assert.ok(llmsFull.includes(needle), `llms-full.txt missing: ${needle}`);
 }
 assert.ok(read("llms.txt").includes("llms-full.txt") && read("llms.txt").includes("server.json"), "llms.txt must link discovery files");
@@ -146,7 +150,7 @@ for (const needle of ["m = 19456", "t = 2", "p = 1", "AES-256-GCM", "96-bit", "i
   assert.ok(cryptoDoc.includes(needle) || cryptoDoc.includes(needle.replace(" = ", "=")), `crypto spec missing: ${needle}`);
 }
 const trust = read("trust.html");
-for (const needle of ["No-network mode", "How to stop egress completely", "Fusion-Governance-Statement-v1.0.pdf", "Fusion-Vault-Crypto-Spec-v1.0.pdf", "ionity-security-pgp.asc", "Fusion LSP", "fusion verify"]) {
+for (const needle of ["No-network mode", "How to stop egress completely", "Fusion-Governance-Statement-v1.0.pdf", "Fusion-Vault-Crypto-Spec-v1.0.pdf", "ionity-security-pgp.asc", "Fusion LSP", "fusion verify", "Ionity-Neuro-Technology INT", "roadmap.ionity", "Scope"]) {
   assert.ok(trust.includes(needle), `trust.html missing: ${needle}`);
 }
 

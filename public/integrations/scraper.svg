@@ -1,0 +1,11 @@
+<svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <linearGradient id="g-scraper" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0891B2"/>
+      <stop offset="100%" stop-color="#2563EB"/>
+    </linearGradient>
+  </defs>
+  <rect x="1.5" y="1.5" width="21" height="21" rx="6.5" fill="url(#g-scraper)"/>
+  <circle cx="18.8" cy="5.4" r="1.4" fill="#FFFFFF" fill-opacity="0.85"/>
+  <text x="12" y="15.2" text-anchor="middle" font-family="Inter, Segoe UI, Arial, sans-serif" font-size="8.2" font-weight="800" letter-spacing="-0.3" fill="#FFFFFF">SCR</text>
+</svg>

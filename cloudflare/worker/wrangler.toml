@@ -7,6 +7,11 @@ routes = [
   { pattern = "ai.ionity.co.za", custom_domain = true }
 ]
 
+# Free-tier KV used for server-side ai.ionity roadmap memory (top-level roadmap.ionity pushed over HTTP/MCP).
+[[kv_namespaces]]
+binding = "ROADMAP_KV"
+id = "c0bdf5cd467943068f378a289892574e"
+
 [assets]
 directory = "../../site"
 binding = "ASSETS"

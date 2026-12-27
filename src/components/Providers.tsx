@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import {
   BookOpen,
+  Boxes,
   BrainCircuit,
   Check,
   CircleAlert,
   Cloud,
   Cpu,
+  Crosshair,
   Database,
   Download,
   ExternalLink,
@@ -45,12 +47,31 @@ export function ConnectionsHub({
   refreshTick: number;
 }) {
   const [tab, setTab] = useState<HubTab>("providers");
+  const systems: { id: string; label: string; sub: string; icon: ReactNode; tone: string; url?: string; tab?: HubTab; title: string }[] = [
+    { id: "int", label: "INT + Roadmap", sub: "ai.ionity.co.za", icon: <BrainCircuit size={15} />, tone: "violet", url: "https://ai.ionity.co.za/neuro-technology", title: "Ionity-Neuro-Technology INT + top-level roadmap.ionity server memory (ai.ionity.co.za)" },
+    { id: "hub", label: "MCP Hub", sub: "mcp.ionity.co.za", icon: <Boxes size={15} />, tone: "blue", url: "https://mcp.ionity.co.za/", title: "Ionity MCP Hub: PDFPilot, SEOPilot, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCP endpoints" },
+    { id: "index", label: "Ionity Index", sub: "index.ionity.co.za", icon: <BookOpen size={15} />, tone: "cyan", url: "https://index.ionity.co.za", title: "Ionity Index: public knowledge, ML curriculum, guardrails and RAG" },
+    { id: "seo", label: "SEOPilot", sub: "seo.ionity.co.za", icon: <Search size={15} />, tone: "green", url: "https://seo.ionity.co.za", title: "SEOPilot: zero-mutation SEO and AEO audits" },
+    { id: "scope", label: "Scope", sub: "scope.ionity.co.za", icon: <Crosshair size={15} />, tone: "amber", url: "https://scope.ionity.co.za", title: "Scope: forensic software analysis workbench" },
+    { id: "cli", label: "CLI Providers", sub: "Connect cloud CLIs", icon: <Terminal size={15} />, tone: "slate", tab: "cli" as HubTab, title: "Connect CLI providers (gcloud, az, wrangler, gh, AWS, Docker, npm and more)" },
+  ];
   return (
     <div className="fade-in">
+      <div className="ionity-systems" data-guide="systems-row" aria-label="Ionity systems and hub relations">
+        <div className="ionity-systems-label"><Sparkles size={12} /> Ionity systems <span className="help-q" tabIndex={0} role="note" aria-label="About Ionity systems" data-tip="These are the Ionity subdomains wired into Fusion. The MCP Hub at mcp.ionity.co.za federates PDFPilot, SEOPilot, Scope, Sky AIOS, IONITY NFT, TaxPilot and Scraper. INT runs on ai.ionity.co.za; CLI providers connect local cloud CLIs to Agent runs." title="What are the Ionity systems?">?</span></div>
+        <div className="ionity-systems-grid">
+          {systems.map((s) => (
+            <button key={s.id} type="button" className={`sys-node tone-${s.tone}`} title={s.title} onClick={() => { if (s.tab) setTab(s.tab); else if (s.url) api.openExternal(s.url).catch(() => {}); }}>
+              <span className="sys-node-ico">{s.icon}</span>
+              <span className="sys-node-copy"><b>{s.label}</b><small>{s.sub}</small></span>
+            </button>
+          ))}
+        </div>
+      </div>
       <div className="hub-topbar">
-        <div className="hub-tabs">
+        <div className="hub-tabs" data-guide="hub-tabs">
           <button type="button" className={tab === "providers" ? "active" : ""} onClick={() => setTab("providers")}><Cloud size={14} /> AI Providers</button>
-          <button type="button" className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Network size={14} /> MCP Tools{dashboard.mcp_total ? <span className="badge">{dashboard.mcp_online}/{dashboard.mcp_total}</span> : null}</button>
+          <button type="button" data-guide="mcp-tab" className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Network size={14} /> MCP Tools{dashboard.mcp_total ? <span className="badge">{dashboard.mcp_online}/{dashboard.mcp_total}</span> : null}</button>
           <button type="button" className={tab === "cli" ? "active" : ""} onClick={() => setTab("cli")}><Terminal size={14} /> CLI Providers</button>
           <button type="button" className={tab === "environment" ? "active" : ""} onClick={() => setTab("environment")}><Database size={14} /> Environment</button>
           <button type="button" className={tab === "index" ? "active" : ""} onClick={() => setTab("index")}><Globe2 size={14} /> Ionity Index</button>
@@ -97,7 +118,7 @@ function LocalAiPanel({ onRefresh, refreshHub }: { onRefresh: () => Promise<void
   const [runtimes, setRuntimes] = useState<LocalAiInfo[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyKey, setBusyKey] = useState<string | null>(null);
-  const [modelTag, setModelTag] = useState("");
+  const [smallModel, setSmallModel] = useState(SMALL_MODELS[0].tag);
   const [pulling, setPulling] = useState<string | null>(null);
 
   const load = useCallback(async (quiet = false) => {
@@ -140,7 +161,6 @@ function LocalAiPanel({ onRefresh, refreshHub }: { onRefresh: () => Promise<void
     setPulling(clean);
     try {
       const message = await api.pullOllamaModel(clean);
-      setModelTag("");
       toast("success", message);
       await load(true);
     } catch (err) {
@@ -169,7 +189,11 @@ function LocalAiPanel({ onRefresh, refreshHub }: { onRefresh: () => Promise<void
       {loading && runtimes.length === 0 ? (
         <div className="row muted small" style={{ gap: 8, padding: "4px 0" }}><Spinner /> Checking local runtimes…</div>
       ) : online.length === 0 ? (
-        <div className="local-ai-empty">None of Ollama, LM Studio, llama.cpp, vLLM or Jan are running. Start one and press <b>Scan local AI</b> — Fusion connects it with no API key.</div>
+        <div className="local-ai-empty local-ai-empty-clean">
+          <span className="status-dot" />
+          <span>No local AI runtime detected</span>
+          <span className="help-q" tabIndex={0} role="note" aria-label="About local AI runtimes" data-tip={`Fusion works with Ollama, LM Studio, llama.cpp server, vLLM and Jan.${offline.length ? ` Not detected on this PC: ${offline.map((r) => r.name).join(", ")}.` : ""} Start one, then press Scan local AI - no API key needed.`} title="Which local runtimes does Fusion support?">?</span>
+        </div>
       ) : (
         <div className="col gap-6">
           {online.map((info) => (
@@ -202,31 +226,21 @@ function LocalAiPanel({ onRefresh, refreshHub }: { onRefresh: () => Promise<void
         </div>
       )}
 
-      {offline.length > 0 ? (
-        <div className="local-ai-offline">
-          <span>Not detected:</span> {offline.map((r) => r.name).join(" · ")}
-        </div>
-      ) : null}
-
       <div className="local-ai-pull compact">
         <div className="row wrap gap-8" style={{ alignItems: "center" }}>
-          <div className="strong" style={{ fontSize: 12.5 }}><Download size={13} style={{ verticalAlign: -2 }} /> Small Ollama models {ollama?.online ? <span className="badge badge-green" style={{ marginLeft: 4 }}>Ollama ready</span> : null}</div>
+          <div className="strong" style={{ fontSize: 12.5 }}>
+            <Download size={13} style={{ verticalAlign: -2 }} /> Small Ollama models
+            {ollama?.online ? <span className="badge badge-green" style={{ marginLeft: 6 }}>Ollama ready</span> : <span className="badge" style={{ marginLeft: 6 }}>Ollama offline</span>}
+            <span className="help-q" tabIndex={0} role="note" aria-label="About small local models" data-tip="Pull a small model into your local Ollama runtime. Fusion runs `ollama pull <tag>` on this PC; nothing is sent to Ionity and no API key is needed. Install Ollama from ollama.com first if it is offline." title="How do local model pulls work?">?</span>
+          </div>
           <span className="grow" />
-          <form className="row gap-6" onSubmit={(e) => { e.preventDefault(); void pull(modelTag); }}>
-            <input className="input mono local-ai-tag" value={modelTag} onChange={(e) => setModelTag(e.target.value)} placeholder="Any Ollama tag, e.g. llama3.2:3b" aria-label="Ollama model tag" disabled={!!pulling} />
-            <button type="submit" className="btn btn-primary btn-sm" disabled={!modelTag.trim() || !!pulling}>
-              {pulling ? <span className="spinner" /> : <Download size={12} />} Pull
-            </button>
-          </form>
+          <select className="select local-ai-model-select" value={smallModel} onChange={(e) => setSmallModel(e.target.value)} aria-label="Choose a small Ollama model to pull" disabled={!!pulling}>
+            {SMALL_MODELS.map((m) => <option key={m.tag} value={m.tag}>{m.label} — {m.hint.replace(/^~[^·]*·\s*/, "")}</option>)}
+          </select>
+          <button type="button" className="btn btn-primary btn-sm" disabled={!!pulling || !smallModel} onClick={() => void pull(smallModel)} title={SMALL_MODELS.find((m) => m.tag === smallModel)?.hint}>
+            {pulling ? <span className="spinner" /> : <Download size={12} />} {pulling ? "Pulling." : "Pull"}
+          </button>
         </div>
-        <div className="row wrap gap-6 mt-8">
-          {SMALL_MODELS.map((m) => (
-            <button key={m.tag} type="button" className="canvas-cmd-chip" title={m.hint} disabled={!!pulling} onClick={() => void pull(m.tag)}>
-              {pulling === m.tag ? <span className="spinner" style={{ width: 11, height: 11, borderWidth: 1.5 }} /> : <Download size={11} />} {m.label} <span className="muted">· {m.tag}</span>
-            </button>
-          ))}
-        </div>
-        {!ollama?.online ? <div className="small muted mt-6">Install Ollama from ollama.com to enable one-click pulls; Fusion runs <span className="mono">ollama pull</span> for you when it is detected.</div> : null}
       </div>
     </section>
   );

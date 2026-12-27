@@ -47,7 +47,7 @@ export function SettingsHub({
   return (
     <div className="fade-in">
       <div className="hub-topbar">
-        <div className="hub-tabs">
+        <div className="hub-tabs" data-guide="settings-tabs">
           <button type="button" className={tab === "general" ? "active" : ""} onClick={() => setTab("general")}><Settings2 size={14} /> General &amp; storage</button>
           <button type="button" className={tab === "nest" ? "active" : ""} onClick={() => setTab("nest")}><HardDrive size={14} /> AI Nest &amp; training</button>
           <button type="button" className={tab === "vault" ? "active" : ""} onClick={() => setTab("vault")}><ShieldCheck size={14} /> Vault &amp; privacy</button>

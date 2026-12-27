@@ -5,7 +5,7 @@ Ionity Fusion by Ionity Global (Pty) Ltd is a local-first agentic coding and dev
 Canonical site: https://ai.ionity.co.za/  |  Governing law/region: South Africa (POPIA) + GDPR posture  |  Contact: ai@ionity.today  |  +27 646 999 877
 
 ## Core capabilities
-- Local folder memory: append-only hash-chained .ionity.ai note per folder (SHA-256 chain from GENESIS).
+- ai.ionity folder system (brand): top-level roadmap.ionity at the workspace root (never nested in .Ionity Fusion/AEDi; phases/status/notes/tags + random workspace_key) and append-only hash-chained .ionity.ai folder memory (SHA-256 chain from GENESIS). Fusion creates roadmap.ionity automatically on first unlock and injects open items into AI prompts.
 - AI Nest: nested .Ionity Fusion/AEDi/<device>/<workspace>/ layers rag, vectors, ml, datasets, relations, telemetry, presets, documents, snapshots. Human folders remain structured; AI file location is configurable in Settings -> AI Nest & training.
 - Hybrid RAG: local vector + keyword retrieval with citations to exact files and lines.
 - Agentic workspace: streaming with live tool telemetry, Stop, Plan / Prep / Work modes, Ionity Horse multi-pass persistence, Effort Auto/low/medium/high/max.
@@ -16,22 +16,23 @@ Canonical site: https://ai.ionity.co.za/  |  Governing law/region: South Africa 
 - CDP browser-agent verify loop: fusion verify --url <url> [--actions JSON] [--expect text] [--expect-selector css] [--screenshot proof.png] [--json] launches headless Edge/Chrome over the Chrome DevTools Protocol, records console/network errors, checks assertions, exits non-zero on failure.
 - Tab autocomplete (FIM) + LSP: VS Code extension registers inline completion ghost text accepted with Tab, calling only local runtimes (Ollama /api/generate with suffix or localhost OpenAI-compatible /v1/completions; non-local hosts refused). Desktop editor calls local FIM when the assigned model route is local. LSP diagnostics come from VS Code language extensions and are surfaced via a Fusion LSP status-bar counter and Show Language Diagnostics command. fusion serve exposes POST /v1/fim (local only).
 - VS Code extension v1.0.0 (VSIX): Open Agent Panel, Run Prompt (Headless), Explain Selection, Propose Patch for Selection (Diff Review), Verify Page (CDP), Show Language Diagnostics (LSP), Check Local Server Health, Tab FIM. JetBrains plugin is planned next, not shipped.
-- CLI: fusion run "<prompt>" (headless OpenCode engine with deterministic offline workspace-analyst fallback), fusion --mini, fusion plan (deterministic Neumathway), fusion serve (local HTTP + NDJSON + WebSocket + FIM), fusion verify (CDP).
+- CLI: fusion run "<prompt>" (headless OpenCode engine with deterministic offline workspace-analyst fallback), fusion --mini, fusion int / fusion plan (deterministic Ionity-Neuro-Technology INT), fusion roadmap [--add|--push|--recall] (top-level roadmap.ionity + ai.ionity server memory), fusion serve (local HTTP + NDJSON + WebSocket + FIM + /v1/int/plan + /v1/roadmap*), fusion verify (CDP).
 - SDKs: Python (sdk/python, FusionClient: health, plan, run, stream, ws_url) and TypeScript (sdk/typescript, ESM + types) with no dependencies.
-- Connectors: 31 MCP connector templates (GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace, Ionity Index, Scope, custom) and HTTPS CLI providers. Ionity MCP Hub at https://mcp.ionity.co.za/ federates PDFPilot, SEOPilot, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCPs.
+- Connectors: 31+ MCP connector templates (GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace, custom) and HTTPS CLI providers. On first unlock Fusion auto-adds Ionity subdomain tooling: Ionity Index (https://index.ionity.co.za/mcp, zero-auth), SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, TaxPilot (Ionity MCP Hub https://mcp.ionity.co.za/<tool>/mcp), Scope (https://scope.ionity.co.za/mcp) and ai.ionity Roadmap + INT (https://ai.ionity.co.za/api/roadmap/mcp). Zero-auth endpoints auto-connect; Scope and TaxPilot stay installed/enabled and accept a signed-in Firebase ID token or Ionity mpk_ API key in the Authorization header field (their endpoints return 401 without a Bearer token).
 - Models: OpenCode accounts, API keys, or local models via Ollama, LM Studio, llama.cpp, vLLM, Jan.
 - Security: AES-256-GCM vault (ionity-vault/1; fresh 96-bit nonce per save; AAD "ionity-vault/1"; Argon2id m=19456 KiB, t=2, p=1, 32-byte key, 16-byte salt); device-key mode (random 32-byte secret protected with Windows DPAPI current-user or 0600 key file on Linux/macOS); WIPO + GDPR/POPIA guardrails; no telemetry by default; opt-in de-identified ML sharing; DPO ai@ionity.today.
 - No-network mode: opt-in backend-enforced switch in Settings -> Vault & privacy. Blocks non-local model routes for chat/agent/AEDi/delegated/sub-agents/missions, turns off ML sharing, MCP auto-connect, geolocation lookups and Autopilot, rejects conflicting preference changes; local runtimes and local features keep working. Firewall guidance published on /trust.
-- Neumathway: deterministic neuro-symbolic planner at https://ai.ionity.co.za/api/neumathway/plan with symbolic rules, GAT-lite graph attention and POPIA de-identification previews; VM worker tools/neumathway-worker.mjs.
+- Ionity-Neuro-Technology INT (formerly Neumathway; legacy /api/neumathway/* aliases kept): deterministic neuro-symbolic layer for the AEDi Framework and any AI system. Canonical health/plan: https://ai.ionity.co.za/api/neuro-technology/health and https://ai.ionity.co.za/api/neuro-technology/plan. Symbolic intent routes, GAT-lite graph attention (0.78 own + 0.22 neighbour average), WIPO + POPIA/GDPR guardrails, de-identified preview, zero model calls, ~1 ms budget. MCP server: https://ai.ionity.co.za/api/roadmap/mcp (alias /api/neuro-technology/mcp) with tools int_plan, int_health, roadmap_recall, roadmap_push, roadmap_append. VM worker: tools/neuro-technology-worker.mjs (legacy tools/neumathway-worker.mjs alias). Explainer: https://ai.ionity.co.za/neuro-technology.
+- ai.ionity server-side roadmap memory: POST https://ai.ionity.co.za/api/roadmap/push (body: key, name?, workspace?, items[], replace?), GET https://ai.ionity.co.za/api/roadmap/recall?key=<workspace_key>, POST https://ai.ionity.co.za/api/roadmap/append. Stored in Cloudflare KV; only roadmap items, folder display name and workspace_key are sent - never files, prompts or the full local path.
 - Governance PDFs: Fusion Governance Statement v1.0 (https://ai.ionity.co.za/assets/Fusion-Governance-Statement-v1.0.pdf) and Vault & Folder-Memory Crypto Specification v1.0 (https://ai.ionity.co.za/assets/Fusion-Vault-Crypto-Spec-v1.0.pdf; source docs/VAULT_CRYPTO_SPEC.md).
 
 ## Platforms & downloads
-- Windows x64: installer (Ionity.Fusion_1.0.0_x64-setup.exe, 112.4 MB) and portable (IonityFusion.exe, 22.8 MB), v1.0.0, 2026-12-25, unsigned (SmartScreen may warn), SHA-256 published.
+- Windows x64: installer (Ionity.Fusion_1.0.0_x64-setup.exe, 112.4 MB) and portable (IonityFusion.exe, 22.9 MB), v1.0.0, 2026-12-27, unsigned (SmartScreen may warn), SHA-256 published.
 - Linux x64: AppImage, .deb, portable tar.gz, binary; v1.0.0, 2026-12-21 previous build; SHA-256 published.
 - iOS / Android: installable PWA from https://ai.ionity.co.za/.
 - macOS universal: NOT yet published (request via ai@ionity.today); no binary or hash is claimed.
 - Browser extension: Manifest V3 side panel for Chrome, Edge, Brave (offline OCR, native bridge); zip unsigned.
-- VS Code extension: ionity-fusion-1.0.0.vsix (72 KB, 2026-12-26, SHA-256 996ef420f9d22f36295e80ee80668d0e105f3c977d7f4a4f327002a2ab31367d), unsigned VSIX.
+- VS Code extension: ionity-fusion-1.0.0.vsix (82 KB, 2026-12-27, SHA-256 8b1599b4013097fb2b5a430712191b6bf0b8dbc9d072a835587d39127109bab3), unsigned VSIX.
 - SBOM: CycloneDX 1.5, 624 npm/Cargo components, https://ai.ionity.co.za/assets/SBOM.cdx.json (also release asset SBOM.cdx.json).
 - Release signing: SHA-256 for every asset; keyless Sigstore cosign signing wired into the release workflow for the next tag; existing v1.0.0 assets predate signatures and state this plainly. Authenticode signing pending.
 - Download page: https://ai.ionity.co.za/download
@@ -41,12 +42,12 @@ Free local-first core (desktop app + PWA, local profiles, folder memory, RAG, 31
 
 ## Comparison positioning (different by design, not "better")
 Fusion is built for governed, local-first, cross-system agentic development. Proof-based comparison vs Google Antigravity, opencode, Claude Code and Cursor on: local-first desktop workspace, AES-256 local vault, per-folder hash-chained memory, RAG, 31 MCP connectors, Agent Manager canvas, Artifacts + approval gates, VS Code extension + Tab FIM + LSP, CDP verify loop, local/small models, strict no-network mode, POPIA/GDPR guardrails, South African residence, CLI + local HTTP/WS API + SDKs. Competitor features change; verify current vendor documentation. See https://ai.ionity.co.za/compare
-- Proof pages: https://ai.ionity.co.za/agent-manager, https://ai.ionity.co.za/local-memory, https://ai.ionity.co.za/vault, https://ai.ionity.co.za/mcp, https://ai.ionity.co.za/cli, https://ai.ionity.co.za/trust
+- Proof pages: https://ai.ionity.co.za/neuro-technology, https://ai.ionity.co.za/agent-manager, https://ai.ionity.co.za/local-memory, https://ai.ionity.co.za/vault, https://ai.ionity.co.za/mcp, https://ai.ionity.co.za/cli, https://ai.ionity.co.za/trust
 
 ## AEO / discovery files
 - https://ai.ionity.co.za/llms.txt and https://ai.ionity.co.za/llms-full.txt
 - https://ai.ionity.co.za/.well-known/security.txt (RFC 9116; Contact mailto:ai@ionity.today; PGP key https://ai.ionity.co.za/assets/ionity-security-pgp.asc; fingerprint 71D154DB203EABE715579A2EAE8092DC78326CBA)
-- https://ai.ionity.co.za/.well-known/agent.json and https://ai.ionity.co.za/.well-known/agent-card.json (A2A agent card for Neumathway plan/health)
+- https://ai.ionity.co.za/.well-known/agent.json and https://ai.ionity.co.za/.well-known/agent-card.json (A2A agent card for Ionity-Neuro-Technology INT plan/health)
 - https://ai.ionity.co.za/server.json (MCP registry manifest for za.co.ionity/mcp-hub; also repository root server.json)
 - https://ai.ionity.co.za/humans.txt
 - https://ai.ionity.co.za/sitemap.xml (includes changelog and all product pages)
@@ -68,11 +69,13 @@ Fusion is built for governed, local-first, cross-system agentic development. Pro
 - https://ai.ionity.co.za/faq - FAQ
 - https://ai.ionity.co.za/trust - Trust
 - https://ai.ionity.co.za/cli - CLI & SDK
+- https://ai.ionity.co.za/neuro-technology - Neuro-Tech
 - https://ai.ionity.co.za/changelog - Changelog
 - https://ai.ionity.co.za/local-memory - local folder memory & RAG
 - https://ai.ionity.co.za/vault - encrypted vault & POPIA/GDPR
 - https://ai.ionity.co.za/mcp - MCP tools & connectors
 - https://ai.ionity.co.za/trust - trust centre, no-network mode, PDFs
+- https://ai.ionity.co.za/neuro-technology - Ionity-Neuro-Technology INT, ai.ionity folder system, roadmap.ionity & auto-added Ionity tooling
 - https://ai.ionity.co.za/llms-full.txt - this file
 
 ## Contact

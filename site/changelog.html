@@ -75,6 +75,26 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;back
 .agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
 .agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
 @media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+.int-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin:16px 0}
+.int-card{border:1px solid var(--line);border-radius:14px;padding:16px 17px;background:rgba(255,255,255,.9);box-shadow:0 14px 34px -26px rgba(15,50,100,.4)}
+.int-card h3{margin-top:0}
+.int-diagram{display:flex;flex-direction:column;gap:8px}
+.int-node{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid color-mix(in srgb,#6366f1 20%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,#2563eb 8%,#fff),color-mix(in srgb,#7c3aed 6%,#fff) 55%,color-mix(in srgb,#06b6d4 8%,#fff));font-size:12.5px}
+.int-node b{color:var(--navy)}
+.int-node small{display:block;color:var(--ink-2);font-size:11px;line-height:1.35}
+.int-node .int-dot{width:9px;height:9px;border-radius:99px;background:linear-gradient(135deg,#2563eb,#7c3aed,#06b6d4);flex:none;box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+.int-arrow{align-self:center;color:var(--brand);font-weight:800;font-size:12px;line-height:1}
+.int-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.int-step{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:linear-gradient(160deg,color-mix(in srgb,#2563eb 6%,#fff),#fff 55%,color-mix(in srgb,#7c3aed 5%,#fff))}
+.int-step .n{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:11px;background:linear-gradient(135deg,#2563eb,#7c3aed 58%,#06b6d4);margin-bottom:8px}
+.int-step b{display:block;font-size:13px;margin-bottom:4px;color:var(--navy)}
+.int-step p{font-size:12px;line-height:1.55;color:var(--ink-2);margin:0}
+.int-chip{display:inline-flex;align-items:center;gap:5px;margin:2px 4px 2px 0;padding:2px 7px;border-radius:99px;border:1px solid color-mix(in srgb,#6366f1 18%,var(--line));background:color-mix(in srgb,#2563eb 6%,#fff);font-family:var(--mono);font-size:10.5px;color:var(--brand-dark)}
+.int-kv{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:12.5px}
+.int-kv dt{font-weight:750;color:var(--navy)}
+.int-kv dd{margin:0;color:var(--ink-2)}
+@media(max-width:820px){.int-hero{grid-template-columns:1fr}.int-steps{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.int-steps{grid-template-columns:1fr}.int-kv{grid-template-columns:1fr}.int-kv dd{margin-bottom:6px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion Changelog", "publisher": {"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}}</script>
@@ -84,13 +104,20 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;back
   <div class="wrap nav">
     <a class="brand" href="/" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
     <nav class="links" aria-label="Product pages">
-      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli">CLI & SDK</a><a href="/changelog" class="active">Changelog</a>
+      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli">CLI & SDK</a><a href="/neuro-technology">Neuro-Tech</a><a href="/changelog" class="active">Changelog</a>
       <a class="btn btn-primary" href="/pricing">Get Fusion</a>
     </nav>
   </div>
 </header>
 <main><div class="wrap">
 <div class="kicker">Changelog · alive product</div><h1>What shipped in Ionity Fusion</h1><p class="lead">Every release is dated, checksummed and versioned. This changelog is linked from the sitemap so people and AI crawlers can see the product is actively maintained.</p>
+<div class="card"><h3 style="margin-top:0">2026-12-27 &middot; Ionity-Neuro-Technology INT, ai.ionity roadmap.ionity &amp; auto-added Ionity tooling</h3><ul>
+<li><b>Rebrand:</b> Neumathway is now <b>Ionity-Neuro-Technology INT</b> across the Worker, agent card, CLI (<code>fusion int</code>), docs and site. Canonical endpoints are <code>/api/neuro-technology/health</code> and <code>/api/neuro-technology/plan</code>; legacy <code>/api/neumathway/*</code> routes remain as aliases. New explainer: <a href="/neuro-technology">Ionity-Neuro-Technology INT, ai.ionity &amp; roadmap.ionity</a>.</li>
+<li><b>ai.ionity folder system:</b> the folder memory system is branded ai.ionity. Workspaces now carry a visible top-level <code>roadmap.ionity</code> (never nested in .Ionity Fusion/AEDi) with a random workspace_key; Fusion injects open roadmap items into AI prompts.</li>
+<li><b>Server-side roadmap memory + MCP:</b> <code>POST /api/roadmap/push</code>, <code>GET /api/roadmap/recall?key=...</code>, <code>POST /api/roadmap/append</code> and MCP endpoint <code>/api/roadmap/mcp</code> (also <code>/api/neuro-technology/mcp</code>) with tools <code>int_plan</code>, <code>int_health</code>, <code>roadmap_recall</code>, <code>roadmap_push</code> and <code>roadmap_append</code>, backed by Cloudflare KV.</li>
+<li><b>CLI + local API:</b> <code>fusion int</code>, <code>fusion roadmap [--add|--push|--recall]</code>, <code>POST /v1/int/plan</code> and <code>/v1/roadmap*</code> endpoints.</li>
+<li><b>Ionity tooling auto-added:</b> on first unlock Fusion seeds Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect; Scope and TaxPilot stay enabled and wait for a signed-in Firebase ID token or Ionity <code>mpk_</code> API key in the Authorization header.</li>
+</ul></div>
 <div class="card"><h3 style="margin-top:0">2026-12-26 &middot; Parity, AEO &amp; governance release</h3><ul>
 <li><b>Agent Manager canvas:</b> Mission Control now shows parallel background agents as live cards (status, mode, latest output, tool count, worktree branch) beside the inbox and stream view.</li>
 <li><b>Artifacts &amp; approval gates:</b> Artifact Reviewer exports Markdown and standalone HTML, lists evidence (edits, commands/tests, screenshots/recordings, files) and gates approval behind an explicit reviewed checkbox. Editor inline AI/FIM proposals show red/green diffs with Accept/Reject (Tab accepts).</li>
@@ -106,7 +133,7 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;back
 <li><b>Memory &amp; RAG:</b> append-only .ionity.ai folder memory, nested AI Nest (RAG vectors, ML, relations, telemetry, presets, documents), migrateable location, opt-in de-identified ML outbox.</li>
 <li><b>Code &amp; verification:</b> CodeMirror 6 multi-tab editor with Ctrl+I inline AI and Alt+Space completion, Git diff + checkpoints + rollback, structured Artifact reviewer with inline comments, live PTY terminal, browser subagent with screenshots, Scope forensic workbench, isolated Dropzone for script testing and malware inspection.</li>
 <li><b>Interface:</b> white-mode Aether Matrix halftone backdrop page-wide, mouse-following 3D headline/header/sections/cards, magnetic hero, mobile dock &amp; install prompts, PWA manifest and service worker.</li>
-<li><b>Cloud &amp; distribution:</b> Cloudflare Worker Static Assets, deterministic Neumathway API, free-tier Terraform, CLI/SDK (fusion run/serve/plan), brand pack, cross-device smoke tests.</li>
+<li><b>Cloud &amp; distribution:</b> Cloudflare Worker Static Assets, deterministic Ionity-Neuro-Technology INT API, free-tier Terraform, CLI/SDK (fusion run/serve/plan), brand pack, cross-device smoke tests.</li>
 <li><b>Governance:</b> Governance Statement v1.0 PDF, vault crypto spec, POPIA/DPO notes, security.txt, llms-full.txt, agent.json, SBOM.</li>
 </ul></div>
 <div class="card"><h3 style="margin-top:0">Earlier iterations</h3><ul><li>Website redesign: minimal, responsive, installable PWA with 3 download choices (Installer, Portable, Browser Extension).</li><li>Connector catalog: 31 MCP connectors with category sections and uniform icons.</li><li>Vault, device-key login, optional lock screen, StartGate profiles and Google sign-in configuration.</li></ul></div>

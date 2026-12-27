@@ -1,7 +1,7 @@
 # Ionity Fusion — Free Cloud Stack, Security & POPIA/DPO Notes
 
-> Scope: production site `https://ai.ionity.co.za` (Cloudflare Worker `ionity-fusion-ai` + Static Assets) and the deterministic Neumathway API on the same Worker.
-> **Status honesty:** Cloudflare is connected and deployed (Worker + custom domain + `/api/neumathway/*`). Firebase, Auth0, Google Cloud (Cloud Run, BigQuery, Cloud Storage, FCM, Crashlytics, Observability) and VM hosting are **not provisioned by this repo** because they require the owner's account credentials, project IDs and provider terms acceptance. This document quotes only free tiers and gives the apply path; nothing here enables a paid resource.
+> Scope: production site `https://ai.ionity.co.za` (Cloudflare Worker `ionity-fusion-ai` + Static Assets) and the deterministic Ionity-Neuro-Technology INT API on the same Worker.
+> **Status honesty:** Cloudflare is connected and deployed (Worker + custom domain + `/api/neuro-technology/*` + `/api/roadmap/*` MCP, KV namespace `ionity-fusion-roadmap` binding `ROADMAP_KV`). Firebase, Auth0, Google Cloud (Cloud Run, BigQuery, Cloud Storage, FCM, Crashlytics, Observability) and VM hosting are **not provisioned by this repo** because they require the owner's account credentials, project IDs and provider terms acceptance. This document quotes only free tiers and gives the apply path; nothing here enables a paid resource.
 > Verify all pricing/free-tier limits against each provider's current terms before enabling anything.
 
 ## 1. Connected now (free)
@@ -9,7 +9,8 @@
 | Service | Status | Free-tier basis (verify current terms) |
 | --- | --- | --- |
 | Cloudflare Workers + Static Assets (`ionity-fusion-ai`) | **Live** — `ai.ionity.co.za`, version deployed via `scripts/deploy-site.ps1` | Workers Free: 100,000 requests/day, 10 ms CPU time per invocation; Static Assets requests/bandwidth free |
-| Neumathway API (`/api/neumathway/health`, `/api/neumathway/plan`) | **Live** on Cloudflare Worker | Runs inside the same free Worker request budget; no storage, no external calls, deterministic |
+| Ionity-Neuro-Technology INT API (`/api/neuro-technology/health`, `/api/neuro-technology/plan`) | **Live** on Cloudflare Worker | Runs inside the same free Worker request budget; no storage, no external calls, deterministic |
+| Cloudflare KV (`ionity-fusion-roadmap`, id `c0bdf5cd467943068f378a289892574e`) | **Live** - binding `ROADMAP_KV` stores server-side ai.ionity roadmap memory pushed from `roadmap.ionity` files (HTTP/MCP). Free tier: 100k reads/day, 1k writes/day, 1 GB storage (verify current terms). |
 | Cloudflare Web Analytics (edge-injected beacon) | Allowed in CSP; enable/confirm in Cloudflare dashboard | Free, privacy-first aggregate analytics |
 | MCP Hub (`mcp.ionity.co.za`) | **Verified reachable** (PDFPilot + federated SEO/Scope MCP) | Existing external service; update from its own source repo — no source in this repo |
 | Terraform free-tier resources (KV, D1, R2, custom domain) | Declared in `infra/terraform/` — **plan only, not applied** | KV 100k reads/day · 1 GB; D1 5M rows read/day · 100k writes/day · 5 GB; R2 10 GB-month + zero egress (check current terms) |
@@ -29,20 +30,20 @@
 | Google Cloud Observability | Logging/metrics free allotments (e.g. ~50 GiB logs/month) | GCP project |
 | Cloudflare Tunnel (Zero Trust) | Free tier: up to 50 users, no open inbound ports | `cloudflared` token/connector on the VM |
 | Cloudflare D1 / KV / R2 / Analytics / Turnstile | Free as above | `infra/terraform` plan + apply |
-| VM perma agent worker | Owner VM (not a cloud free tier) running `node tools/neumathway-worker.mjs` behind Cloudflare Tunnel | VM + systemd/pm2 service + tunnel token |
+| VM perma agent worker | Owner VM (not a cloud free tier) running `node tools/neuro-technology-worker.mjs` behind Cloudflare Tunnel | VM + systemd/pm2 service + tunnel token |
 
 ## 3. ML architecture (offline, opt-in, no slowdown)
 
-- **No training in the request path.** Chat latency is untouched; Neumathway `/plan` is deterministic in-memory (< 1 ms budget, no network/db).
+- **No training in the request path.** Chat latency is untouched; Ionity-Neuro-Technology INT `/plan` is deterministic in-memory (< 1 ms budget, no network/db).
 - **Raw AI logs stay separate.** Keep provider/agent raw transcripts in their own restricted store (never mixed into datasets, never in the repo). Access limited to DPO/owner.
-- **De-identification before storage.** Emails, API tokens/keys and phone numbers are redacted by `strip_for_telemetry` (Rust) and `stripPersonal` (Neumathway) before anything is written.
+- **De-identification before storage.** Emails, API tokens/keys and phone numbers are redacted by `strip_for_telemetry` (Rust) and `stripPersonal` (Ionity-Neuro-Technology INT) before anything is written.
 - **AI Nest training flow** (existing app): opt-in "Allow sharing de-identified ML telemetry" writes stripped examples to `AEDi/<device>/<workspace>/telemetry/deidentified.jsonl` and deep-sharded `telemetry/firebase/deep/<aa>/<bb>/<id>.json` plus app-data `firebase_ml/deep/...` outbox with relation edges.
 - **Knowledge Distillation — SFT with LoRA/QLoRA** (offline job, open-weight student models):
   1. Export only opted-in, stripped examples from the AI Nest dataset; keep a hash manifest and provenance.
   2. Format into instruction/response pairs; split train/validation; remove duplicates and near-duplicates.
   3. SFT with LoRA/QLoRA using open tooling (e.g. Hugging Face PEFT + TRL `SFTTrainer`, or Unsloth for low-VRAM GPUs); 4-bit QLoRA bases where hardware is constrained.
   4. Evaluate on held-out tasks (tool routing, RAG citation accuracy, policy refusal); publish metrics internally.
-  5. Distill into the Neumathway symbolic rule tables + retrieval/GAT weights only after approval; version every artifact.
+  5. Distill into the Ionity-Neuro-Technology INT symbolic rule tables + retrieval/GAT weights only after approval; version every artifact.
 - **RAAW AI raw logs** are kept in a separate restricted namespace (owner/DPO only) and are never written into the AI Nest dataset or the public repo.
 - **Cookie data** is never used by the static site; any future product use requires explicit consent, a cookie notice and POPIA lawful-basis review.
 

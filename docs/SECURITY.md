@@ -55,7 +55,7 @@ Settings → Vault & privacy → **No-network mode** (default OFF, `settings.no_
 
 - `send_chat` rejects non-local model routes before persisting the user message; `opencode::run_chat_streaming`, `run_chat`, `run_model_prompt`, `run_agent`, `providers::chat_with_resolved` and `missions::mission_spawn` enforce the same gate. Local routes are Ollama, LM Studio, llama.cpp, vLLM, Jan, `auth_kind = "local"`, or a localhost base URL; OpenCode accounts and cloud API keys are refused.
 - `update_preferences` clears and then refuses re-enabling `share_ml_telemetry`, `auto_connect_mcp`, `geo_consent` and `autopilot` while no-network mode is ON.
-- Folder memory, local RAG/vectors, vault, AI Nest local writes, editor, terminal, Scope, Dropzone and Neumathway planning keep working.
+- Folder memory, local RAG/vectors, vault, AI Nest local writes, editor, terminal, Scope, Dropzone and Ionity-Neuro-Technology INT planning keep working.
 - This is an application-level guard, not a firewall. For a hard guarantee block outbound traffic for `ionity-fusion.exe` at the OS firewall and use local model runtimes only; full steps are on `https://ai.ionity.co.za/trust.html`.
 - In the CLI, `fusion run --local` uses the deterministic offline workspace analyst, `fusion plan` is local unless `--remote` is passed, and `POST /v1/fim` only accepts local endpoints (non-local hosts return HTTP 400).
 
@@ -120,6 +120,13 @@ Settings → Vault & privacy → **No-network mode** (default OFF, `settings.no_
 - **Uninstall app data:** Tauri's uninstaller offers to delete `%APPDATA%\com.ionity.fusion`
   (vault included) when "Delete app data" is selected. Workspace folders and their `.ionity.ai`
   files are never deleted.
+
+## ai.ionity roadmap.ionity + auto-added Ionity tooling
+
+- **Top-level `roadmap.ionity`:** JSON roadmap at the workspace root (never inside `.Ionity Fusion/AEDi`). It contains phases, status, notes, tags and a random `workspace_key` (`ws_` + 28 hex chars). It does not contain vault secrets.
+- **Server push/recall:** `fusion roadmap --push`, the app's `roadmap_push` command or MCP `roadmap_push`/`roadmap_append` send only roadmap items, the folder display name, workspace_key and timestamps to `https://ai.ionity.co.za/api/roadmap/push` (Cloudflare KV binding `ROADMAP_KV`, key prefix `roadmap:v1:`). File contents, prompts, chats and full local paths are never sent. `roadmap_recall` / `GET /api/roadmap/recall?key=...` returns the stored roadmap; the workspace_key is a bearer-like capability for that roadmap (do not publish it if the roadmap is private). Set the Worker secret `ROADMAP_MCP_TOKEN` to require `Authorization: Bearer <token>` on `/api/roadmap/mcp` if you need an extra gate.
+- **Auto-added Ionity connectors:** on first unlock (`ionity_tooling_seeded` one-time flag) Fusion installs Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and ai.ionity Roadmap + INT. Ionity Index, Roadmap/INT and the hub endpoints that accept anonymous initialization auto-connect. Scope (`https://scope.ionity.co.za/mcp`) and TaxPilot (`https://mcp.ionity.co.za/taxpilot/mcp`) return `401` to anonymous clients and require a signed-in Google/Firebase ID token or Ionity `mpk_` API key supplied as an Authorization header; those two stay installed and enabled but are not auto-connected. Tokens pasted into the header field are stored encrypted in the vault and passed to the local `mcp-remote` child process only.
+- **No-network mode:** MCP auto-connect is disabled when no-network mode is ON, so seeded remote connectors are not started. Local stdio connectors and local INT planning (`fusion plan`/`fusion int` default, local `fusion serve`) keep working.
 
 ## Threat model notes / residual risks
 

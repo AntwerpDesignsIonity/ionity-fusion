@@ -1,6 +1,6 @@
 {
-  "name": "Ionity Fusion - Neumathway Agent",
-  "description": "Ionity Fusion by Ionity Global (Pty) Ltd: a local-first agentic coding and development workspace with a deterministic Neumathway neuro-symbolic planner. Use /api/neumathway/plan for intent routing, GAT-lite graph attention and POPIA de-identification previews. The desktop app, fusion CLI, VS Code extension and local fusion serve API share the same engine.",
+  "name": "Ionity Fusion - Ionity-Neuro-Technology INT Agent",
+  "description": "Ionity Fusion by Ionity Global (Pty) Ltd: a local-first agentic coding and development workspace with Ionity-Neuro-Technology INT (formerly Neumathway), a deterministic neuro-symbolic layer for the AEDi Framework and any AI system. Use /api/neuro-technology/plan for intent routing, GAT-lite graph attention and POPIA de-identification previews, and /api/roadmap/mcp for the ai.ionity roadmap.ionity server memory (roadmap_push, roadmap_recall, int_plan).",
   "url": "https://ai.ionity.co.za/",
   "provider": {
     "organization": "Ionity Global (Pty) Ltd",
@@ -9,7 +9,7 @@
   },
   "version": "1.0.0",
   "protocolVersion": "0.3.0",
-  "documentationUrl": "https://ai.ionity.co.za/llms-full.txt",
+  "documentationUrl": "https://ai.ionity.co.za/neuro-technology",
   "iconUrl": "https://ai.ionity.co.za/assets/icon-512.png",
   "capabilities": {
     "streaming": false,
@@ -26,8 +26,8 @@
   ],
   "skills": [
     {
-      "id": "neumathway-plan",
-      "name": "Neumathway deterministic plan",
+      "id": "int-plan",
+      "name": "Ionity-Neuro-Technology INT deterministic plan",
       "description": "Map a request to symbolic intent routes, policy guardrails and GAT-lite graph attention over supplied nodes/relations, with a de-identified preview.",
       "tags": [
         "agentic",
@@ -47,11 +47,11 @@
       "outputModes": [
         "application/json"
       ],
-      "endpoint": "https://ai.ionity.co.za/api/neumathway/plan"
+      "endpoint": "https://ai.ionity.co.za/api/neuro-technology/plan"
     },
     {
-      "id": "neumathway-health",
-      "name": "Neumathway health",
+      "id": "int-health",
+      "name": "Ionity-Neuro-Technology INT health",
       "description": "Returns engine metadata and symbolic rule identifiers.",
       "tags": [
         "health",
@@ -63,12 +63,41 @@
       "outputModes": [
         "application/json"
       ],
-      "endpoint": "https://ai.ionity.co.za/api/neumathway/health"
+      "endpoint": "https://ai.ionity.co.za/api/neuro-technology/health",
+      "legacyEndpoint": "https://ai.ionity.co.za/api/neumathway/health"
+    },
+    {
+      "id": "int-roadmap-memory",
+      "name": "ai.ionity roadmap memory (MCP)",
+      "description": "Remember and recall a top-level roadmap.ionity server-side. Tools: roadmap_push, roadmap_recall, roadmap_append (MCP tools/call); HTTP: POST /api/roadmap/push, GET /api/roadmap/recall?key=..., POST /api/roadmap/append.",
+      "tags": [
+        "memory",
+        "roadmap",
+        "mcp",
+        "ai.ionity",
+        "recall"
+      ],
+      "examples": [
+        "roadmap_recall with the workspace_key from roadmap.ionity"
+      ],
+      "inputModes": [
+        "application/json"
+      ],
+      "outputModes": [
+        "application/json"
+      ],
+      "endpoint": "https://ai.ionity.co.za/api/roadmap/mcp"
     }
   ],
   "endpoints": {
-    "plan": "https://ai.ionity.co.za/api/neumathway/plan",
-    "health": "https://ai.ionity.co.za/api/neumathway/health",
+    "plan": "https://ai.ionity.co.za/api/neuro-technology/plan",
+    "health": "https://ai.ionity.co.za/api/neuro-technology/health",
+    "legacyPlan": "https://ai.ionity.co.za/api/neumathway/plan",
+    "mcp": "https://ai.ionity.co.za/api/roadmap/mcp",
+    "mcpAlias": "https://ai.ionity.co.za/api/neuro-technology/mcp",
+    "roadmapPush": "https://ai.ionity.co.za/api/roadmap/push",
+    "roadmapRecall": "https://ai.ionity.co.za/api/roadmap/recall?key=<workspace_key>",
+    "neuroTechnologyDocs": "https://ai.ionity.co.za/neuro-technology",
     "mcpHub": "https://mcp.ionity.co.za/",
     "mcpRegistryManifest": "https://ai.ionity.co.za/server.json",
     "llmsFull": "https://ai.ionity.co.za/llms-full.txt",

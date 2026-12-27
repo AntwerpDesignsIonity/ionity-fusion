@@ -1,6 +1,6 @@
-// Deterministic Neumathway planner shared with the Cloudflare Worker.
-// Importing the Worker module keeps one source of truth for symbolic rules,
-// GAT-lite attention and POPIA de-identification previews.
+// Ionity-Neuro-Technology INT planner (formerly Neumathway).
+// Deterministic neuro-symbolic routing, GAT-lite graph attention and POPIA de-identification
+// previews, shared with the Cloudflare Worker. Legacy Neumathway endpoints remain as aliases.
 import { fileURLToPath, pathToFileURL } from "node:url";
 import path from "node:path";
 
@@ -9,9 +9,13 @@ const workerPath = path.resolve(here, "..", "..", "cloudflare", "worker", "worke
 const mod = await import(pathToFileURL(workerPath).href);
 
 export const { planNeuroSymbolic, stripPersonal, tokenize } = mod;
-export const ENGINE = "Neumathway/1";
-export const PUBLIC_PLAN_ENDPOINT = "https://ai.ionity.co.za/api/neumathway/plan";
-export const PUBLIC_HEALTH_ENDPOINT = "https://ai.ionity.co.za/api/neumathway/health";
+export const ENGINE = mod.ENGINE || "Ionity-Neuro-Technology INT/1";
+export const LEGACY_ENGINE = "Neumathway/1";
+export const BRAND = "Ionity-Neuro-Technology INT";
+export const SHORT_NAME = "INT";
+export const PUBLIC_PLAN_ENDPOINT = "https://ai.ionity.co.za/api/neuro-technology/plan";
+export const PUBLIC_HEALTH_ENDPOINT = "https://ai.ionity.co.za/api/neuro-technology/health";
+export const LEGACY_PUBLIC_PLAN_ENDPOINT = "https://ai.ionity.co.za/api/neumathway/plan";
 
 /** Plan locally (default) or through the public Cloudflare Worker. */
 export async function getPlan(payload, { remote = false, endpoint = PUBLIC_PLAN_ENDPOINT, timeoutMs = 12000 } = {}) {
@@ -30,7 +34,7 @@ export async function getPlan(payload, { remote = false, endpoint = PUBLIC_PLAN_
       body: JSON.stringify(body),
       signal: ctrl.signal,
     });
-    if (!res.ok) throw new Error(`Neumathway endpoint returned HTTP ${res.status}`);
+    if (!res.ok) throw new Error(`Ionity-Neuro-Technology INT endpoint returned HTTP ${res.status}`);
     const data = await res.json();
     return { ...data, source: "remote" };
   } finally {

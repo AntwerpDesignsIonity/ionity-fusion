@@ -82,6 +82,26 @@ footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;back
 .agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
 .agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
 @media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+.int-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin:16px 0}
+.int-card{border:1px solid var(--line);border-radius:14px;padding:16px 17px;background:rgba(255,255,255,.9);box-shadow:0 14px 34px -26px rgba(15,50,100,.4)}
+.int-card h3{margin-top:0}
+.int-diagram{display:flex;flex-direction:column;gap:8px}
+.int-node{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid color-mix(in srgb,#6366f1 20%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,#2563eb 8%,#fff),color-mix(in srgb,#7c3aed 6%,#fff) 55%,color-mix(in srgb,#06b6d4 8%,#fff));font-size:12.5px}
+.int-node b{color:var(--navy)}
+.int-node small{display:block;color:var(--ink-2);font-size:11px;line-height:1.35}
+.int-node .int-dot{width:9px;height:9px;border-radius:99px;background:linear-gradient(135deg,#2563eb,#7c3aed,#06b6d4);flex:none;box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+.int-arrow{align-self:center;color:var(--brand);font-weight:800;font-size:12px;line-height:1}
+.int-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.int-step{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:linear-gradient(160deg,color-mix(in srgb,#2563eb 6%,#fff),#fff 55%,color-mix(in srgb,#7c3aed 5%,#fff))}
+.int-step .n{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:11px;background:linear-gradient(135deg,#2563eb,#7c3aed 58%,#06b6d4);margin-bottom:8px}
+.int-step b{display:block;font-size:13px;margin-bottom:4px;color:var(--navy)}
+.int-step p{font-size:12px;line-height:1.55;color:var(--ink-2);margin:0}
+.int-chip{display:inline-flex;align-items:center;gap:5px;margin:2px 4px 2px 0;padding:2px 7px;border-radius:99px;border:1px solid color-mix(in srgb,#6366f1 18%,var(--line));background:color-mix(in srgb,#2563eb 6%,#fff);font-family:var(--mono);font-size:10.5px;color:var(--brand-dark)}
+.int-kv{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:12.5px}
+.int-kv dt{font-weight:750;color:var(--navy)}
+.int-kv dd{margin:0;color:var(--ink-2)}
+@media(max-width:820px){.int-hero{grid-template-columns:1fr}.int-steps{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.int-steps{grid-template-columns:1fr}.int-kv{grid-template-columns:1fr}.int-kv dd{margin-bottom:6px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 """
 
@@ -94,6 +114,7 @@ NAV = [
     ("faq.html", "FAQ"),
     ("trust.html", "Trust"),
     ("cli.html", "CLI & SDK"),
+    ("neuro-technology.html", "Neuro-Tech"),
     ("changelog.html", "Changelog"),
 ]
 
@@ -201,8 +222,8 @@ def faq_ld(items):
 # 1) Download page — all binaries, hashes, signing status, install command
 # ---------------------------------------------------------------------------
 WINDOWS = [
-    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.4 MB", "2026-12-26", "76c3a84791088c9bdd982c1a475154869d08f1c70bbbb35b1612cdf6c684e299", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
-    ("Windows Portable (x64)", "IonityFusion.exe", "22.8 MB", "2026-12-26", "45f5c90b25f06835f122f62ab1b89652b7dff13c4cd3d9558746c03ee6103b48", "No installation · run from any folder", "Unsigned"),
+    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.4 MB", "2026-12-27", "d6b2bcf59f81012ba3edef4a1881f0eb76690f010d5ad75bf9fbed0ee5fd62f4", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
+    ("Windows Portable (x64)", "IonityFusion.exe", "22.9 MB", "2026-12-27", "8892402c99858277a5e7f6bddbdf2b9a98f2e3f5e01d528c6c46bb05a875ab43", "No installation · run from any folder", "Unsigned"),
 ]
 LINUX = [
     ("Linux AppImage (x64)", "Ionity.Fusion_1.0.0_amd64.AppImage", "193.6 MB", "2026-12-21", "3a3af53219a40f87dcf2f99e7ca052e51857b8340c2f116b0771d745d269b5e4", "Ubuntu 22.04 build · previous release", "Checksums published"),
@@ -212,7 +233,7 @@ LINUX = [
 ]
 OTHER = [
     ("Browser extension", "IonityFusion-chrome-extension.zip", "17.0 MB", "2026-12-26", "d70250302e56e6b23b9130276ec2ac04c876882bcb5d2d5f6bbc454f8fd94885", "Manifest V3 side panel for Chrome, Edge and Brave - offline OCR - pinned ID opojoiifndlojbpiknledokhlcfinahn", "Zip - unsigned"),
-    ("VS Code extension (VSIX)", "ionity-fusion-1.0.0.vsix", "72 KB", "2026-12-26", "996ef420f9d22f36295e80ee80668d0e105f3c977d7f4a4f327002a2ab31367d", "Agent panel - explain selection - diff-reviewed patches with Apply/Reject gate - local FIM Tab completions - LSP diagnostics - CDP page verify", "VSIX - unsigned"),
+    ("VS Code extension (VSIX)", "ionity-fusion-1.0.0.vsix", "82 KB", "2026-12-27", "8b1599b4013097fb2b5a430712191b6bf0b8dbc9d072a835587d39127109bab3", "Agent panel - explain selection - diff-reviewed patches with Apply/Reject gate - local FIM Tab completions - LSP diagnostics - CDP page verify", "VSIX - unsigned"),
 ]
 
 dl_rows = ""
@@ -247,14 +268,17 @@ npm install -g https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/do
 fusion run "Harden this APK release pipeline" --workspace . --json
 fusion --mini "Summarise this repository"
 
-# Local HTTP + NDJSON + WebSocket server, deterministic Neumathway plan
+# Ionity-Neuro-Technology INT plan (fusion plan is an alias) + ai.ionity roadmap
+fusion int "build RAG over this folder"
+fusion roadmap --workspace . --push
+
+# Local HTTP + NDJSON + WebSocket server
 fusion serve --port 8791
-fusion plan "build RAG over this folder"
 
 # CDP browser-agent verify loop with proof screenshot
 fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
-<p class="note"><b>CLI package:</b> <a href="{RELEASES}ionity-fusion-1.0.0.tgz">ionity-fusion-1.0.0.tgz</a> (97 KB, SHA-256 <code>3743b45bad5a7978f148e6aa75b4420cec72edc97d6dd1eabb64cdbdb788dbc6</code>) - the tarball installs the <code>fusion</code> bin with the CLI, SDKs, VS Code extension source and Neumathway planner; no React/Tauri dependencies are pulled in.</p>
-<p class="note">Full commands, Python/TS SDK snippets and VS Code install notes: <a href="cli.html">CLI &amp; SDK</a> &middot; <a href="agent-manager.html">Agents &amp; IDE parity</a>. Install the VS Code extension from the downloaded <code>.vsix</code> (Extensions &rarr; &hellip; &rarr; Install from VSIX).</p>
+<p class="note"><b>CLI package:</b> <a href="{RELEASES}ionity-fusion-1.0.0.tgz">ionity-fusion-1.0.0.tgz</a> (107 KB, SHA-256 <code>82ef454d3afdae7a80c253618a81f3bd38bc8c1dd19805594147ce53c64730bd</code>) - the tarball installs the <code>fusion</code> bin with the CLI, SDKs, VS Code extension source and Ionity-Neuro-Technology INT planner; no React/Tauri dependencies are pulled in.</p>
+<p class="note">Full commands, Python/TS SDK snippets and VS Code install notes: <a href="cli.html">CLI &amp; SDK</a> &middot; <a href="agent-manager.html">Agents &amp; IDE parity</a> &middot; <a href="neuro-technology.html">Ionity-Neuro-Technology INT, ai.ionity &amp; roadmap.ionity</a>. On first unlock the desktop app also auto-adds Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Install the VS Code extension from the downloaded <code>.vsix</code> (Extensions &rarr; &hellip; &rarr; Install from VSIX).</p>
 <h2>Verify a download</h2>
 <pre><code># Windows PowerShell
 Get-FileHash ".\\Ionity Fusion_1.0.0_x64-setup.exe" -Algorithm SHA256
@@ -276,7 +300,7 @@ pricing_body = f"""<div class="kicker">Pricing · transparent</div>
 <div class="grid-3">
   <div class="card"><span class="tag green">Community</span><h3>Free — local-first</h3><p class="note">The desktop app and PWA with local profiles, <code>.ionity.ai</code> folder memory, RAG, 31 MCP connectors, local/small models and encrypted vault. Bring your own API keys or local models.</p><a class="btn btn-ghost" href="download.html">Download Fusion</a></div>
   <div class="card"><span class="tag violet">Uncapped</span><h3>AI UNCAPPED · AEDi framework</h3><p class="note">Contact for pricing. Uncapped AI usage through the AEDi framework for production work, governed by WIPO + GDPR/POPIA guardrails and de-identified opt-in telemetry.</p><a class="btn btn-primary" href="mailto:{CONTACT}?subject=Ionity%20Fusion%20pricing%20%C2%B7%20AI%20uncapped%20in%20AEDi%20framework">Contact for pricing</a></div>
-  <div class="card"><span class="tag">Deployment</span><h3>Free-tier cloud included</h3><p class="note">Cloudflare Worker Static Assets, Neumathway API, installable PWA, Firebase Spark-ready storage, FCM, Crashlytics, Cloud Run and BigQuery free tiers are documented in our stack notes; no paid resource is enabled for you.</p><a class="btn btn-ghost" href="trust.html">Trust &amp; stack</a></div>
+  <div class="card"><span class="tag">Deployment</span><h3>Free-tier cloud included</h3><p class="note">Cloudflare Worker Static Assets, Ionity-Neuro-Technology INT API, installable PWA, Firebase Spark-ready storage, FCM, Crashlytics, Cloud Run and BigQuery free tiers are documented in our stack notes; no paid resource is enabled for you.</p><a class="btn btn-ghost" href="trust.html">Trust &amp; stack</a></div>
 </div>
 <h2>Choose your segment</h2>
 <div class="grid-3">
@@ -304,14 +328,15 @@ write("pricing.html", head("Ionity Fusion Pricing — Free local-first, AI UNCAP
 # ---------------------------------------------------------------------------
 FAQ_ITEMS = [
  ("What is Ionity Fusion?", "Ionity Fusion is a local-first agentic coding and development workspace where Main AI plans and an open-source OpenCode Agent builds, tests and verifies across folders, CLIs, MCP tools, browsers and models. It runs on Windows, Linux, web (PWA) and ships with an encrypted vault and folder memory."),
- ("How does local folder memory work?", "Every project folder gets an append-only, hash-chained <code>.ionity.ai</code> note. Fusion also keeps a nested AI side under <code>.Ionity Fusion/AEDi/&lt;device&gt;/&lt;workspace&gt;/</code> with RAG metadata, vectors, ML state and relations."),
+ ("How does local folder memory work?", "The folder system is branded <b>ai.ionity</b>. Every project folder gets an append-only, hash-chained <code>.ionity.ai</code> note, and every workspace gets a visible top-level <code>roadmap.ionity</code> file. Fusion also keeps a nested AI side under <code>.Ionity Fusion/AEDi/&lt;device&gt;/&lt;workspace&gt;/</code> with RAG metadata, vectors, ML state and relations."),
  ("Does my data leave my PC?", "Not by default. The vault is encrypted with AES-256-GCM in device-key mode on your trusted PC; there is no telemetry by default. Sharing de-identified, stripped ML training data is strictly opt-in, and cloud models only receive what you send them."),
  ("Is telemetry collected?", "No. Cloudflare aggregate web analytics load on the public site without cookies; the desktop app keeps engagement and ML state local and never shares it unless you enable the opt-in ML setting."),
  ("What makes Ionity Fusion different from Antigravity, opencode, Claude Code or Cursor?", "Fusion is local-first and governed: AES-256 vault, per-folder hash-chained memory, POPIA/GDPR guardrails, 31 MCP connectors and South African residence. It is built for governed cross-system work, not as a generic autocomplete."),
  ("Which platforms are supported?", "Windows x64 installer and portable builds are current. Linux x64 AppImage, .deb and tarball builds are published from the previous release with checksums. iOS and Android install the responsive PWA from this site. macOS universal is not yet published."),
- ("Is there a CLI and API?", "Yes. The <code>fusion</code> CLI supports <code>fusion run</code>, <code>fusion --mini</code>, <code>fusion plan</code> and <code>fusion serve</code> with a local HTTP/streaming API plus Python and TypeScript SDKs in the repository."),
- ("How does the MCP catalog work?", "Fusion ships 31 one-click MCP connectors (GitHub, Slack, Notion, Google Workspace, Canva, Figma, Stripe, Supabase, Ionity Index, Scope and more) and a custom connector option. Connectors negotiate a real initialize + tools/list handshake."),
- ("What is Neumathway?", "Neumathway is a static neuro-symbolic layer exposed at <code>/api/neumathway/plan</code>. It deterministically maps intent to tool routes, runs GAT-lite graph attention over your nodes and relations, and redacts personal data in previews — no model latency."),
+ ("Is there a CLI and API?", "Yes. The <code>fusion</code> CLI supports <code>fusion run</code>, <code>fusion --mini</code>, <code>fusion plan</code>/<code>fusion int</code>, <code>fusion roadmap</code> (top-level roadmap.ionity push/recall), <code>fusion serve</code> and <code>fusion verify</code>, with a local HTTP/WebSocket API plus Python and TypeScript SDKs."),
+ ("How does the MCP catalog work?", "Fusion ships 31 one-click MCP connector templates (GitHub, Slack, Notion, Google Workspace, Canva, Figma, Stripe, Supabase and more), a custom connector option, and Ionity subdomain tooling that is auto-added on first unlock: Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect; Scope and TaxPilot stay enabled but wait for a signed-in Firebase ID token or Ionity <code>mpk_</code> API key in their Authorization header. Connectors negotiate a real initialize + tools/list handshake."),
+ ("What is Ionity-Neuro-Technology INT?", "Ionity-Neuro-Technology INT (formerly Neumathway) is Ionity's own deterministic neuro-symbolic layer. It maps intent to tool routes, runs GAT-lite graph attention over your nodes and relations, applies POPIA/GDPR and WIPO guardrails and redacts personal data in previews - with zero model calls. It works with the AEDi Framework and any AI system through <code>/api/neuro-technology/plan</code> and the MCP server at <code>/api/roadmap/mcp</code>. Legacy <code>/api/neumathway/*</code> aliases keep old clients working. Details: <a href='neuro-technology.html'>Ionity-Neuro-Technology INT explained</a>."),
+ ("What is roadmap.ionity and ai.ionity server memory?", "The ai.ionity folder system writes a visible <code>roadmap.ionity</code> at the top level of each workspace - never nested in <code>.Ionity Fusion/AEDi</code>. It holds phases, status, notes and a random <code>workspace_key</code>. Push it to the ai.ionity server (<code>fusion roadmap --push</code> or MCP <code>roadmap_push</code>) and any AI system can recall it with <code>GET /api/roadmap/recall?key=...</code> or MCP <code>roadmap_recall</code>. Only roadmap items, the folder display name and the key are sent - never file contents or the full local path."),
  ("Is Ionity Fusion open source?", "The OpenCode engine and core are MIT-licensed; Ionity connector and governance expansions are under License AED 900 and Policy 986 AED. Third-party marks remain the property of their owners."),
  ("How do I book a demo or get pricing?", "Email <a href='mailto:ai@ionity.today'>ai@ionity.today</a> or call <a href='tel:+27646999877'>+27 646 999 877</a>. AI UNCAPPED usage in the AEDi framework is quoted per School, Office or Home segment."),
  ("Does Fusion work offline?", "Yes for local workflows: local models (Ollama, LM Studio, llama.cpp, vLLM, Jan), local RAG index and encrypted vault work without cloud calls. For a strict no-network setup turn on the opt-in <b>No-network mode</b> in Settings &rarr; Vault &amp; privacy, which also blocks non-local model routes in the backend, and block outbound connections at your firewall for a hard guarantee."),
@@ -324,7 +349,7 @@ FAQ_ITEMS = [
  ("Is there a JetBrains plugin?", "Not yet. The VS Code extension is first (v1.0.0 VSIX published with the release); the JetBrains plugin is planned next on the same <code>fusion serve</code> API and diff-approval flow."),
 ]
 faq_body = f"""<div class="kicker">FAQ · AEO answers</div><h1>Ionity Fusion questions, answered.</h1><p class="lead">Short, factual answers for people and AI answer engines: local-first agentic development, RAG folder memory, MCP tools, encrypted vault, POPIA/GDPR guardrails and pricing.</p>{faq_html(FAQ_ITEMS)}<div class="card"><a class="btn btn-primary" href="pricing.html">See pricing</a> <a class="btn btn-ghost" href="download.html">Download</a> <a class="btn btn-ghost" href="trust.html">Trust &amp; governance</a></div>"""
-write("faq.html", head("Ionity Fusion FAQ — local-first AI workspace, RAG, MCP, POPIA, pricing", "Answers about Ionity Fusion: local folder memory and RAG, encrypted vault, POPIA/GDPR guardrails, MCP tools, CLI/SDK, Neumathway, platforms, pricing and booking a demo.", "faq.html", {"@context": "https://schema.org", "@graph": [org_ld(), faq_ld(FAQ_ITEMS)]}) + faq_body + foot())
+write("faq.html", head("Ionity Fusion FAQ — local-first AI workspace, RAG, MCP, POPIA, pricing", "Answers about Ionity Fusion: local folder memory and RAG, encrypted vault, POPIA/GDPR guardrails, MCP tools, CLI/SDK, Ionity-Neuro-Technology INT, platforms, pricing and booking a demo.", "faq.html", {"@context": "https://schema.org", "@graph": [org_ld(), faq_ld(FAQ_ITEMS)]}) + faq_body + foot())
 
 # ---------------------------------------------------------------------------
 # 4) Compare table
@@ -334,6 +359,8 @@ COMPARE_ROWS = [
  ("Encrypted local vault (AES-256-GCM)", "Yes - Argon2id or device-key mode; <a href='vault.html'>proof</a>", "Not the core model", "No built-in vault", "No built-in local vault", "No built-in local vault"),
  ("Per-folder hash-chained memory", "Yes - <code>.ionity.ai</code> + nested AI Nest; <a href='local-memory.html'>proof</a>", "Session/artifact based", "Project files only", "Project/session memory", "Project rules/memory"),
  ("RAG over folder memory &amp; vectors", "Yes - hybrid vector + keyword, local; <a href='local-memory.html'>proof</a>", "Context engine, cloud-first", "Repository context", "Codebase context", "Codebase index"),
+ ("Deterministic neuro-symbolic layer (INT)", "Yes - Ionity-Neuro-Technology INT (formerly Neumathway), GAT-lite, POPIA pre-redaction, MCP + HTTP; <a href='neuro-technology.html'>proof</a>", "Not as a deterministic layer", "Not built in", "Not built in", "Not built in"),
+ ("ai.ionity top-level roadmap.ionity + server recall", "Yes - workspace-root roadmap.ionity pushed to Cloudflare KV, recall via HTTP/MCP; <a href='neuro-technology.html'>proof</a>", "No", "No", "No", "No"),
  ("MCP connectors in catalog", "31 one-click connectors; <a href='mcp.html'>proof</a>", "MCP support via ecosystem", "MCP client support", "MCP support", "MCP support"),
  ("Agent Manager multi-agent canvas", "Yes - parallel agents on one canvas, worktree isolation; <a href='agent-manager.html'>proof</a>", "Agent manager in IDE", "Subagents via config/sessions", "Subagents and hooks", "Background agents"),
  ("Artifacts viewer + diff approval gates", "Yes - plans, changes, tests, screenshots/recordings, MD/HTML export, explicit review gate; <a href='agent-manager.html'>proof</a>", "Artifacts and walkthroughs in IDE", "Session output; diff via git", "Reviewable edits in terminal/IDE", "Reviewable diffs in IDE"),
@@ -360,15 +387,16 @@ mem_faq = [
  ("What is the AI Nest?", "The AI Nest is the nested AI side under .Ionity Fusion/AEDi/<device>/<workspace>/ containing rag, vectors, ml, datasets, relations, telemetry, presets, documents and snapshots. The human side stays your structured project folders."),
  ("Can I choose where AI files live?", "Yes. Settings → AI Nest &amp; training lets you change the nest location, toggle NEST on/off and choose whether de-identified ML examples may be shared. The default is next to your workspace under .Ionity Fusion/AEDi."),
  ("How do I add memories from chat?", "Type remember this or remember: followed by the fact, or save this to a file notes/plan.md. Fusion stores the memory in the encrypted vault and links it in the folder note. Notify/remind creates a scheduled task."),
- ("Does RAG slow the AI down?", "No. Retrieval is local hybrid vector + keyword search over indexed chunks and memories, and Neumathway planning is deterministic in-memory work that adds no model round-trip."),
+ ("Does RAG slow the AI down?", "No. Retrieval is local hybrid vector + keyword search over indexed chunks and memories, and Ionity-Neuro-Technology INT planning is deterministic in-memory work that adds no model round-trip."),
  ("How do extensions get indexed?", "When an agent touches a folder or creates a file, Fusion writes .ionity.ai and AEDi/INDEX.json in touched folders and refreshes the index; streaming and previews handle HTML, archives, APK and more."),
+ ("What is roadmap.ionity and ai.ionity server memory?", "The ai.ionity folder system keeps a visible <code>roadmap.ionity</code> at the top level of the workspace (never nested in .Ionity Fusion/AEDi). It stores phases, status, notes, tags and a random workspace_key. Push it with <code>fusion roadmap --push</code> or the <code>roadmap_push</code> MCP tool to store it server-side at ai.ionity.co.za (Cloudflare KV); any AI system can recall it with <code>GET /api/roadmap/recall?key=...</code> or <code>roadmap_recall</code>."),
 ]
-mem_body = f"""<div class="kicker">Feature · Local memory &amp; RAG</div><h1>Local folder memory, RAG and a nested AI side</h1><p class="lead">Every folder Ionity Fusion works in becomes recallable. An append-only, hash-chained <code>.ionity.ai</code> note records what happened where, while a nested AI side stores RAG vectors, ML state and relations — local, inspectable and portable with your project.</p>
+mem_body = f"""<div class="kicker">Feature &middot; ai.ionity folder system &amp; RAG</div><h1>ai.ionity: top-level roadmap.ionity, .ionity.ai folder memory and RAG</h1><p class="lead">The folder system is branded <b>ai.ionity</b> and built by Ionity Global. Every workspace gets a visible top-level <code>roadmap.ionity</code> at its root; every folder gets an append-only, hash-chained <code>.ionity.ai</code> memory note; and a nested AI side stores RAG vectors, ML state and relations - local, inspectable and portable with your project. Push the roadmap to ai.ionity.co.za and any AI system can recall it over MCP. <a href="neuro-technology.html">Read the plain-language explainer</a>.</p>
 <div class="grid"><div class="card"><h3 style="margin-top:0">Human side · structured</h3><p class="note">Your normal folders and files stay exactly as you organised them. Fusion adds context without rearranging your work.</p></div>
 <div class="card"><h3 style="margin-top:0">AI side · nested <code>AEDi/</code></h3><p class="note">Default <code>.Ionity Fusion/AEDi/&lt;device&gt;/&lt;workspace&gt;/</code> with layers: <code>rag</code>, <code>vectors</code>, <code>ml</code>, <code>datasets</code>, <code>relations</code>, <code>telemetry</code>, <code>presets</code>, <code>documents</code>, <code>snapshots</code>. Change the location in Settings → AI Nest &amp; training.</p></div></div>
 <h2>How it works</h2>
-<ul><li><b>Index</b> — files are chunked and embedded locally (offline concept vectors or Ollama embeddings).</li><li><b>Retrieve</b> — hybrid vector cosine + keyword coverage with memory boost, citing exact files and lines.</li><li><b>Remember</b> — append-only folder note + encrypted vault memory; typing <code>remember this: …</code> saves exact words and context.</li><li><b>Relate</b> — Neumathway GAT-lite attention and folder relations connect memories, files and tools.</li></ul>
-<h2>Memory questions</h2>{faq_html(mem_faq)}<div class="card"><a class="btn btn-primary" href="download.html">Download Fusion</a> <a class="btn btn-ghost" href="trust.html">Trust &amp; data flow</a></div>"""
+<ul><li><b>Index</b> — files are chunked and embedded locally (offline concept vectors or Ollama embeddings).</li><li><b>Retrieve</b> — hybrid vector cosine + keyword coverage with memory boost, citing exact files and lines.</li><li><b>Remember</b> — append-only folder note + encrypted vault memory; typing <code>remember this: …</code> saves exact words and context.</li><li><b>Relate</b> - Ionity-Neuro-Technology INT GAT-lite attention and folder relations connect memories, files and tools.</li><li><b>Remember the plan</b> - <code>roadmap.ionity</code> at the workspace root is injected into Main AI / AEDi / Agent prompts and can be pushed/recalled server-side via HTTP or MCP.</li></ul>
+<h2>Memory questions</h2>{faq_html(mem_faq)}<div class="card"><a class="btn btn-primary" href="download.html">Download Fusion</a> <a class="btn btn-ghost" href="neuro-technology.html">INT &amp; ai.ionity roadmap explained</a> <a class="btn btn-ghost" href="trust.html">Trust &amp; data flow</a></div>"""
 write("local-memory.html", head("Local folder memory & RAG — Ionity Fusion", "Local folder memory and RAG in Ionity Fusion: append-only .ionity.ai notes, nested AI Nest vectors, hybrid retrieval, remember/notify in chat, and configurable AI file storage outside user folders.", "local-memory.html", {"@context": "https://schema.org", "@graph": [org_ld(), {"@type": "HowTo", "name": "Save a memory in Ionity Fusion", "step": [{"@type": "HowToStep", "text": "Open Ionity Fusion Chat."}, {"@type": "HowToStep", "text": "Type remember this: followed by the fact you want stored."}, {"@type": "HowToStep", "text": "Fusion saves the memory in the encrypted vault and .ionity.ai folder note."}, {"@type": "HowToStep", "text": "Ask about the fact later — AEDi retrieves it via RAG and folder memory."}]}, faq_ld(mem_faq)]}) + mem_body + foot())
 
 vault_faq = [
@@ -461,7 +489,7 @@ DATA_FLOW_SVG = """<svg viewBox="0 0 900 300" role="img" aria-label="Ionity Fusi
 <defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1565c0"/><stop offset="1" stop-color="#00a8e8"/></linearGradient></defs>
 <rect x="24" y="96" width="190" height="108" rx="14" fill="#eef5ff" stroke="#b9d3f2"/><text x="119" y="132" text-anchor="middle" font-family="Inter,sans-serif" font-size="14" font-weight="700" fill="#0b1b33">Your PC · local</text><text x="119" y="156" text-anchor="middle" font-family="Inter,sans-serif" font-size="11.5" fill="#3c4f6b">Vault · .ionity.ai · AI Nest</text><text x="119" y="176" text-anchor="middle" font-family="Inter,sans-serif" font-size="11.5" fill="#3c4f6b">RAG vectors · ML model</text>
 <rect x="350" y="30" width="200" height="76" rx="14" fill="url(#g1)"/><text x="450" y="60" text-anchor="middle" font-family="Inter,sans-serif" font-size="13.5" font-weight="700" fill="#fff">Ionity Fusion app</text><text x="450" y="80" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#e0f2fe">Main AI · Agent · guardrails</text>
-<rect x="350" y="196" width="200" height="76" rx="14" fill="#f4f0ff" stroke="#dcd3fb"/><text x="450" y="226" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#3b2a8c">Cloudflare Worker</text><text x="450" y="246" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#5b4bb0">site · Neumathway /plan</text>
+<rect x="350" y="196" width="200" height="76" rx="14" fill="#f4f0ff" stroke="#dcd3fb"/><text x="450" y="226" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#3b2a8c">Cloudflare Worker</text><text x="450" y="246" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#5b4bb0">site · Ionity-Neuro-Technology INT /plan</text>
 <rect x="676" y="30" width="200" height="76" rx="14" fill="#edf9f3" stroke="#c4e8d7"/><text x="776" y="60" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#0c6f4d">Chosen cloud model</text><text x="776" y="80" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#2b6a54">only what you send</text>
 <rect x="676" y="196" width="200" height="76" rx="14" fill="#fff8eb" stroke="#fde3b0"/><text x="776" y="226" text-anchor="middle" font-family="Inter,sans-serif" font-size="13" font-weight="700" fill="#92400e">Opt-in ML outbox</text><text x="776" y="246" text-anchor="middle" font-family="Inter,sans-serif" font-size="11" fill="#a16207">stripped · de-identified</text>
 <path d="M214 150 H350" stroke="#1565c0" stroke-width="2.2" marker-end="url(#arr)"/><path d="M550 68 H676" stroke="#1565c0" stroke-width="2.2" stroke-dasharray="6 5"/><path d="M550 234 H676" stroke="#7c3aed" stroke-width="2.2" stroke-dasharray="6 5"/><path d="M450 106 V196" stroke="#0ea5e9" stroke-width="1.8"/>
@@ -481,7 +509,7 @@ trust_body = f"""<div class="kicker">Trust &middot; governance &middot; POPIA</d
 <ul>
 <li><b>Chat, Agent, AEDi, delegated runs, sub-agents and background missions:</b> non-local model routes are refused with a clear error. OpenCode accounts and cloud API-key providers are blocked; only local runtimes (Ollama, LM Studio, llama.cpp, vLLM, Jan and localhost OpenAI-compatible endpoints) are allowed.</li>
 <li><b>Automatically disabled while ON:</b> de-identified ML sharing, MCP auto-connect, approximate location lookups and Autopilot. Trying to switch any of them back on while no-network mode is ON is rejected by the backend.</li>
-<li><b>Keeps working locally:</b> <code>.ionity.ai</code> folder memory, local RAG and vectors, encrypted vault, AI Nest (local writes), CodeMirror editor, local terminal, Scope, Dropzone, Neumathway planning (<code>fusion plan</code>) and local tools.</li>
+<li><b>Keeps working locally:</b> <code>.ionity.ai</code> folder memory, local RAG and vectors, encrypted vault, AI Nest (local writes), CodeMirror editor, local terminal, Scope, Dropzone, Ionity-Neuro-Technology INT planning (<code>fusion plan</code>) and local tools.</li>
 <li><b>Not a firewall:</b> it is an application-level guard, not an OS network sandbox. For a hard guarantee, add the firewall rule in step 3 below.</li>
 </ul>
 <h3>How to stop egress completely (air-gapped use)</h3>
@@ -503,9 +531,9 @@ trust_body = f"""<div class="kicker">Trust &middot; governance &middot; POPIA</d
 <tr><td>Website analytics</td><td>Cloudflare aggregate beacon</td><td>Public site only; no app data, no identifying cookies set by Fusion</td></tr>
 </tbody></table></div>
 <h2>Security &amp; privacy practices</h2>
-<ul><li>HTTPS/HSTS, strict CSP, no third-party trackers beyond Cloudflare aggregate analytics on the public site; no cookies for identification.</li><li>De-identification (emails, tokens, phone numbers) before any ML dataset write; raw AI logs kept separate and never used as training data.</li><li>Vault: AES-256-GCM, fresh 96-bit nonce per save, AAD <code>ionity-vault/1</code>, Argon2id <code>m=19456,t=2,p=1</code> or OS device-key mode (Windows DPAPI current-user; 0600 key file fallback on Linux/macOS).</li><li>Folder memory: append-only SHA-256 chain (<code>hash = SHA-256(prev_hash + "\\n" + canonical_json)</code>, genesis <code>GENESIS</code>), verified on demand in the Integrity report.</li><li>Supply chain: CycloneDX SBOM (<a href="assets/SBOM.cdx.json">SBOM.cdx.json</a>), SHA-256 checksums for every asset, Dependabot updates, Rust + site/CLI test suites in CI. Windows binaries, the VSIX and the browser extension zip are not Authenticode-signed (stated plainly). Sigstore cosign signing is wired for the next tagged release; v1.0.0 assets predate it.</li><li>DPO and data-subject rights: <a href="mailto:{CONTACT}">{CONTACT}</a> &middot; +27 646 999 877 &middot; Ionity Global (Pty) Ltd, Centurion, Gauteng, South Africa.</li><li>Agent and IDE controls: desktop inline AI/FIM proposals require Accept/Reject; structured artifacts require the reviewed gate; VS Code <b>Propose Patch</b> opens a native diff with Apply/Reject; local Tab FIM refuses non-local endpoints; VS Code language servers provide LSP diagnostics (Fusion LSP status counter); <code>fusion verify</code> runs the CDP browser verification loop. Proof: <a href="agent-manager.html">Agents &amp; IDE</a> &middot; <a href="cli.html">CLI &amp; SDK</a>.</li></ul>
+<ul><li>HTTPS/HSTS, strict CSP, no third-party trackers beyond Cloudflare aggregate analytics on the public site; no cookies for identification.</li><li>De-identification (emails, tokens, phone numbers) before any ML dataset write; raw AI logs kept separate and never used as training data.</li><li>Vault: AES-256-GCM, fresh 96-bit nonce per save, AAD <code>ionity-vault/1</code>, Argon2id <code>m=19456,t=2,p=1</code> or OS device-key mode (Windows DPAPI current-user; 0600 key file fallback on Linux/macOS).</li><li>Folder memory: append-only SHA-256 chain (<code>hash = SHA-256(prev_hash + "\\n" + canonical_json)</code>, genesis <code>GENESIS</code>), verified on demand in the Integrity report.</li><li>Supply chain: CycloneDX SBOM (<a href="assets/SBOM.cdx.json">SBOM.cdx.json</a>), SHA-256 checksums for every asset, Dependabot updates, Rust + site/CLI test suites in CI. Windows binaries, the VSIX and the browser extension zip are not Authenticode-signed (stated plainly). Sigstore cosign signing is wired for the next tagged release; v1.0.0 assets predate it.</li><li>DPO and data-subject rights: <a href="mailto:{CONTACT}">{CONTACT}</a> &middot; +27 646 999 877 &middot; Ionity Global (Pty) Ltd, Centurion, Gauteng, South Africa.</li><li>Ionity subdomain tooling: on first unlock the app seeds Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect; Scope and TaxPilot stay enabled but wait for a signed-in Firebase ID token or Ionity <code>mpk_</code> key in the Authorization header. Top-level <code>roadmap.ionity</code> files are pushed to ai.ionity server memory (Cloudflare KV) for recall over HTTP or MCP - only roadmap items, folder display name and key leave the PC. Details: <a href="neuro-technology.html">INT &amp; ai.ionity</a>.</li><li>Agent and IDE controls: desktop inline AI/FIM proposals require Accept/Reject; structured artifacts require the reviewed gate; VS Code <b>Propose Patch</b> opens a native diff with Apply/Reject; local Tab FIM refuses non-local endpoints; VS Code language servers provide LSP diagnostics (Fusion LSP status counter); <code>fusion verify</code> runs the CDP browser verification loop. Proof: <a href="agent-manager.html">Agents &amp; IDE</a> &middot; <a href="cli.html">CLI &amp; SDK</a>.</li></ul>
 <h2>Free-tier cloud stack (quote only)</h2>
-<p class="note">Cloudflare Worker Static Assets and the Neumathway API are live on the free tier. Firebase Spark, FCM, Crashlytics, Cloud Run, BigQuery, Cloud Storage, Auth0 and Cloudflare Tunnel free tiers require the owner's accounts and acceptance of current provider terms; nothing paid is enabled. Full quotes and apply steps are kept in <code>docs/CLOUD_FREE_STACK.md</code> in the source repository; nothing paid is enabled.</p>
+<p class="note">Cloudflare Worker Static Assets and the Ionity-Neuro-Technology INT API are live on the free tier. Firebase Spark, FCM, Crashlytics, Cloud Run, BigQuery, Cloud Storage, Auth0 and Cloudflare Tunnel free tiers require the owner's accounts and acceptance of current provider terms; nothing paid is enabled. Full quotes and apply steps are kept in <code>docs/CLOUD_FREE_STACK.md</code> in the source repository; nothing paid is enabled.</p>
 """
 write("trust.html", head("Trust Centre — Ionity Fusion governance, POPIA, data flow, vault spec", "Ionity Fusion trust centre: data-flow diagram, downloadable Governance Statement v1.0 PDF, vault crypto spec, security.txt, POPIA/GDPR DPO contact and no-network guidance.", "trust.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion Trust Centre", "publisher": org_ld()}) + trust_body + foot())
 
@@ -513,6 +541,13 @@ write("trust.html", head("Trust Centre — Ionity Fusion governance, POPIA, data
 # 7) Changelog
 # ---------------------------------------------------------------------------
 changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>What shipped in Ionity Fusion</h1><p class="lead">Every release is dated, checksummed and versioned. This changelog is linked from the sitemap so people and AI crawlers can see the product is actively maintained.</p>
+<div class="card"><h3 style="margin-top:0">2026-12-27 &middot; Ionity-Neuro-Technology INT, ai.ionity roadmap.ionity &amp; auto-added Ionity tooling</h3><ul>
+<li><b>Rebrand:</b> Neumathway is now <b>Ionity-Neuro-Technology INT</b> across the Worker, agent card, CLI (<code>fusion int</code>), docs and site. Canonical endpoints are <code>/api/neuro-technology/health</code> and <code>/api/neuro-technology/plan</code>; legacy <code>/api/neumathway/*</code> routes remain as aliases. New explainer: <a href="neuro-technology.html">Ionity-Neuro-Technology INT, ai.ionity &amp; roadmap.ionity</a>.</li>
+<li><b>ai.ionity folder system:</b> the folder memory system is branded ai.ionity. Workspaces now carry a visible top-level <code>roadmap.ionity</code> (never nested in .Ionity Fusion/AEDi) with a random workspace_key; Fusion injects open roadmap items into AI prompts.</li>
+<li><b>Server-side roadmap memory + MCP:</b> <code>POST /api/roadmap/push</code>, <code>GET /api/roadmap/recall?key=...</code>, <code>POST /api/roadmap/append</code> and MCP endpoint <code>/api/roadmap/mcp</code> (also <code>/api/neuro-technology/mcp</code>) with tools <code>int_plan</code>, <code>int_health</code>, <code>roadmap_recall</code>, <code>roadmap_push</code> and <code>roadmap_append</code>, backed by Cloudflare KV.</li>
+<li><b>CLI + local API:</b> <code>fusion int</code>, <code>fusion roadmap [--add|--push|--recall]</code>, <code>POST /v1/int/plan</code> and <code>/v1/roadmap*</code> endpoints.</li>
+<li><b>Ionity tooling auto-added:</b> on first unlock Fusion seeds Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect; Scope and TaxPilot stay enabled and wait for a signed-in Firebase ID token or Ionity <code>mpk_</code> API key in the Authorization header.</li>
+</ul></div>
 <div class="card"><h3 style="margin-top:0">2026-12-26 &middot; Parity, AEO &amp; governance release</h3><ul>
 <li><b>Agent Manager canvas:</b> Mission Control now shows parallel background agents as live cards (status, mode, latest output, tool count, worktree branch) beside the inbox and stream view.</li>
 <li><b>Artifacts &amp; approval gates:</b> Artifact Reviewer exports Markdown and standalone HTML, lists evidence (edits, commands/tests, screenshots/recordings, files) and gates approval behind an explicit reviewed checkbox. Editor inline AI/FIM proposals show red/green diffs with Accept/Reject (Tab accepts).</li>
@@ -528,7 +563,7 @@ changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>Wha
 <li><b>Memory &amp; RAG:</b> append-only .ionity.ai folder memory, nested AI Nest (RAG vectors, ML, relations, telemetry, presets, documents), migrateable location, opt-in de-identified ML outbox.</li>
 <li><b>Code &amp; verification:</b> CodeMirror 6 multi-tab editor with Ctrl+I inline AI and Alt+Space completion, Git diff + checkpoints + rollback, structured Artifact reviewer with inline comments, live PTY terminal, browser subagent with screenshots, Scope forensic workbench, isolated Dropzone for script testing and malware inspection.</li>
 <li><b>Interface:</b> white-mode Aether Matrix halftone backdrop page-wide, mouse-following 3D headline/header/sections/cards, magnetic hero, mobile dock &amp; install prompts, PWA manifest and service worker.</li>
-<li><b>Cloud &amp; distribution:</b> Cloudflare Worker Static Assets, deterministic Neumathway API, free-tier Terraform, CLI/SDK (fusion run/serve/plan), brand pack, cross-device smoke tests.</li>
+<li><b>Cloud &amp; distribution:</b> Cloudflare Worker Static Assets, deterministic Ionity-Neuro-Technology INT API, free-tier Terraform, CLI/SDK (fusion run/serve/plan), brand pack, cross-device smoke tests.</li>
 <li><b>Governance:</b> Governance Statement v1.0 PDF, vault crypto spec, POPIA/DPO notes, security.txt, llms-full.txt, agent.json, SBOM.</li>
 </ul></div>
 <div class="card"><h3 style="margin-top:0">Earlier iterations</h3><ul><li>Website redesign: minimal, responsive, installable PWA with 3 download choices (Installer, Portable, Browser Extension).</li><li>Connector catalog: 31 MCP connectors with category sections and uniform icons.</li><li>Vault, device-key login, optional lock screen, StartGate profiles and Google sign-in configuration.</li></ul></div>
@@ -538,7 +573,7 @@ write("changelog.html", head("Changelog — Ionity Fusion", "Ionity Fusion chang
 # ---------------------------------------------------------------------------
 # 8) CLI + SDK page
 # ---------------------------------------------------------------------------
-cli_body = f"""<div class="kicker">CLI &middot; local server &middot; SDK &middot; VS Code</div><h1>Run Ionity Fusion from any terminal, CI or editor</h1><p class="lead">The <code>fusion</code> CLI exposes the governed workspace headlessly: run prompts through the bundled/local OpenCode engine, print compact mini output, call the deterministic Neumathway planner, start a local HTTP/NDJSON/WebSocket API for automation and SDKs, request local FIM completions, or verify a page with the CDP browser-agent loop. The VS Code extension builds on the same engine and <code>fusion serve</code>.</p>
+cli_body = f"""<div class="kicker">CLI &middot; local server &middot; SDK &middot; VS Code</div><h1>Run Ionity Fusion from any terminal, CI or editor</h1><p class="lead">The <code>fusion</code> CLI exposes the governed workspace headlessly: run prompts through the bundled/local OpenCode engine, print compact mini output, call the deterministic Ionity-Neuro-Technology INT planner, start a local HTTP/NDJSON/WebSocket API for automation and SDKs, request local FIM completions, or verify a page with the CDP browser-agent loop. The VS Code extension builds on the same engine and <code>fusion serve</code>.</p>
 <div class="badge-row"><span class="tag green">v1.0.0</span><span class="tag">Node 22+</span><span class="tag">MIT core</span><span class="tag violet">Python + TypeScript SDKs</span><span class="tag">VSIX published</span></div>
 <h2>Install &amp; run</h2>
 <pre><code># Install the fusion bin from the public repository
@@ -550,20 +585,26 @@ fusion run "Harden the APK release pipeline" --workspace . --json
 # Compact mini mode for scripts and terminals
 fusion --mini "Summarise this repository"
 
-# Deterministic neuro-symbolic plan (no model call)
-fusion plan "build RAG over this folder and zip the docs"
+# Ionity-Neuro-Technology INT deterministic plan (no model call; fusion plan is an alias)
+fusion int "build RAG over this folder and zip the docs"
+
+# ai.ionity top-level roadmap.ionity: create, add, push server-side, recall
+fusion roadmap --workspace . --add "Ship INT roadmap memory" --phase now
+fusion roadmap --workspace . --push
+fusion roadmap --workspace . --recall
 
 # Local HTTP + NDJSON streaming + WebSocket server (port 8791)
 fusion serve --port 8791
 
 # CDP browser-agent verify loop with proof screenshot
 fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json</code></pre>
-<p class="note"><b>Prefer a pinned package?</b> Install the release tarball: <code>npm install -g {RELEASES}ionity-fusion-1.0.0.tgz</code> (97 KB, SHA-256 <code>3743b45bad5a7978f148e6aa75b4420cec72edc97d6dd1eabb64cdbdb788dbc6</code>). The root package ships only <code>cli/</code>, <code>sdk/</code>, <code>extensions/vscode/</code>, the Neumathway worker, README, licence and server.json (28 files, 233 KB unpacked).</p>
+<p class="note"><b>Prefer a pinned package?</b> Install the release tarball: <code>npm install -g {RELEASES}ionity-fusion-1.0.0.tgz</code> (107 KB, SHA-256 <code>82ef454d3afdae7a80c253618a81f3bd38bc8c1dd19805594147ce53c64730bd</code>). The root package ships only <code>cli/</code>, <code>sdk/</code>, <code>extensions/vscode/</code>, the Ionity-Neuro-Technology INT worker, README, licence and server.json (29 files, 272 KB unpacked).</p>
 <h2>Command map</h2>
 <div class="table-scroll"><table><thead><tr><th>Command</th><th>What it does</th><th>Engine / network</th></tr></thead><tbody>
 <tr><td><code>fusion run "&lt;prompt&gt;"</code></td><td>Runs the prompt; returns answer, tools, engine path, model, timing. <code>--json</code> for machines; <code>--workspace</code>, <code>--model</code>, <code>--auto</code>, <code>--local</code>, <code>--strict</code>.</td><td>Bundled / PATH OpenCode engine. Falls back to the deterministic offline workspace analyst and reports <code>engine_source</code> / <code>engine_error</code>; <code>--strict</code> fails instead.</td></tr>
 <tr><td><code>fusion --mini "&lt;prompt&gt;"</code></td><td>Compact one-paragraph output for scripts or quick checks; with no prompt opens a small loop.</td><td>Same engine/fallback path.</td></tr>
-<tr><td><code>fusion plan "&lt;intent&gt;"</code></td><td>Deterministic Neumathway symbols, route, guardrails, de-identified preview and GAT-lite graph attention. <code>--remote</code> calls the live Cloudflare Worker; <code>--nodes</code>/<code>--relations</code> pass JSON or <code>@file</code>.</td><td>No model call. Local by default.</td></tr>
+<tr><td><code>fusion int "&lt;intent&gt;"</code> / <code>fusion plan</code></td><td>Ionity-Neuro-Technology INT deterministic symbols, route, guardrails, de-identified preview and GAT-lite graph attention. <code>--remote</code> calls <code>/api/neuro-technology/plan</code> (legacy <code>/api/neumathway/plan</code> alias works); <code>--nodes</code>/<code>--relations</code> pass JSON or <code>@file</code>.</td><td>No model call. Local by default.</td></tr>
+<tr><td><code>fusion roadmap</code></td><td>Creates/reads the top-level <code>roadmap.ionity</code> in the workspace root (never nested), adds items with <code>--add</code>, pushes with <code>--push</code> to ai.ionity server memory, recalls/merges with <code>--recall</code>.</td><td><code>--push</code>/<code>--recall</code> contact <code>https://ai.ionity.co.za</code> (Cloudflare KV); only roadmap items, folder name and workspace_key are sent.</td></tr>
 <tr><td><code>fusion serve</code></td><td>Local API on <code>127.0.0.1:8791</code> (configurable) for run, stream, plan, FIM and WebSocket clients.</td><td>Engine per request; optional <code>FUSION_SERVER_TOKEN</code> bearer auth.</td></tr>
 <tr><td><code>fusion verify</code></td><td>Launches headless Edge/Chrome, drives actions over CDP, collects console/network errors, checks assertions, saves proof PNG, exits non-zero on failure.</td><td>Only the URL you pass + loopback DevTools port.</td></tr>
 </tbody></table></div>
@@ -571,7 +612,10 @@ fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screens
 <pre><code>fusion serve --port 8791
 
 curl http://127.0.0.1:8791/health
-curl -X POST http://127.0.0.1:8791/v1/plan -H "content-type: application/json" -d '{{"query":"zip my docs"}}'
+curl -X POST http://127.0.0.1:8791/v1/int/plan -H "content-type: application/json" -d '{{"query":"zip my docs"}}'
+curl "http://127.0.0.1:8791/v1/roadmap?workspace=."
+curl -X POST http://127.0.0.1:8791/v1/roadmap/push -H "content-type: application/json" -d '{{"workspace":"."}}'
+curl -X POST http://127.0.0.1:8791/v1/roadmap/recall -H "content-type: application/json" -d '{{"workspace":"."}}'
 curl -X POST http://127.0.0.1:8791/v1/run -H "content-type: application/json" -d '{{"prompt":"Summarise README","workspace":"."}}'
 curl -N -X POST http://127.0.0.1:8791/v1/run/stream -H "content-type: application/json" \\
   -d '{{"prompt":"Summarise README","workspace":".","mini":true}}'
@@ -616,9 +660,134 @@ fusion serve --port 8791</code></pre>
 <li><b>Check Local Server Health</b> - pings <code>fusion serve</code>.</li>
 </ul>
 <h2>Environment</h2>
-<ul><li><code>FUSION_OPENCODE</code> - path to the OpenCode executable (defaults to bundled engine, install dir or PATH).</li><li><code>FUSION_MODEL</code> - optional OpenCode model reference (e.g. <code>deepseek/deepseek-flash</code>).</li><li><code>FUSION_ENDPOINT</code> - CLI forwards <code>run</code> to a running <code>fusion serve</code> when set.</li><li><code>FUSION_SERVER_TOKEN</code> - bearer token for the local server and clients.</li><li><code>FUSION_FIM_MODEL</code>, <code>FUSION_FIM_ENDPOINT</code>, <code>FUSION_FIM_STYLE</code> - local-only FIM defaults (<code>ollama</code> or <code>openai</code>).</li><li><code>CHROME_PATH</code> - Chromium/Edge/Chrome executable for <code>fusion verify</code>.</li></ul>
-<p class="note">Source layout: <code>cli/</code> &middot; <code>sdk/</code> &middot; <code>extensions/vscode/</code>. Tests: <code>qa/cli-test.mjs</code> (HTTP, WS, Python/TS SDK, FIM guard, CDP) and <code>qa/vscode-extension-test.mjs</code>. CLI never prints secrets; engine runs inherit only the env they need. No telemetry.</p>"""
-write("cli.html", head("CLI & SDK — Ionity Fusion headless, fusion run, fusion serve", "Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Neumathway routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs.", "cli.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion CLI & SDK", "publisher": org_ld()}) + cli_body + foot())
+<ul><li><code>FUSION_OPENCODE</code> - path to the OpenCode executable (defaults to bundled engine, install dir or PATH).</li><li><code>FUSION_MODEL</code> - optional OpenCode model reference (e.g. <code>deepseek/deepseek-flash</code>).</li><li><code>FUSION_ENDPOINT</code> - CLI forwards <code>run</code> to a running <code>fusion serve</code> when set.</li><li><code>FUSION_SERVER_TOKEN</code> - bearer token for the local server and clients.</li><li><code>FUSION_FIM_MODEL</code>, <code>FUSION_FIM_ENDPOINT</code>, <code>FUSION_FIM_STYLE</code> - local-only FIM defaults (<code>ollama</code> or <code>openai</code>).</li><li><code>CHROME_PATH</code> - Chromium/Edge/Chrome executable for <code>fusion verify</code>.</li><li><code>IONITY_ROADMAP_API</code> - override the roadmap server base URL (default <code>https://ai.ionity.co.za</code>).</li></ul>
+<p class="note">Source layout: <code>cli/</code> &middot; <code>sdk/</code> &middot; <code>extensions/vscode/</code>. Tests: <code>qa/cli-test.mjs</code> (HTTP, WS, Python/TS SDK, FIM guard, CDP, INT + roadmap), <code>qa/roadmap-test.mjs</code> (INT + roadmap MCP/KV) and <code>qa/vscode-extension-test.mjs</code>. CLI never prints secrets; engine runs inherit only the env they need. No telemetry.</p>"""
+write("cli.html", head("CLI & SDK — Ionity Fusion headless, fusion run, fusion serve", "Ionity Fusion CLI and SDK: fusion run for CI and headless prompts, fusion --mini, fusion plan Ionity-Neuro-Technology INT routes, fusion serve local HTTP/NDJSON API with Python and TypeScript SDKs.", "cli.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion CLI & SDK", "publisher": org_ld()}) + cli_body + foot())
+
+# ---------------------------------------------------------------------------
+# 8b) Ionity-Neuro-Technology INT + ai.ionity folder system + roadmap.ionity
+# ---------------------------------------------------------------------------
+INT_FAQ = [
+ ("What is Ionity-Neuro-Technology INT in one sentence?", "INT is Ionity's own deterministic neuro-symbolic layer that sits between any AI and the work: it reads intent with symbolic rules, ranks your context with a tiny graph-attention step, applies POPIA/GDPR/WIPO guardrails and returns a structured plan - without calling another model."),
+ ("Is Ionity-Neuro-Technology INT a new AI model?", "No. It is not an LLM and does not generate prose. INT is a deterministic reasoning and memory layer (formerly called Neumathway). The AI model plans or answers; INT decides which route, which context nodes, which guardrails and which memory apply."),
+ ("Does INT work with more than AEDi?", "Yes. INT works with the AEDi Framework inside Ionity Fusion and with any AI system: call the HTTP endpoints (plan/health) or connect any MCP client to https://ai.ionity.co.za/api/roadmap/mcp and use int_plan, int_health and the roadmap_* tools."),
+ ("What is the ai.ionity folder system?", "ai.ionity is our folder memory system. Each folder carries an append-only, hash-chained .ionity.ai memory note, and each workspace carries a visible top-level roadmap.ionity file. The human folders stay exactly as you organised them."),
+ ("What is roadmap.ionity?", "roadmap.ionity is a JSON roadmap file that stays at the top level of a workspace (never nested inside .Ionity Fusion/AEDi). It contains a random workspace_key and roadmap items (phase, status, notes, tags). Fusion creates it automatically on first use, AI reads it as context, and it can be pushed to server-side memory for recall by any AI system."),
+ ("Where is the server-side roadmap stored?", "When pushed (fusion roadmap --push, the app's roadmap_push command or the roadmap_push MCP tool), the roadmap is stored in a Cloudflare KV namespace on the ai.ionity.co.za Worker. Recall with GET /api/roadmap/recall?key=<workspace_key> or the roadmap_recall MCP tool. The workspace_key acts as the capability to read/write that roadmap; only the folder name - never the full local path - is sent."),
+ ("Which Ionity tooling is added automatically?", "On first unlock Fusion seeds Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect. Scope and TaxPilot are installed and enabled but stay paused until you paste their signed-in Firebase ID token or Ionity mpk_ API key in the connector's Authorization header field, because those endpoints reject anonymous requests."),
+ ("Does pushing a roadmap send my files or prompts?", "No. Only the roadmap JSON items, workspace display name and workspace_key are sent to ai.ionity.co.za. Files, prompts, chats and the full local folder path are never included."),
+]
+int_body = f"""<div class="kicker">Ionity-Neuro-Technology INT &middot; formerly Neumathway &middot; by Ionity Global</div>
+<h1>Ionity-Neuro-Technology INT: the deterministic brain between your AI and your folders</h1>
+<p class="lead">INT (short for <b>Ionity-Neuro-Technology INT</b>) is the part of Ionity Fusion we built ourselves. It is not another chatbot or another LLM. It is a small, deterministic <b>neuro-symbolic layer</b> that works with the <b>AEDi Framework</b> and with <b>any AI system</b>: it reads what you want, decides the route, ranks the right memory, applies POPIA/GDPR and WIPO guardrails, redacts personal data in previews, and keeps your <b>ai.ionity</b> folder system and top-level <b>roadmap.ionity</b> in sync - with zero model calls and about one millisecond of latency.</p>
+<div class="int-hero">
+  <div class="int-card">
+    <h3>Explain it like I am new: the office manager analogy</h3>
+    <p class="note" style="margin-bottom:8px">Imagine your AI is a brilliant worker who is fast at writing and coding but does not know your office. <b>INT is the office manager.</b> Before the worker starts, the manager reads the request, opens the right drawers, checks the safety rules and hands back a checklist. After the work, the manager writes the plan and roadmap into the office notebook so every worker - today or next month - remembers.</p>
+    <dl class="int-kv">
+      <dt>Not a model</dt><dd>No neural network training, no API key, no hallucination. Same input -> same output, every time.</dd>
+      <dt>Runs everywhere</dt><dd>Cloudflare Worker at ai.ionity.co.za, the Fusion desktop app, the CLI, the VM worker and any MCP client.</dd>
+      <dt>Works with any AI</dt><dd>OpenCode, local Ollama/LM Studio models, cloud models or another agent framework can call INT over HTTP or MCP.</dd>
+      <dt>Owned by Ionity</dt><dd>Built in-house by Ionity Global (Pty) Ltd. The former name <b>Neumathway</b> remains as a backward-compatible URL alias.</dd>
+    </dl>
+  </div>
+  <div class="int-card">
+    <h3>How a request flows through INT</h3>
+    <div class="int-diagram">
+      <div class="int-node"><span class="int-dot"></span><div><b>1. You / any AI system</b><small>"Build a RAG search over my folder, zip the docs and check this binary."</small></div></div>
+      <div class="int-arrow">&darr;</div>
+      <div class="int-node"><span class="int-dot"></span><div><b>2. Ionity-Neuro-Technology INT</b><small>Symbolic intent router + GAT-lite graph attention + POPIA/WIPO guardrails + de-identification.</small></div></div>
+      <div class="int-arrow">&darr;</div>
+      <div class="int-node"><span class="int-dot"></span><div><b>3. AEDi Framework / your AI</b><small>Receives a structured route (for example retrieve vectors -> rank hybrid -> create archive -> scope analyze) and does the work.</small></div></div>
+      <div class="int-arrow">&darr;</div>
+      <div class="int-node"><span class="int-dot"></span><div><b>4. ai.ionity memory</b><small>.ionity.ai folder memory + top-level roadmap.ionity + server-side roadmap memory for recall by any AI.</small></div></div>
+    </div>
+  </div>
+</div>
+<h2>What INT actually does - four jobs</h2>
+<div class="int-steps">
+  <div class="int-step"><div class="n">1</div><b>Reads intent symbolically</b><p>Rules map your request to tags and a route. "Zip the docs" becomes <span class="int-chip">create_archive</span>; "inspect this PE file" becomes <span class="int-chip">scope_analyze</span>. No guessing, no model call.</p></div>
+  <div class="int-step"><div class="n">2</div><b>Ranks context (GAT-lite)</b><p>A tiny graph-attention step scores the nodes you supply (files, memories, tools). Each node gets 78% of its own keyword score plus 22% of its neighbours' average, so related context rises with it.</p></div>
+  <div class="int-step"><div class="n">3</div><b>Applies guardrails + redaction</b><p>POPIA/GDPR de-identification previews replace emails, tokens and phone numbers with <span class="int-chip">[EMAIL_REDACTED]</span>, <span class="int-chip">[TOKEN_REDACTED]</span> and <span class="int-chip">[PHONE_REDACTED]</span>. WIPO, consent and AEDi identity-lock rules travel with every plan.</p></div>
+  <div class="int-step"><div class="n">4</div><b>Remembers and routes</b><p>INT exposes <span class="int-chip">int_plan</span>, <span class="int-chip">int_health</span> and the <span class="int-chip">roadmap_*</span> tools over MCP so any AI can plan, recall and push your roadmap.</p></div>
+</div>
+<div class="table-scroll"><table><thead><tr><th>If you ask about...</th><th>INT route it recommends</th><th>What that means</th></tr></thead><tbody>
+<tr><td>Download, zip, archive, package</td><td><code>resolve_target &rarr; fetch_assets &rarr; verify_integrity &rarr; create_archive &rarr; verify_on_disk</code></td><td>Find the files, build the archive, verify the bytes on disk.</td></tr>
+<tr><td>Scope, malware, forensic, binary, firmware</td><td><code>dropzone_inspect &rarr; scope_analyze &rarr; classify_findings &rarr; quarantine_deep</code></td><td>Route safely through Dropzone/Scope and classify findings.</td></tr>
+<tr><td>RAG, memory, folder, roadmap, search</td><td><code>retrieve_vectors &rarr; rank_hybrid &rarr; attach_citations &rarr; update_memory</code></td><td>Use local folder memory, cite sources and update recall.</td></tr>
+<tr><td>Code, bug, build, test</td><td><code>inspect_workspace &rarr; plan_change &rarr; apply_edit &rarr; run_tests &rarr; summarize_diff</code></td><td>Inspect first, change second, verify before claiming success.</td></tr>
+<tr><td>Cloud, deploy, MCP, connectors, design, reminders</td><td>Cloud / MCP / design / task route families</td><td>Bring in the right tool family and guardrails.</td></tr>
+</tbody></table></div>
+<h2>One engine, every system: where INT runs today</h2>
+<div class="table-scroll"><table><thead><tr><th>System</th><th>How it reaches INT</th><th>What you get</th></tr></thead><tbody>
+<tr><td><b>Cloud (any AI, any language)</b></td><td><code>GET https://ai.ionity.co.za/api/neuro-technology/health</code><br/><code>POST https://ai.ionity.co.za/api/neuro-technology/plan</code></td><td>Canonical INT HTTP API. Legacy aliases <code>/api/neumathway/health</code> and <code>/api/neumathway/plan</code> keep old clients working.</td></tr>
+<tr><td><b>MCP (any AI system)</b></td><td><code>https://ai.ionity.co.za/api/roadmap/mcp</code> and <code>/api/neuro-technology/mcp</code></td><td>Tools: <code>int_plan</code>, <code>int_health</code>, <code>roadmap_recall</code>, <code>roadmap_push</code>, <code>roadmap_append</code>. Works in Claude, OpenCode, Cursor, VS Code or any MCP client.</td></tr>
+<tr><td><b>Fusion desktop app</b></td><td>Bootstrap seeds Ionity tooling and ensures top-level <code>roadmap.ionity</code>; Main AI/AEDi/Agent prompts include the open roadmap items; Chat and CLI can call INT.</td><td>Fusion remembers what matters without you copying context between chats.</td></tr>
+<tr><td><b>Fusion CLI + local server</b></td><td><code>fusion int "..."</code>, <code>fusion plan "..." --remote</code>, <code>fusion roadmap</code>, <code>POST /v1/int/plan</code>, <code>/v1/roadmap</code></td><td>Same INT routes, roadmap file creation and push/recall from terminals and CI.</td></tr>
+<tr><td><b>VM agent worker</b></td><td><code>node tools/neuro-technology-worker.mjs --port 8790</code></td><td>Self-hosted INT HTTP worker behind Cloudflare Tunnel for private networks.</td></tr>
+</tbody></table></div>
+<h2>Try INT in 30 seconds</h2>
+<pre><code># 1. Ask INT for a plan over HTTP (no API key, no model call)
+curl -s https://ai.ionity.co.za/api/neuro-technology/health
+curl -s -X POST https://ai.ionity.co.za/api/neuro-technology/plan \\
+  -H "content-type: application/json" \\
+  -d '{{"query":"build a RAG over my folder and zip the docs","nodes":[{{"id":"n1","label":"RAG folder memory"}},{{"id":"n2","label":"zip archive"}}],"relations":[{{"from":"n1","to":"n2"}}]}}'
+
+# 2. Same thing from the CLI
+fusion int "build a RAG over my folder and zip the docs"
+fusion int "build a RAG over my folder and zip the docs" --remote --json
+
+# 3. MCP tool call (any MCP client; shown as JSON-RPC)
+POST https://ai.ionity.co.za/api/roadmap/mcp
+{{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{{"name":"int_plan","arguments":{{"query":"zip my docs"}}}}}}</code></pre>
+<h2>ai.ionity: our folder system + top-level roadmap.ionity</h2>
+<p class="lead">The folder system is branded <b>ai.ionity</b> and was built by Ionity Global. It has two visible pieces - and both stay with your files.</p>
+<div class="grid-3">
+  <div class="card"><h3 style="margin-top:0">.ionity.ai - folder memory</h3><p class="note">An append-only, SHA-256 hash-chained note inside each folder. Every edit, decision and chat event is linked to the previous hash, so tampering is detectable. It is the audit trail and recall source for AEDi.</p></div>
+  <div class="card"><h3 style="margin-top:0">roadmap.ionity - top level</h3><p class="note">A JSON roadmap at the <b>workspace root</b> - never hidden in <code>.Ionity Fusion/AEDi</code>. It holds phases (now / next / later / done), status, notes, tags and a random <code>workspace_key</code> used only for server recall. Fusion creates it automatically; edit it, ask AEDi, or use the CLI/MCP.</p></div>
+  <div class="card"><h3 style="margin-top:0">Server memory - recall anywhere</h3><p class="note">Push the roadmap to <code>ai.ionity.co.za</code> (Cloudflare KV). Any AI system can recall it via <code>GET /api/roadmap/recall?key=...</code> or the <code>roadmap_recall</code> MCP tool. Only roadmap items, the folder display name and the key are sent - never file contents, prompts or the full local path.</p></div>
+</div>
+<pre><code># Create / read the top-level roadmap.ionity
+fusion roadmap --workspace .
+
+# Add an item (phases: now | next | later | done; status: planned | in_progress | done | blocked | parked)
+fusion roadmap --workspace . --add "Connect Scope" --phase now --status in_progress --notes "Paste Scope Bearer token in the connector"
+
+# Remember it server-side, then recall/merge from anywhere
+fusion roadmap --workspace . --push
+fusion roadmap --workspace . --recall</code></pre>
+<div class="card"><h3 style="margin-top:0">MCP tools for the ai.ionity roadmap</h3><p class="note" style="margin-bottom:6px">Add <code>https://ai.ionity.co.za/api/roadmap/mcp</code> as a remote MCP server (Fusion does this automatically as the <b>ai.ionity Roadmap + INT (MCP)</b> connector). The <code>workspace_key</code> in your roadmap.ionity file is the capability key for recall and push.</p><div><span class="int-chip">int_plan</span><span class="int-chip">int_health</span><span class="int-chip">roadmap_recall</span><span class="int-chip">roadmap_push</span><span class="int-chip">roadmap_append</span></div></div>
+<h2>Ionity subdomain tooling: auto-added, not hidden</h2>
+<p class="note">On first unlock Fusion seeds these Ionity connectors automatically (one-time; remove any you do not want). Zero-auth endpoints auto-connect on launch. Auth-gated endpoints are installed and enabled, then wait for your signed-in Bearer token.</p>
+<div class="table-scroll"><table><thead><tr><th>Connector</th><th>Endpoint</th><th>Default behaviour</th></tr></thead><tbody>
+<tr><td>Ionity Index</td><td><code>https://index.ionity.co.za/mcp</code></td><td>Auto-connects (zero-auth, read-only).</td></tr>
+<tr><td>SEOPilot</td><td><code>https://mcp.ionity.co.za/seo/mcp</code></td><td>Auto-connects; works for audits/tags/sitemaps.</td></tr>
+<tr><td>PDFPilot</td><td><code>https://mcp.ionity.co.za/pdfpilot/mcp</code></td><td>Auto-connects (info/audit work without token; token unlocks more).</td></tr>
+<tr><td>Ionity Scraper</td><td><code>https://mcp.ionity.co.za/scraper/mcp</code></td><td>Auto-connects.</td></tr>
+<tr><td>Sky AIOS</td><td><code>https://mcp.ionity.co.za/sky/mcp</code></td><td>Auto-connects when the Sky origin is reachable.</td></tr>
+<tr><td>IONITY NFT</td><td><code>https://mcp.ionity.co.za/nft/mcp</code></td><td>Auto-connects when the NFT origin is reachable.</td></tr>
+<tr><td>Scope</td><td><code>https://scope.ionity.co.za/mcp</code></td><td>Installed + enabled; needs a signed-in Scope/Firebase ID token or Ionity <code>mpk_</code> API key in the Authorization header field, then press Connect.</td></tr>
+<tr><td>TaxPilot</td><td><code>https://mcp.ionity.co.za/taxpilot/mcp</code></td><td>Installed + enabled; same Bearer-token requirement as Scope.</td></tr>
+<tr><td>ai.ionity Roadmap + INT</td><td><code>https://ai.ionity.co.za/api/roadmap/mcp</code></td><td>Auto-connects (zero-auth; capability key protects roadmap writes/recall).</td></tr>
+</tbody></table></div>
+<h2>Questions, answered plainly</h2>
+{faq_html(INT_FAQ)}
+<div class="card"><a class="btn btn-primary" href="cli.html">CLI &amp; SDK reference</a> <a class="btn btn-ghost" href="agent-manager.html">Agents &amp; IDE parity</a> <a class="btn btn-ghost" href="local-memory.html">ai.ionity folder memory</a> <a class="btn btn-ghost" href="trust.html">Trust centre</a></div>"""
+int_ld = {
+    "@context": "https://schema.org",
+    "@graph": [
+        org_ld(),
+        {"@type": "TechArticle", "headline": "Ionity-Neuro-Technology INT + ai.ionity folder system + roadmap.ionity", "description": "Plain-language explanation of Ionity-Neuro-Technology INT (formerly Neumathway): deterministic neuro-symbolic routing, GAT-lite graph attention, POPIA/WIPO guardrails, ai.ionity folder memory, top-level roadmap.ionity and MCP tools.", "author": {"@type": "Organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za"}, "publisher": org_ld()},
+        {"@type": "HowTo", "name": "Remember a roadmap with ai.ionity and recall it from any AI", "step": [
+            {"@type": "HowToStep", "text": "Run fusion roadmap --workspace . to create the top-level roadmap.ionity file."},
+            {"@type": "HowToStep", "text": "Add items with fusion roadmap --add or edit roadmap.ionity directly."},
+            {"@type": "HowToStep", "text": "Run fusion roadmap --push or call the roadmap_push MCP tool with the workspace_key."},
+            {"@type": "HowToStep", "text": "From any AI system, call roadmap_recall over https://ai.ionity.co.za/api/roadmap/mcp or GET /api/roadmap/recall?key=..."},
+        ]},
+        faq_ld(INT_FAQ),
+    ],
+}
+write("neuro-technology.html", head("Ionity-Neuro-Technology INT, ai.ionity folder system & roadmap.ionity - Ionity Fusion", "What Ionity-Neuro-Technology INT (formerly Neumathway) does, how it works with AEDi and any AI system, the ai.ionity folder system, top-level roadmap.ionity, server-side roadmap memory and auto-added Ionity subdomain tooling.", "neuro-technology.html", int_ld) + int_body + foot())
 
 # ---------------------------------------------------------------------------
 # 9) AEO files
@@ -640,41 +809,58 @@ Acknowledgments: {BASE}/changelog.html
 (SITE / "security.txt").write_text(SECURITY_TXT, encoding="utf-8", newline="\n")
 
 agent_card = {
-    "name": "Ionity Fusion - Neumathway Agent",
-    "description": "Ionity Fusion by Ionity Global (Pty) Ltd: a local-first agentic coding and development workspace with a deterministic Neumathway neuro-symbolic planner. Use /api/neumathway/plan for intent routing, GAT-lite graph attention and POPIA de-identification previews. The desktop app, fusion CLI, VS Code extension and local fusion serve API share the same engine.",
+    "name": "Ionity Fusion - Ionity-Neuro-Technology INT Agent",
+    "description": "Ionity Fusion by Ionity Global (Pty) Ltd: a local-first agentic coding and development workspace with Ionity-Neuro-Technology INT (formerly Neumathway), a deterministic neuro-symbolic layer for the AEDi Framework and any AI system. Use /api/neuro-technology/plan for intent routing, GAT-lite graph attention and POPIA de-identification previews, and /api/roadmap/mcp for the ai.ionity roadmap.ionity server memory (roadmap_push, roadmap_recall, int_plan).",
     "url": BASE + "/",
     "provider": {"organization": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": CONTACT},
     "version": "1.0.0",
     "protocolVersion": "0.3.0",
-    "documentationUrl": BASE + "/llms-full.txt",
+    "documentationUrl": BASE + "/neuro-technology",
     "iconUrl": BASE + "/assets/icon-512.png",
     "capabilities": {"streaming": False, "pushNotifications": False, "stateTransitionHistory": False},
     "defaultInputModes": ["text/plain", "application/json"],
     "defaultOutputModes": ["application/json", "text/plain"],
     "skills": [
         {
-            "id": "neumathway-plan",
-            "name": "Neumathway deterministic plan",
+            "id": "int-plan",
+            "name": "Ionity-Neuro-Technology INT deterministic plan",
             "description": "Map a request to symbolic intent routes, policy guardrails and GAT-lite graph attention over supplied nodes/relations, with a de-identified preview.",
             "tags": ["agentic", "rag", "mcp", "planning", "popia", "deterministic"],
             "examples": ["build a RAG search over my folder and zip the docs", "inspect a PE binary for malware indicators and zip the findings"],
             "inputModes": ["application/json"],
             "outputModes": ["application/json"],
-            "endpoint": BASE + "/api/neumathway/plan",
+            "endpoint": BASE + "/api/neuro-technology/plan",
         },
         {
-            "id": "neumathway-health",
-            "name": "Neumathway health",
+            "id": "int-health",
+            "name": "Ionity-Neuro-Technology INT health",
             "description": "Returns engine metadata and symbolic rule identifiers.",
             "tags": ["health", "discovery"],
             "inputModes": ["text/plain"],
             "outputModes": ["application/json"],
-            "endpoint": BASE + "/api/neumathway/health",
+            "endpoint": BASE + "/api/neuro-technology/health",
+            "legacyEndpoint": BASE + "/api/neumathway/health",
+        },
+        {
+            "id": "int-roadmap-memory",
+            "name": "ai.ionity roadmap memory (MCP)",
+            "description": "Remember and recall a top-level roadmap.ionity server-side. Tools: roadmap_push, roadmap_recall, roadmap_append (MCP tools/call); HTTP: POST /api/roadmap/push, GET /api/roadmap/recall?key=..., POST /api/roadmap/append.",
+            "tags": ["memory", "roadmap", "mcp", "ai.ionity", "recall"],
+            "examples": ["roadmap_recall with the workspace_key from roadmap.ionity"],
+            "inputModes": ["application/json"],
+            "outputModes": ["application/json"],
+            "endpoint": BASE + "/api/roadmap/mcp",
         },
     ],
     "endpoints": {
-        "plan": BASE + "/api/neumathway/plan",
-        "health": BASE + "/api/neumathway/health",
+        "plan": BASE + "/api/neuro-technology/plan",
+        "health": BASE + "/api/neuro-technology/health",
+        "legacyPlan": BASE + "/api/neumathway/plan",
+        "mcp": BASE + "/api/roadmap/mcp",
+        "mcpAlias": BASE + "/api/neuro-technology/mcp",
+        "roadmapPush": BASE + "/api/roadmap/push",
+        "roadmapRecall": BASE + "/api/roadmap/recall?key=<workspace_key>",
+        "neuroTechnologyDocs": BASE + "/neuro-technology",
         "mcpHub": "https://mcp.ionity.co.za/",
         "mcpRegistryManifest": BASE + "/server.json",
         "llmsFull": BASE + "/llms-full.txt",
@@ -721,7 +907,7 @@ Product: Ionity Fusion - {BASE}/
 
 /* SITE */
 Standards: HTML5, CSS, JavaScript, JSON-LD, PWA, RFC 9116 security.txt, A2A agent card, MCP server.json, CycloneDX SBOM, llms.txt / llms-full.txt
-Components: Cloudflare Worker Static Assets, Neumathway deterministic API, local fonts, no third-party trackers beyond Cloudflare aggregate analytics
+Components: Cloudflare Worker Static Assets, Ionity-Neuro-Technology INT deterministic API, local fonts, no third-party trackers beyond Cloudflare aggregate analytics
 Language: en-ZA
 Doctype: HTML5
 Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved
@@ -734,7 +920,7 @@ Ionity Fusion by Ionity Global (Pty) Ltd is a local-first agentic coding and dev
 Canonical site: {BASE}/  |  Governing law/region: South Africa (POPIA) + GDPR posture  |  Contact: {CONTACT}  |  +27 646 999 877
 
 ## Core capabilities
-- Local folder memory: append-only hash-chained .ionity.ai note per folder (SHA-256 chain from GENESIS).
+- ai.ionity folder system (brand): top-level roadmap.ionity at the workspace root (never nested in .Ionity Fusion/AEDi; phases/status/notes/tags + random workspace_key) and append-only hash-chained .ionity.ai folder memory (SHA-256 chain from GENESIS). Fusion creates roadmap.ionity automatically on first unlock and injects open items into AI prompts.
 - AI Nest: nested .Ionity Fusion/AEDi/<device>/<workspace>/ layers rag, vectors, ml, datasets, relations, telemetry, presets, documents, snapshots. Human folders remain structured; AI file location is configurable in Settings -> AI Nest & training.
 - Hybrid RAG: local vector + keyword retrieval with citations to exact files and lines.
 - Agentic workspace: streaming with live tool telemetry, Stop, Plan / Prep / Work modes, Ionity Horse multi-pass persistence, Effort Auto/low/medium/high/max.
@@ -745,22 +931,23 @@ Canonical site: {BASE}/  |  Governing law/region: South Africa (POPIA) + GDPR po
 - CDP browser-agent verify loop: fusion verify --url <url> [--actions JSON] [--expect text] [--expect-selector css] [--screenshot proof.png] [--json] launches headless Edge/Chrome over the Chrome DevTools Protocol, records console/network errors, checks assertions, exits non-zero on failure.
 - Tab autocomplete (FIM) + LSP: VS Code extension registers inline completion ghost text accepted with Tab, calling only local runtimes (Ollama /api/generate with suffix or localhost OpenAI-compatible /v1/completions; non-local hosts refused). Desktop editor calls local FIM when the assigned model route is local. LSP diagnostics come from VS Code language extensions and are surfaced via a Fusion LSP status-bar counter and Show Language Diagnostics command. fusion serve exposes POST /v1/fim (local only).
 - VS Code extension v1.0.0 (VSIX): Open Agent Panel, Run Prompt (Headless), Explain Selection, Propose Patch for Selection (Diff Review), Verify Page (CDP), Show Language Diagnostics (LSP), Check Local Server Health, Tab FIM. JetBrains plugin is planned next, not shipped.
-- CLI: fusion run "<prompt>" (headless OpenCode engine with deterministic offline workspace-analyst fallback), fusion --mini, fusion plan (deterministic Neumathway), fusion serve (local HTTP + NDJSON + WebSocket + FIM), fusion verify (CDP).
+- CLI: fusion run "<prompt>" (headless OpenCode engine with deterministic offline workspace-analyst fallback), fusion --mini, fusion int / fusion plan (deterministic Ionity-Neuro-Technology INT), fusion roadmap [--add|--push|--recall] (top-level roadmap.ionity + ai.ionity server memory), fusion serve (local HTTP + NDJSON + WebSocket + FIM + /v1/int/plan + /v1/roadmap*), fusion verify (CDP).
 - SDKs: Python (sdk/python, FusionClient: health, plan, run, stream, ws_url) and TypeScript (sdk/typescript, ESM + types) with no dependencies.
-- Connectors: 31 MCP connector templates (GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace, Ionity Index, Scope, custom) and HTTPS CLI providers. Ionity MCP Hub at https://mcp.ionity.co.za/ federates PDFPilot, SEOPilot, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCPs.
+- Connectors: 31+ MCP connector templates (GitHub, Slack, Notion, Linear, Sentry, Stripe, Supabase, Canva, Figma, Google Workspace, custom) and HTTPS CLI providers. On first unlock Fusion auto-adds Ionity subdomain tooling: Ionity Index (https://index.ionity.co.za/mcp, zero-auth), SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, TaxPilot (Ionity MCP Hub https://mcp.ionity.co.za/<tool>/mcp), Scope (https://scope.ionity.co.za/mcp) and ai.ionity Roadmap + INT (https://ai.ionity.co.za/api/roadmap/mcp). Zero-auth endpoints auto-connect; Scope and TaxPilot stay installed/enabled and accept a signed-in Firebase ID token or Ionity mpk_ API key in the Authorization header field (their endpoints return 401 without a Bearer token).
 - Models: OpenCode accounts, API keys, or local models via Ollama, LM Studio, llama.cpp, vLLM, Jan.
 - Security: AES-256-GCM vault (ionity-vault/1; fresh 96-bit nonce per save; AAD "ionity-vault/1"; Argon2id m=19456 KiB, t=2, p=1, 32-byte key, 16-byte salt); device-key mode (random 32-byte secret protected with Windows DPAPI current-user or 0600 key file on Linux/macOS); WIPO + GDPR/POPIA guardrails; no telemetry by default; opt-in de-identified ML sharing; DPO {CONTACT}.
 - No-network mode: opt-in backend-enforced switch in Settings -> Vault & privacy. Blocks non-local model routes for chat/agent/AEDi/delegated/sub-agents/missions, turns off ML sharing, MCP auto-connect, geolocation lookups and Autopilot, rejects conflicting preference changes; local runtimes and local features keep working. Firewall guidance published on /trust.
-- Neumathway: deterministic neuro-symbolic planner at {BASE}/api/neumathway/plan with symbolic rules, GAT-lite graph attention and POPIA de-identification previews; VM worker tools/neumathway-worker.mjs.
+- Ionity-Neuro-Technology INT (formerly Neumathway; legacy /api/neumathway/* aliases kept): deterministic neuro-symbolic layer for the AEDi Framework and any AI system. Canonical health/plan: {BASE}/api/neuro-technology/health and {BASE}/api/neuro-technology/plan. Symbolic intent routes, GAT-lite graph attention (0.78 own + 0.22 neighbour average), WIPO + POPIA/GDPR guardrails, de-identified preview, zero model calls, ~1 ms budget. MCP server: {BASE}/api/roadmap/mcp (alias /api/neuro-technology/mcp) with tools int_plan, int_health, roadmap_recall, roadmap_push, roadmap_append. VM worker: tools/neuro-technology-worker.mjs (legacy tools/neumathway-worker.mjs alias). Explainer: {BASE}/neuro-technology.
+- ai.ionity server-side roadmap memory: POST {BASE}/api/roadmap/push (body: key, name?, workspace?, items[], replace?), GET {BASE}/api/roadmap/recall?key=<workspace_key>, POST {BASE}/api/roadmap/append. Stored in Cloudflare KV; only roadmap items, folder display name and workspace_key are sent - never files, prompts or the full local path.
 - Governance PDFs: Fusion Governance Statement v1.0 ({BASE}/assets/Fusion-Governance-Statement-v1.0.pdf) and Vault & Folder-Memory Crypto Specification v1.0 ({BASE}/assets/Fusion-Vault-Crypto-Spec-v1.0.pdf; source docs/VAULT_CRYPTO_SPEC.md).
 
 ## Platforms & downloads
-- Windows x64: installer (Ionity.Fusion_1.0.0_x64-setup.exe, 112.4 MB) and portable (IonityFusion.exe, 22.8 MB), v1.0.0, 2026-12-25, unsigned (SmartScreen may warn), SHA-256 published.
+- Windows x64: installer (Ionity.Fusion_1.0.0_x64-setup.exe, 112.4 MB) and portable (IonityFusion.exe, 22.9 MB), v1.0.0, 2026-12-27, unsigned (SmartScreen may warn), SHA-256 published.
 - Linux x64: AppImage, .deb, portable tar.gz, binary; v1.0.0, 2026-12-21 previous build; SHA-256 published.
 - iOS / Android: installable PWA from {BASE}/.
 - macOS universal: NOT yet published (request via {CONTACT}); no binary or hash is claimed.
 - Browser extension: Manifest V3 side panel for Chrome, Edge, Brave (offline OCR, native bridge); zip unsigned.
-- VS Code extension: ionity-fusion-1.0.0.vsix (72 KB, 2026-12-26, SHA-256 996ef420f9d22f36295e80ee80668d0e105f3c977d7f4a4f327002a2ab31367d), unsigned VSIX.
+- VS Code extension: ionity-fusion-1.0.0.vsix (82 KB, 2026-12-27, SHA-256 8b1599b4013097fb2b5a430712191b6bf0b8dbc9d072a835587d39127109bab3), unsigned VSIX.
 - SBOM: CycloneDX 1.5, 624 npm/Cargo components, {BASE}/assets/SBOM.cdx.json (also release asset SBOM.cdx.json).
 - Release signing: SHA-256 for every asset; keyless Sigstore cosign signing wired into the release workflow for the next tag; existing v1.0.0 assets predate signatures and state this plainly. Authenticode signing pending.
 - Download page: {BASE}/download.html
@@ -770,12 +957,12 @@ Free local-first core (desktop app + PWA, local profiles, folder memory, RAG, 31
 
 ## Comparison positioning (different by design, not "better")
 Fusion is built for governed, local-first, cross-system agentic development. Proof-based comparison vs Google Antigravity, opencode, Claude Code and Cursor on: local-first desktop workspace, AES-256 local vault, per-folder hash-chained memory, RAG, 31 MCP connectors, Agent Manager canvas, Artifacts + approval gates, VS Code extension + Tab FIM + LSP, CDP verify loop, local/small models, strict no-network mode, POPIA/GDPR guardrails, South African residence, CLI + local HTTP/WS API + SDKs. Competitor features change; verify current vendor documentation. See {BASE}/compare.html
-- Proof pages: {BASE}/agent-manager.html, {BASE}/local-memory.html, {BASE}/vault.html, {BASE}/mcp.html, {BASE}/cli.html, {BASE}/trust.html
+- Proof pages: {BASE}/neuro-technology.html, {BASE}/agent-manager.html, {BASE}/local-memory.html, {BASE}/vault.html, {BASE}/mcp.html, {BASE}/cli.html, {BASE}/trust.html
 
 ## AEO / discovery files
 - {BASE}/llms.txt and {BASE}/llms-full.txt
 - {BASE}/.well-known/security.txt (RFC 9116; Contact mailto:{CONTACT}; PGP key {BASE}/assets/ionity-security-pgp.asc; fingerprint 71D154DB203EABE715579A2EAE8092DC78326CBA)
-- {BASE}/.well-known/agent.json and {BASE}/.well-known/agent-card.json (A2A agent card for Neumathway plan/health)
+- {BASE}/.well-known/agent.json and {BASE}/.well-known/agent-card.json (A2A agent card for Ionity-Neuro-Technology INT plan/health)
 - {BASE}/server.json (MCP registry manifest for za.co.ionity/mcp-hub; also repository root server.json)
 - {BASE}/humans.txt
 - {BASE}/sitemap.xml (includes changelog and all product pages)
@@ -794,6 +981,7 @@ Fusion is built for governed, local-first, cross-system agentic development. Pro
 - {BASE}/vault.html - encrypted vault & POPIA/GDPR
 - {BASE}/mcp.html - MCP tools & connectors
 - {BASE}/trust.html - trust centre, no-network mode, PDFs
+- {BASE}/neuro-technology.html - Ionity-Neuro-Technology INT, ai.ionity folder system, roadmap.ionity & auto-added Ionity tooling
 - {BASE}/llms-full.txt - this file
 
 ## Contact
@@ -803,7 +991,7 @@ Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved. Prou
 (SITE / "llms-full.txt").write_text(llms_full, encoding="utf-8", newline="\n")
 
 # 10) Sitemap
-pages = ["", "download.html", "agent-manager.html", "pricing.html", "faq.html", "compare.html", "trust.html", "changelog.html", "cli.html", "local-memory.html", "vault.html", "mcp.html"]
+pages = ["", "download.html", "agent-manager.html", "pricing.html", "faq.html", "compare.html", "trust.html", "changelog.html", "cli.html", "neuro-technology.html", "local-memory.html", "vault.html", "mcp.html"]
 urls = "".join(f"  <url><loc>{BASE}/{(p[:-5] if p.endswith('.html') else p)}</loc><lastmod>{UPDATED}</lastmod><changefreq>weekly</changefreq><priority>{'1.0' if p == '' else '0.8'}</priority></url>\n" for p in pages)
 (SITE / "sitemap.xml").write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' + urls + "</urlset>\n", encoding="utf-8", newline="\n")
 crypto_doc = ROOT / "docs" / "VAULT_CRYPTO_SPEC.md"

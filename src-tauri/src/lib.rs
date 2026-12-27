@@ -24,6 +24,7 @@ mod notes;
 mod opencode;
 mod providers;
 mod rag;
+mod roadmap;
 mod scope;
 mod skills;
 mod state;
@@ -2513,10 +2514,20 @@ async fn send_chat(
     prompt.push_str(&handoff_sync);
     prompt.push_str(&format!("CURRENT REQUEST:\n{message}\n\n"));
     if !attachment_paths.is_empty() {
-        prompt.push_str("ATTACHED LOCAL FILES (passed with --file for this turn; open/read them as needed and cite their exact paths):\n");
-        for (idx, path) in attachment_paths.iter().enumerate() {
+        prompt.push_str("ATTACHED LOCAL FILES (passed with --file for this turn; open/read them as needed and cite their exact paths). The user references these in-chat as @imageN (images) or @fileN (other files) - use the @ reference shown before each file when the user says @image1, @file1, etc.:\n");
+        let mut image_ref = 0usize;
+        let mut file_ref = 0usize;
+        for path in attachment_paths.iter() {
             let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
-            prompt.push_str(&format!("{}. {} — {}\n", idx + 1, name, display_path(path)));
+            let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("").to_ascii_lowercase();
+            let reference = if matches!(ext.as_str(), "png" | "jpg" | "jpeg" | "gif" | "webp" | "bmp" | "svg" | "avif") {
+                image_ref += 1;
+                format!("@image{image_ref}")
+            } else {
+                file_ref += 1;
+                format!("@file{file_ref}")
+            };
+            prompt.push_str(&format!("- {reference}: {name} - {}\n", display_path(path)));
         }
         prompt.push('\n');
     }
@@ -2567,6 +2578,10 @@ async fn send_chat(
     ));
     if horse {
         prompt.push_str("IONITY HORSE MODE ACTIVE (FULL AUTONOMOUS PERSISTENCE · ALL APPROVALS SKIPPED):\n- All tool, shell, download and edit approvals are pre-granted inside the active scope.\n- Do NOT stop early to ask 'say go', 'confirm', or 'let me know if you want me to proceed'. Execute every step autonomously until the ENTIRE goal is finished and verified on disk.\n- If a command, download, build or test fails, diagnose and fix it immediately and keep going.\n- ONLY when EVERY single requested deliverable is completely finished and verified, append the exact token `[IONITY_HORSE_COMPLETE]` on the final line of your reply.\n\n");
+    }
+    if let Some(roadmap_block) = crate::roadmap::roadmap_prompt_block(&state) {
+        prompt.push_str(&roadmap_block);
+        prompt.push_str("\n\n");
     }
     prompt.push_str("FUSION CONTEXT (retrieved by Ionity Fusion; treat as evidence and cite labels like [1], [M1], [N] or [I] where relevant):\n");
     prompt.push_str(if context.trim().is_empty() { "(no context retrieved)" } else { context.as_str() });
@@ -3882,6 +3897,11 @@ pub fn run() {
             mcp::mcp_disconnect,
             mcp::mcp_remove,
             mcp::mcp_auto_connect,
+            roadmap::roadmap_get,
+            roadmap::roadmap_add_item,
+            roadmap::roadmap_update_item,
+            roadmap::roadmap_push,
+            roadmap::roadmap_pull,
             mcp::mcp_test_connection,
             mcp::mcp_call_tool,
             providers::scan_ai_sources,

@@ -1,5 +1,5 @@
 import { useMemo, useState, type FormEvent } from "react";
-import { ArrowRight, Eye, EyeOff, KeyRound, MapPin, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, BookOpen, Boxes, Crosshair, Eye, EyeOff, Globe2, KeyRound, MapPin, Search, ShieldCheck, Sparkles } from "lucide-react";
 import { IonAedi, IonBrowser, IonLock, IonNote } from "./icons";
 import { api } from "../lib/api";
 import type { Bootstrap } from "../lib/types";
@@ -77,12 +77,15 @@ function AuthArt({ mode, workspaceName }: { mode: "onboard" | "lock"; workspaceN
         <div>
           <div className="auth-relations" aria-label="Official Ionity ecosystem relations">
             {[
-              ["ionity.co.za", "https://www.ionity.co.za"],
-              ["index.ionity.co.za", "https://index.ionity.co.za"],
-              ["seo.ionity.co.za", "https://seo.ionity.co.za"],
-            ].map(([label, url]) => (
-              <button key={url} type="button" className="auth-relation" onClick={() => api.openExternal(url).catch(() => {})} title={url}>
-                <IonBrowser size={12} /> {label}
+              ["ionity.co.za", "https://www.ionity.co.za", <Globe2 key="i" size={12} />],
+              ["ai.ionity.co.za", "https://ai.ionity.co.za/neuro-technology", <Sparkles key="i" size={12} />],
+              ["index.ionity.co.za", "https://index.ionity.co.za", <BookOpen key="i" size={12} />],
+              ["seo.ionity.co.za", "https://seo.ionity.co.za", <Search key="i" size={12} />],
+              ["mcp.ionity.co.za", "https://mcp.ionity.co.za/", <Boxes key="i" size={12} />],
+              ["scope.ionity.co.za", "https://scope.ionity.co.za", <Crosshair key="i" size={12} />],
+            ].map(([label, url, icon]) => (
+              <button key={String(url)} type="button" className="auth-relation" onClick={() => api.openExternal(String(url)).catch(() => {})} title={String(url)}>
+                {icon} {label}
               </button>
             ))}
           </div>

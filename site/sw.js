@@ -1,10 +1,11 @@
 /* Ionity Fusion - offline shell service worker (Cloudflare Worker static assets) */
-const CACHE = "ionity-fusion-shell-v3";
+const CACHE = "ionity-fusion-shell-v4";
 const CORE = [
   "/",
   "/index.html",
   "/download",
   "/agent-manager",
+  "/neuro-technology",
   "/pricing",
   "/faq",
   "/compare",

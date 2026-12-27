@@ -43,6 +43,7 @@ jobs:
           node --check cli/lib/cdp.mjs
           node --check cli/lib/fim.mjs
           node qa/neumathway-test.mjs
+          node qa/roadmap-test.mjs
           node qa/cli-test.mjs
           node qa/vscode-extension-test.mjs
           node qa/aeo-test.mjs

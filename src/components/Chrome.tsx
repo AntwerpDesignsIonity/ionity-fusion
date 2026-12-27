@@ -275,7 +275,7 @@ export function Sidebar({
         {PRIMARY_NAV.map((item) => {
           const Icon = item.icon;
           return (
-            <button key={item.id} type="button" className={cls("nav-item", activeView === item.id && "active")} onClick={() => { onNavigate(item.id); onClose(); }}>
+            <button key={item.id} type="button" data-guide={`nav-${item.id}`} className={cls("nav-item", activeView === item.id && "active")} onClick={() => { onNavigate(item.id); onClose(); }}>
               <Icon size={18} />
               <span>{item.label}</span>
               {counts[item.id] ? <span className="nav-count">{counts[item.id]}</span> : null}

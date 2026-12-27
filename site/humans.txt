@@ -9,7 +9,7 @@ Product: Ionity Fusion - https://ai.ionity.co.za/
 
 /* SITE */
 Standards: HTML5, CSS, JavaScript, JSON-LD, PWA, RFC 9116 security.txt, A2A agent card, MCP server.json, CycloneDX SBOM, llms.txt / llms-full.txt
-Components: Cloudflare Worker Static Assets, Neumathway deterministic API, local fonts, no third-party trackers beyond Cloudflare aggregate analytics
+Components: Cloudflare Worker Static Assets, Ionity-Neuro-Technology INT deterministic API, local fonts, no third-party trackers beyond Cloudflare aggregate analytics
 Language: en-ZA
 Doctype: HTML5
 Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved

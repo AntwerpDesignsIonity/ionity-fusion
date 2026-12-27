@@ -23,6 +23,7 @@ import {
   Globe,
   Hammer,
   Hash,
+  Image as ImageIcon,
   KeyRound,
   ListChecks,
   MessageSquare,
@@ -70,6 +71,17 @@ const MODE_LABEL: Record<string, string> = {
   aedi: "AEDi",
   agent: "Agent",
 };
+
+/** In-chat attachment references: images become @image1, @image2...; other files @file1, @file2... */
+function attachmentRefs(paths: string[]): string[] {
+  let image = 0;
+  let file = 0;
+  return paths.map((p) => {
+    if (isImagePath(p)) { image += 1; return `@image${image}`; }
+    file += 1;
+    return `@file${file}`;
+  });
+}
 // Tracks chat turns actually in flight in this app runtime, so navigating away and back keeps the
 // "still working" state for the real request only (and old unanswered messages from a previous app
 // session are not mistaken for live work).
@@ -240,6 +252,7 @@ export function Chat({
   const [taskRunningId, setTaskRunningId] = useState("");
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const attachmentRefTokens = useMemo(() => attachmentRefs(attachments), [attachments]);
 
   const active = useMemo(() => chats.find((c) => c.id === activeId) ?? null, [chats, activeId]);
   const activeProject = useMemo(() => projects.find((p) => p.id === active?.project_id) ?? null, [projects, active]);
@@ -361,13 +374,26 @@ export function Chat({
     localStorage.setItem("fusion.canvas", "1");
   }, []);
 
+  /** Add attachments and insert their @imageN / @fileN references into the draft at the cursor. */
+  const addAttachmentPaths = (paths: string[]) => {
+    if (!paths.length) return;
+    const existing = attachments;
+    const existingSet = new Set(existing);
+    const merged = Array.from(new Set([...existing, ...paths])).slice(0, 8);
+    const refs = attachmentRefs(merged);
+    const newRefs = merged.filter((p) => !existingSet.has(p)).map((p) => refs[merged.indexOf(p)]);
+    setAttachments(merged);
+    const fresh = newRefs.join(" ");
+    if (fresh) insertTextAtCursor(`${fresh} `);
+  };
+
   const attachFiles = async () => {
     if (sending || loading) return;
     try {
       const picked = await open({ title: "Attach local files for this turn", multiple: true, directory: false });
       const list = Array.isArray(picked) ? picked : picked ? [picked] : [];
       if (list.length) {
-        setAttachments((prev) => [...new Set([...prev, ...list])].slice(0, 8));
+        addAttachmentPaths(list);
         window.setTimeout(() => inputRef.current?.focus(), 50);
       }
     } catch (err) {
@@ -375,7 +401,7 @@ export function Chat({
     }
   };
 
-  const insertTextAtCursor = (text: string) => {
+  function insertTextAtCursor(text: string) {
     const el = inputRef.current;
     if (!el) {
       setMessage((m) => m + text);
@@ -391,7 +417,7 @@ export function Chat({
       el.setSelectionRange(pos, pos);
       resizeInput();
     }, 0);
-  };
+  }
 
   const readImageDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -409,8 +435,10 @@ export function Chat({
         saved.push(await api.savePastedImage(dataUrl));
       }
       if (saved.length) {
-        setAttachments((prev) => [...new Set([...prev, ...saved])].slice(0, 8));
-        toast("success", `${saved.length} pasted image${saved.length === 1 ? "" : "s"} attached (saved in Fusion\'s pasted folder for the AI).`);
+        addAttachmentPaths(saved);
+        const merged = Array.from(new Set([...attachments, ...saved])).slice(0, 8);
+        const added = attachmentRefs(merged).slice(attachments.length).join(", ");
+        toast("success", `${saved.length} pasted image${saved.length === 1 ? "" : "s"} attached as ${added || "attachment"} - use the @ reference in your message.`);
         window.setTimeout(() => inputRef.current?.focus(), 50);
       }
     } catch (err) {
@@ -952,9 +980,11 @@ export function Chat({
     if (opt.kind === "file" && workspace?.path) {
       const sep = workspace.path.includes("\\") ? "\\" : "/";
       const full = `${workspace.path}${sep}${opt.value.replace(/\//g, sep)}`;
-      setAttachments((prev) => [...new Set([...prev, full])]);
-      setMessage(`${cleaned}@${opt.value} `);
-      toast("info", `Attached ${opt.label} via @mention.`);
+      const merged = Array.from(new Set([...attachments, full])).slice(0, 8);
+      const ref = attachmentRefs(merged)[merged.indexOf(full)] || "@file1";
+      setAttachments(merged);
+      setMessage(`${cleaned}@${opt.value} ${ref} `);
+      toast("info", `Attached ${opt.label} via @mention as ${ref}.`);
     } else if (opt.value === "@git") {
       try {
         const st = await api.gitStatusSummary();
@@ -1001,8 +1031,8 @@ export function Chat({
           setDropActive(false);
           const dropped = (p.paths ?? []).filter(Boolean);
           if (!dropped.length) return;
-          setAttachments((prev) => [...new Set([...prev, ...dropped])]);
-          toast("success", `Attached ${dropped.length} dropped file${dropped.length === 1 ? "" : "s"} to Chat.`);
+          addAttachmentPaths(dropped);
+          toast("success", `Attached ${dropped.length} dropped file${dropped.length === 1 ? "" : "s"} to Chat - @ references inserted.`);
         }
       })
       .then((fn) => {
@@ -1105,11 +1135,14 @@ export function Chat({
             <div className="cm-user-bubble">{msg.content}</div>
             {msg.attachments?.length ? (
               <div className="cm-attach-row">
-                {msg.attachments.map((path) => (
-                  <button key={path} type="button" className="cm-attach-chip" title={path} onClick={() => openCanvasFile(path)}>
-                    <Paperclip size={11} /> {basename(path)}
-                  </button>
-                ))}
+                {msg.attachments.map((path, idx) => {
+                  const ref = attachmentRefs(msg.attachments)[idx] || "@file";
+                  return (
+                    <button key={path} type="button" className="cm-attach-chip" title={`${ref} - ${path} (click to open in Canvas)`} onClick={() => openCanvasFile(path)}>
+                      {isImagePath(path) ? <ImageIcon size={11} /> : <Paperclip size={11} />} <b>{ref}</b> {basename(path)}
+                    </button>
+                  );
+                })}
               </div>
             ) : null}
             <div className="cm-time">{formatTime(msg.created_at)}</div>
@@ -1536,7 +1569,7 @@ export function Chat({
 
         <div className="chat-composer-wrap">
           <div className="chat-composer-inner">
-            <div className="composer-box" style={{ position: "relative" }}>
+            <div className="composer-box" data-guide="chat-composer" style={{ position: "relative" }}>
               {mentionQuery !== null && mentionOptions.length > 0 ? (
                 <div className="mention-popover" role="listbox" aria-label="Context mentions">
                   {mentionOptions.map((opt, idx) => (
@@ -1557,11 +1590,14 @@ export function Chat({
               ) : null}
               {attachments.length > 0 ? (
                 <div className="composer-attachments">
-                  {attachments.map((path) => (
-                    <span key={path} className="composer-attach-chip" title={path}>
-                      <Paperclip size={11} />
-                      <span>{basename(path)}</span>
-                      <button type="button" onClick={() => setAttachments((prev) => prev.filter((p) => p !== path))} aria-label={`Remove ${basename(path)}`} title="Remove attachment"><X size={11} /></button>
+                  {attachments.map((path, idx) => (
+                    <span key={path} className="composer-attach-chip" title={`${attachmentRefTokens[idx] || "@file"} - ${path}`}>
+                      <button type="button" className="attach-ref-btn" onClick={() => { insertTextAtCursor(`${attachmentRefTokens[idx] || "@file"} `); inputRef.current?.focus(); }} title={`Insert ${attachmentRefTokens[idx] || "@file"} into the message`}>
+                        {isImagePath(path) ? <ImageIcon size={11} /> : <Paperclip size={11} />}
+                        <b>{attachmentRefTokens[idx] || "@file"}</b>
+                        <span>{basename(path)}</span>
+                      </button>
+                      <button type="button" className="attach-remove-btn" onClick={() => setAttachments((prev) => prev.filter((p) => p !== path))} aria-label={`Remove ${basename(path)}`} title="Remove attachment"><X size={11} /></button>
                     </span>
                   ))}
                 </div>
@@ -1732,7 +1768,7 @@ export function Chat({
               </div>
             </div>
             <div className="composer-hint">
-              <span>Type @ for files, #symbols, @git or @terminal &middot; Enter to send &middot; Drop or paste files</span>
+              <span>Type @ for files, #symbols, @git or @terminal &middot; use @image1, @file1 to reference attachments &middot; Enter to send</span>
               <span>AI can make mistakes &mdash; verify important details.</span>
             </div>
           </div>

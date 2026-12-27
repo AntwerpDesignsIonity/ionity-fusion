@@ -30,6 +30,7 @@
     "test:site": "node qa/site-smoke.mjs",
     "test:site-ui": "node qa/site-ui-smoke.mjs",
     "test:cli": "node qa/cli-test.mjs",
+    "test:roadmap": "node qa/roadmap-test.mjs",
     "test:vscode": "node qa/vscode-extension-test.mjs",
     "test:aeo": "node qa/aeo-test.mjs",
     "build:pages": "python scripts/build_site_pages.py",

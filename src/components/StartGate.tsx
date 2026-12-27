@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { Check, ChevronDown, ShieldCheck, Sparkles } from "lucide-react";
 import { api } from "../lib/api";
 import type { CloudStatus } from "../lib/types";
 import { cls } from "../lib/format";
@@ -133,6 +134,58 @@ export function StartGate({
   const [firebaseKey, setFirebaseKey] = useState("");
   const audioRef = useRef<AudioContext | null>(null);
   const openTimer = useRef<number | null>(null);
+  const gateRef = useRef<HTMLDivElement | null>(null);
+  const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const [profileOpen, setProfileOpen] = useState(false);
+
+  // Mouse-follow 3D: the lock and the "Help me set up everything" card tilt with the pointer.
+  useEffect(() => {
+    const el = gateRef.current;
+    if (!el) return;
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fine = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+    if (reduce || !fine) return;
+    let raf = 0;
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    const tick = () => {
+      raf = 0;
+      cx += (tx - cx) * 0.12;
+      cy += (ty - cy) * 0.12;
+      el.style.setProperty("--sg-mx", cx.toFixed(3));
+      el.style.setProperty("--sg-my", cy.toFixed(3));
+      if (Math.abs(tx - cx) > 0.002 || Math.abs(ty - cy) > 0.002) raf = requestAnimationFrame(tick);
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    const onMove = (event: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      tx = Math.max(-1, Math.min(1, (event.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+      ty = Math.max(-1, Math.min(1, (event.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+      queue();
+    };
+    const onLeave = () => { tx = 0; ty = 0; queue(); };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerleave", onLeave);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!profileOpen) return;
+    const onDown = (event: PointerEvent) => {
+      if (profileMenuRef.current && !profileMenuRef.current.contains(event.target as Node)) setProfileOpen(false);
+    };
+    const onKey = (event: globalThis.KeyboardEvent) => { if (event.key === "Escape") setProfileOpen(false); };
+    document.addEventListener("pointerdown", onDown);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("pointerdown", onDown);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [profileOpen]);
 
   useEffect(() => {
     let cancelled = false;
@@ -266,7 +319,7 @@ export function StartGate({
   };
 
   return (
-    <div className={cls("start-gate", opening && "open", (error || configOpen || googleOpen) && "has-panel")}>
+    <div ref={gateRef} className={cls("start-gate", opening && "open", (error || configOpen || googleOpen) && "has-panel")}>
       <div className="start-gate-confetti" aria-hidden="true">
         {CONFETTI.map((c, i) => (
           <i
@@ -334,15 +387,48 @@ export function StartGate({
             {nameError ? <div className="start-gate-error" role="alert"><span>{nameError}</span></div> : null}
 
             {profiles.length > 0 ? (
-              <div className="start-gate-profiles">
+              <div className="start-gate-profiles" ref={profileMenuRef}>
                 <span className="start-gate-profiles-label">Saved profiles</span>
-                <div className="start-gate-profile-row">
-                  {profiles.slice(0, 5).map((p) => (
-                    <button key={p.name} type="button" className="start-gate-profile-chip" onClick={() => chooseName(p.name)} title={`Continue as ${p.name}`}>
-                      <span className="start-gate-avatar">{initials(p.name)}</span>
-                      <span>{p.name}</span>
-                    </button>
-                  ))}
+                <div className={cls("sg-profile-dropdown", profileOpen && "open")}>
+                  <button
+                    type="button"
+                    className="sg-profile-trigger"
+                    onClick={() => setProfileOpen((open) => !open)}
+                    aria-haspopup="listbox"
+                    aria-expanded={profileOpen}
+                    title="Choose a saved local profile"
+                  >
+                    <span className="start-gate-avatar">{initials(name || profiles[0].name)}</span>
+                    <span className="sg-profile-copy">
+                      <b>{name || profiles[0].name}</b>
+                      <small>{profiles.length} saved on this PC &middot; switch profile</small>
+                    </span>
+                    <ChevronDown size={15} className="sg-profile-chev" />
+                  </button>
+                  {profileOpen ? (
+                    <div className="sg-profile-menu" role="listbox" aria-label="Saved profiles">
+                      {profiles.map((p) => {
+                        const active = p.name.toLowerCase() === (name || "").trim().toLowerCase();
+                        return (
+                          <button
+                            key={p.name}
+                            type="button"
+                            role="option"
+                            aria-selected={active}
+                            className={cls("sg-profile-option", active && "active")}
+                            onClick={() => { setProfileOpen(false); chooseName(p.name); }}
+                          >
+                            <span className="start-gate-avatar">{initials(p.name)}</span>
+                            <span className="grow">
+                              <b>{p.name}</b>
+                              <small>Local profile &middot; opens workspace setup</small>
+                            </span>
+                            {active ? <Check size={14} /> : null}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
                 </div>
               </div>
             ) : null}
@@ -382,8 +468,8 @@ export function StartGate({
                 </button>
               </div>
               <div className="start-gate-step2-foot">
-                <button type="button" className="start-gate-linkbtn muted" onClick={() => { setStep("name"); setError(""); }}>Use another profile</button>
-                <button type="button" className="start-gate-linkbtn muted" onClick={() => void beginGoogle()} disabled={busy}>Continue with Google instead</button>
+                <button type="button" className="start-gate-linkbtn start-gate-secondary-link" onClick={() => { setStep("name"); setError(""); setProfileOpen(true); }}><ShieldCheck size={13} /> Use another profile</button>
+                <button type="button" className="start-gate-linkbtn start-gate-secondary-link" onClick={() => void beginGoogle()} disabled={busy}>Continue with Google instead</button>
               </div>
             </div>
           </>

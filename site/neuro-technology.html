@@ -1,0 +1,214 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>Ionity-Neuro-Technology INT, ai.ionity folder system & roadmap.ionity - Ionity Fusion</title>
+<meta name="description" content="What Ionity-Neuro-Technology INT (formerly Neumathway) does, how it works with AEDi and any AI system, the ai.ionity folder system, top-level roadmap.ionity, server-side roadmap memory and auto-added Ionity subdomain tooling." />
+<meta name="author" content="Ionity Global (Pty) Ltd" />
+<meta name="robots" content="index, follow, max-image-preview:large" />
+<meta name="geo.region" content="ZA-GT" />
+<meta name="theme-color" content="#1565c0" />
+<link rel="canonical" href="https://ai.ionity.co.za/neuro-technology" />
+<link rel="manifest" href="manifest.webmanifest" />
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
+<link rel="alternate" type="text/plain" title="LLMs guide" href="llms.txt" />
+<link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
+<meta property="og:title" content="Ionity-Neuro-Technology INT, ai.ionity folder system & roadmap.ionity - Ionity Fusion" />
+<meta property="og:description" content="What Ionity-Neuro-Technology INT (formerly Neumathway) does, how it works with AEDi and any AI system, the ai.ionity folder system, top-level roadmap.ionity, server-side roadmap memory and auto-added Ionity subdomain tooling." />
+<meta property="og:type" content="website" />
+<meta property="og:url" content="https://ai.ionity.co.za/neuro-technology" />
+<meta property="og:image" content="https://ai.ionity.co.za/assets/og-cover.png" />
+<meta name="twitter:card" content="summary_large_image" />
+
+<style>
+@font-face{font-family:"Inter";font-style:normal;font-weight:100 900;font-display:swap;src:url("assets/fonts/inter-latin-wght-normal.woff2") format("woff2-variations")}
+@font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 800;font-display:swap;src:url("assets/fonts/jetbrains-mono-latin-wght-normal.woff2") format("woff2-variations")}
+:root{--blue:#1565c0;--blue-dark:#0d47a1;--cyan:#00a8e8;--navy:#0b1b33;--ink:#13233b;--ink-2:#3c4f6b;--muted:#64748b;--line:#e2e9f3;--line-2:#cfdbeb;--soft:#f6f9fd;--soft-2:#eef4fc;--mono:"JetBrains Mono",ui-monospace,"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;font-family:"Inter","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;color:var(--ink);background:#fff;line-height:1.6;-webkit-font-smoothing:antialiased;background-image:radial-gradient(760px 340px at 50% -90px,rgba(21,101,192,.10),transparent 70%),radial-gradient(520px 280px at 90% 4%,rgba(0,168,232,.07),transparent 70%),radial-gradient(rgba(21,101,192,.055) 1px,transparent 1px);background-size:auto,auto,22px 22px;background-attachment:fixed}
+body::before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,.82) 55%,rgba(255,255,255,.94))}
+a{color:var(--blue);text-decoration:none}a:hover{text-decoration:underline}
+.wrap{max-width:980px;margin:0 auto;padding:0 22px}
+header.site{position:sticky;top:0;z-index:30;background:rgba(255,255,255,.84);backdrop-filter:blur(16px) saturate(1.2);border-bottom:1px solid var(--line)}
+.nav{display:flex;align-items:center;gap:18px;min-height:60px;flex-wrap:wrap;padding:8px 0}
+.brand{display:inline-flex;align-items:center;gap:8px}.brand img{height:20px;width:auto;display:block}
+.links{display:flex;align-items:center;gap:16px;margin-left:auto;flex-wrap:wrap;font-size:13px;font-weight:600}
+.links a{color:var(--ink-2)}.links a:hover{color:var(--blue);text-decoration:none}.links a.active{color:var(--blue)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:7px;padding:8px 14px;border-radius:10px;font-weight:650;font-size:13px;line-height:1.2;border:1px solid transparent;transition:transform .12s ease,box-shadow .15s ease}
+.btn:hover{transform:translateY(-1px);text-decoration:none}.btn-primary{background:linear-gradient(120deg,#1565c0,#1976d2 55%,#00a8e8);color:#fff!important;box-shadow:0 10px 22px -12px rgba(21,101,192,.7)}
+.btn-ghost{background:#fff;color:var(--ink);border-color:var(--line-2)}.btn-soft{background:var(--soft-2);color:var(--blue-dark);border-color:#d6e4f7}
+main{padding:44px 0 20px}
+.kicker{font-size:10.5px;font-weight:800;letter-spacing:.15em;text-transform:uppercase;color:var(--blue);margin-bottom:8px}
+h1{font-size:clamp(30px,4.4vw,46px);line-height:1.08;letter-spacing:-.035em;margin:0 0 12px;font-weight:830;color:var(--navy)}
+h2{font-size:clamp(21px,2.6vw,28px);letter-spacing:-.025em;line-height:1.2;margin:34px 0 12px;color:var(--navy);font-weight:790}
+h3{font-size:15px;margin:20px 0 6px;color:var(--navy)}
+.lead{font-size:15.5px;color:var(--ink-2);max-width:760px;margin:0 0 18px}
+.note{font-size:12px;color:var(--muted)}
+.card{background:rgba(255,255,255,.9);border:1px solid var(--line);border-radius:14px;padding:18px 19px;margin:14px 0;box-shadow:0 10px 28px -22px rgba(15,50,100,.35)}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.grid-3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.tag{display:inline-flex;align-items:center;gap:5px;font-size:10.5px;font-weight:700;padding:2px 8px;border-radius:99px;border:1px solid #d5e3f6;background:#f1f7ff;color:#0d4e9c;white-space:nowrap}
+.tag.green{border-color:#c4e8d7;background:#edf9f3;color:#0c6f4d}.tag.amber{border-color:#fde3b0;background:#fff8eb;color:#92400e}.tag.red{border-color:#f7c8c3;background:#fef2f2;color:#991b1b}.tag.violet{border-color:#dcd3fb;background:#f4f0ff;color:#5332c9}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;background:var(--soft)}
+.table-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:13px;background:#fff;margin:14px 0}td code,code{font-family:var(--mono);font-size:12px;background:var(--soft);border:1px solid var(--line);border-radius:5px;padding:1px 5px;overflow-wrap:anywhere;word-break:break-all}
+pre{background:#071127;color:#dbe7f8;border-radius:11px;padding:14px;overflow:auto;font-family:var(--mono);font-size:12px;line-height:1.55;border:1px solid #1e293b}
+pre code{background:transparent;border:0;color:inherit;padding:0;font-size:inherit}
+details{border:1px solid var(--line);border-radius:11px;background:#fff;padding:12px 14px;margin:9px 0}details[open]{border-color:#b9d3f2;box-shadow:0 10px 26px -22px rgba(15,50,100,.35)}
+summary{cursor:pointer;font-weight:680;color:var(--navy);font-size:14px}details p{margin:8px 0 0;color:var(--ink-2);font-size:13.5px}
+ul{padding-left:20px;margin:8px 0;color:var(--ink-2);font-size:13.5px}li{margin:4px 0}
+.hash{display:block;font-family:var(--mono);font-size:11px;color:var(--muted);overflow-wrap:anywhere;word-break:break-all;margin-top:5px}
+.dl-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ref{font-size:11.5px;color:var(--muted)}
+footer{border-top:1px solid var(--line);margin-top:44px;padding:22px 0 34px;background:rgba(255,255,255,.8);font-size:12px;color:var(--muted)}
+.foot{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;justify-content:space-between}.foot a{color:var(--ink-2)}
+.badge-row{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+@media(max-width:720px){.grid,.grid-3,.dl-row{grid-template-columns:1fr}.links{gap:10px;font-size:12px}main{padding-top:28px}.wrap{padding:0 16px}header.site{position:static}.nav{gap:10px;padding:10px 0}}
+.agent-demo{border:1px solid #d7e3f5;border-radius:16px;padding:14px 15px;margin:16px 0;background:linear-gradient(135deg,rgba(21,101,192,.055),rgba(0,168,232,.035)),rgba(255,255,255,.86);box-shadow:0 18px 44px -30px rgba(15,50,100,.45)}
+.agent-demo-head{display:flex;justify-content:space-between;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:10px}
+.agent-demo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.agent-demo-node{border:1px solid var(--line);border-radius:12px;padding:10px 11px;background:#fff;box-shadow:0 8px 22px -18px rgba(15,50,100,.35)}
+.agent-demo-node .row{display:flex;align-items:center;gap:6px;font-size:12.5px}
+.agent-demo-node .dot{width:8px;height:8px;border-radius:99px;background:#94a3b8;flex:none}
+.agent-demo-node.running .dot{background:#2563eb;box-shadow:0 0 0 3px rgba(37,99,235,.18)}
+.agent-demo-node.done .dot{background:#0c9b6e;box-shadow:0 0 0 3px rgba(12,155,110,.16)}
+.agent-demo-node p{margin:7px 0 8px;font-size:11.8px;line-height:1.45;color:var(--ink-2);min-height:34px}
+.agent-demo-foot{display:flex;gap:8px;flex-wrap:wrap;font-size:10.5px;color:var(--muted);font-family:var(--mono)}
+@media(max-width:760px){.agent-demo-grid{grid-template-columns:1fr}}
+.int-hero{display:grid;grid-template-columns:1.15fr .85fr;gap:14px;margin:16px 0}
+.int-card{border:1px solid var(--line);border-radius:14px;padding:16px 17px;background:rgba(255,255,255,.9);box-shadow:0 14px 34px -26px rgba(15,50,100,.4)}
+.int-card h3{margin-top:0}
+.int-diagram{display:flex;flex-direction:column;gap:8px}
+.int-node{display:flex;align-items:center;gap:10px;padding:9px 11px;border-radius:11px;border:1px solid color-mix(in srgb,#6366f1 20%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,#2563eb 8%,#fff),color-mix(in srgb,#7c3aed 6%,#fff) 55%,color-mix(in srgb,#06b6d4 8%,#fff));font-size:12.5px}
+.int-node b{color:var(--navy)}
+.int-node small{display:block;color:var(--ink-2);font-size:11px;line-height:1.35}
+.int-node .int-dot{width:9px;height:9px;border-radius:99px;background:linear-gradient(135deg,#2563eb,#7c3aed,#06b6d4);flex:none;box-shadow:0 0 0 3px rgba(37,99,235,.14)}
+.int-arrow{align-self:center;color:var(--brand);font-weight:800;font-size:12px;line-height:1}
+.int-steps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:12px 0}
+.int-step{border:1px solid var(--line);border-radius:13px;padding:13px 14px;background:linear-gradient(160deg,color-mix(in srgb,#2563eb 6%,#fff),#fff 55%,color-mix(in srgb,#7c3aed 5%,#fff))}
+.int-step .n{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;color:#fff;font-weight:800;font-size:11px;background:linear-gradient(135deg,#2563eb,#7c3aed 58%,#06b6d4);margin-bottom:8px}
+.int-step b{display:block;font-size:13px;margin-bottom:4px;color:var(--navy)}
+.int-step p{font-size:12px;line-height:1.55;color:var(--ink-2);margin:0}
+.int-chip{display:inline-flex;align-items:center;gap:5px;margin:2px 4px 2px 0;padding:2px 7px;border-radius:99px;border:1px solid color-mix(in srgb,#6366f1 18%,var(--line));background:color-mix(in srgb,#2563eb 6%,#fff);font-family:var(--mono);font-size:10.5px;color:var(--brand-dark)}
+.int-kv{display:grid;grid-template-columns:170px 1fr;gap:6px 12px;font-size:12.5px}
+.int-kv dt{font-weight:750;color:var(--navy)}
+.int-kv dd{margin:0;color:var(--ink-2)}
+@media(max-width:820px){.int-hero{grid-template-columns:1fr}.int-steps{grid-template-columns:1fr 1fr}}
+@media(max-width:520px){.int-steps{grid-template-columns:1fr}.int-kv{grid-template-columns:1fr}.int-kv dd{margin-bottom:6px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@graph": [{"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}, {"@type": "TechArticle", "headline": "Ionity-Neuro-Technology INT + ai.ionity folder system + roadmap.ionity", "description": "Plain-language explanation of Ionity-Neuro-Technology INT (formerly Neumathway): deterministic neuro-symbolic routing, GAT-lite graph attention, POPIA/WIPO guardrails, ai.ionity folder memory, top-level roadmap.ionity and MCP tools.", "author": {"@type": "Organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za"}, "publisher": {"@type": "Organization", "@id": "https://www.ionity.co.za/#organization", "name": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": "ai@ionity.today", "telephone": "+27646999877", "address": {"@type": "PostalAddress", "addressLocality": "Centurion", "addressRegion": "Gauteng", "addressCountry": "ZA"}, "sameAs": ["https://www.ionity.co.za", "https://github.com/AntwerpDesignsIonity", "https://github.com/AntwerpDesignsIonity/ionity-fusion", "https://github.com/Ionity-Global", "https://www.linkedin.com/in/ionity", "https://www.youtube.com/@Ionityglobal", "https://stackoverflow.com/users/30675785/johan-wilhelm-van-antwerp", "https://orcid.org/0009-0005-7181-0347"]}}, {"@type": "HowTo", "name": "Remember a roadmap with ai.ionity and recall it from any AI", "step": [{"@type": "HowToStep", "text": "Run fusion roadmap --workspace . to create the top-level roadmap.ionity file."}, {"@type": "HowToStep", "text": "Add items with fusion roadmap --add or edit roadmap.ionity directly."}, {"@type": "HowToStep", "text": "Run fusion roadmap --push or call the roadmap_push MCP tool with the workspace_key."}, {"@type": "HowToStep", "text": "From any AI system, call roadmap_recall over https://ai.ionity.co.za/api/roadmap/mcp or GET /api/roadmap/recall?key=..."}]}, {"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "What is Ionity-Neuro-Technology INT in one sentence?", "acceptedAnswer": {"@type": "Answer", "text": "INT is Ionity's own deterministic neuro-symbolic layer that sits between any AI and the work: it reads intent with symbolic rules, ranks your context with a tiny graph-attention step, applies POPIA/GDPR/WIPO guardrails and returns a structured plan - without calling another model."}}, {"@type": "Question", "name": "Is Ionity-Neuro-Technology INT a new AI model?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is not an LLM and does not generate prose. INT is a deterministic reasoning and memory layer (formerly called Neumathway). The AI model plans or answers; INT decides which route, which context nodes, which guardrails and which memory apply."}}, {"@type": "Question", "name": "Does INT work with more than AEDi?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. INT works with the AEDi Framework inside Ionity Fusion and with any AI system: call the HTTP endpoints (plan/health) or connect any MCP client to https://ai.ionity.co.za/api/roadmap/mcp and use int_plan, int_health and the roadmap_* tools."}}, {"@type": "Question", "name": "What is the ai.ionity folder system?", "acceptedAnswer": {"@type": "Answer", "text": "ai.ionity is our folder memory system. Each folder carries an append-only, hash-chained .ionity.ai memory note, and each workspace carries a visible top-level roadmap.ionity file. The human folders stay exactly as you organised them."}}, {"@type": "Question", "name": "What is roadmap.ionity?", "acceptedAnswer": {"@type": "Answer", "text": "roadmap.ionity is a JSON roadmap file that stays at the top level of a workspace (never nested inside .Ionity Fusion/AEDi). It contains a random workspace_key and roadmap items (phase, status, notes, tags). Fusion creates it automatically on first use, AI reads it as context, and it can be pushed to server-side memory for recall by any AI system."}}, {"@type": "Question", "name": "Where is the server-side roadmap stored?", "acceptedAnswer": {"@type": "Answer", "text": "When pushed (fusion roadmap --push, the app's roadmap_push command or the roadmap_push MCP tool), the roadmap is stored in a Cloudflare KV namespace on the ai.ionity.co.za Worker. Recall with GET /api/roadmap/recall?key=<workspace_key> or the roadmap_recall MCP tool. The workspace_key acts as the capability to read/write that roadmap; only the folder name - never the full local path - is sent."}}, {"@type": "Question", "name": "Which Ionity tooling is added automatically?", "acceptedAnswer": {"@type": "Answer", "text": "On first unlock Fusion seeds Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect. Scope and TaxPilot are installed and enabled but stay paused until you paste their signed-in Firebase ID token or Ionity mpk_ API key in the connector's Authorization header field, because those endpoints reject anonymous requests."}}, {"@type": "Question", "name": "Does pushing a roadmap send my files or prompts?", "acceptedAnswer": {"@type": "Answer", "text": "No. Only the roadmap JSON items, workspace display name and workspace_key are sent to ai.ionity.co.za. Files, prompts, chats and the full local folder path are never included."}}]}]}</script>
+</head>
+<body>
+<header class="site">
+  <div class="wrap nav">
+    <a class="brand" href="/" aria-label="Ionity Fusion home"><img src="assets/ionity-wordmark.png" alt="Ionity" /><img src="assets/ionity-fusion-word.png" alt="Fusion" /></a>
+    <nav class="links" aria-label="Product pages">
+      <a href="/">Home</a><a href="/download">Download</a><a href="/pricing">Pricing</a><a href="/agent-manager">Agents & IDE</a><a href="/compare">Compare</a><a href="/faq">FAQ</a><a href="/trust">Trust</a><a href="/cli">CLI & SDK</a><a href="/neuro-technology" class="active">Neuro-Tech</a><a href="/changelog">Changelog</a>
+      <a class="btn btn-primary" href="/pricing">Get Fusion</a>
+    </nav>
+  </div>
+</header>
+<main><div class="wrap">
+<div class="kicker">Ionity-Neuro-Technology INT &middot; formerly Neumathway &middot; by Ionity Global</div>
+<h1>Ionity-Neuro-Technology INT: the deterministic brain between your AI and your folders</h1>
+<p class="lead">INT (short for <b>Ionity-Neuro-Technology INT</b>) is the part of Ionity Fusion we built ourselves. It is not another chatbot or another LLM. It is a small, deterministic <b>neuro-symbolic layer</b> that works with the <b>AEDi Framework</b> and with <b>any AI system</b>: it reads what you want, decides the route, ranks the right memory, applies POPIA/GDPR and WIPO guardrails, redacts personal data in previews, and keeps your <b>ai.ionity</b> folder system and top-level <b>roadmap.ionity</b> in sync - with zero model calls and about one millisecond of latency.</p>
+<div class="int-hero">
+  <div class="int-card">
+    <h3>Explain it like I am new: the office manager analogy</h3>
+    <p class="note" style="margin-bottom:8px">Imagine your AI is a brilliant worker who is fast at writing and coding but does not know your office. <b>INT is the office manager.</b> Before the worker starts, the manager reads the request, opens the right drawers, checks the safety rules and hands back a checklist. After the work, the manager writes the plan and roadmap into the office notebook so every worker - today or next month - remembers.</p>
+    <dl class="int-kv">
+      <dt>Not a model</dt><dd>No neural network training, no API key, no hallucination. Same input -> same output, every time.</dd>
+      <dt>Runs everywhere</dt><dd>Cloudflare Worker at ai.ionity.co.za, the Fusion desktop app, the CLI, the VM worker and any MCP client.</dd>
+      <dt>Works with any AI</dt><dd>OpenCode, local Ollama/LM Studio models, cloud models or another agent framework can call INT over HTTP or MCP.</dd>
+      <dt>Owned by Ionity</dt><dd>Built in-house by Ionity Global (Pty) Ltd. The former name <b>Neumathway</b> remains as a backward-compatible URL alias.</dd>
+    </dl>
+  </div>
+  <div class="int-card">
+    <h3>How a request flows through INT</h3>
+    <div class="int-diagram">
+      <div class="int-node"><span class="int-dot"></span><div><b>1. You / any AI system</b><small>"Build a RAG search over my folder, zip the docs and check this binary."</small></div></div>
+      <div class="int-arrow">&darr;</div>
+      <div class="int-node"><span class="int-dot"></span><div><b>2. Ionity-Neuro-Technology INT</b><small>Symbolic intent router + GAT-lite graph attention + POPIA/WIPO guardrails + de-identification.</small></div></div>
+      <div class="int-arrow">&darr;</div>
+      <div class="int-node"><span class="int-dot"></span><div><b>3. AEDi Framework / your AI</b><small>Receives a structured route (for example retrieve vectors -> rank hybrid -> create archive -> scope analyze) and does the work.</small></div></div>
+      <div class="int-arrow">&darr;</div>
+      <div class="int-node"><span class="int-dot"></span><div><b>4. ai.ionity memory</b><small>.ionity.ai folder memory + top-level roadmap.ionity + server-side roadmap memory for recall by any AI.</small></div></div>
+    </div>
+  </div>
+</div>
+<h2>What INT actually does - four jobs</h2>
+<div class="int-steps">
+  <div class="int-step"><div class="n">1</div><b>Reads intent symbolically</b><p>Rules map your request to tags and a route. "Zip the docs" becomes <span class="int-chip">create_archive</span>; "inspect this PE file" becomes <span class="int-chip">scope_analyze</span>. No guessing, no model call.</p></div>
+  <div class="int-step"><div class="n">2</div><b>Ranks context (GAT-lite)</b><p>A tiny graph-attention step scores the nodes you supply (files, memories, tools). Each node gets 78% of its own keyword score plus 22% of its neighbours' average, so related context rises with it.</p></div>
+  <div class="int-step"><div class="n">3</div><b>Applies guardrails + redaction</b><p>POPIA/GDPR de-identification previews replace emails, tokens and phone numbers with <span class="int-chip">[EMAIL_REDACTED]</span>, <span class="int-chip">[TOKEN_REDACTED]</span> and <span class="int-chip">[PHONE_REDACTED]</span>. WIPO, consent and AEDi identity-lock rules travel with every plan.</p></div>
+  <div class="int-step"><div class="n">4</div><b>Remembers and routes</b><p>INT exposes <span class="int-chip">int_plan</span>, <span class="int-chip">int_health</span> and the <span class="int-chip">roadmap_*</span> tools over MCP so any AI can plan, recall and push your roadmap.</p></div>
+</div>
+<div class="table-scroll"><table><thead><tr><th>If you ask about...</th><th>INT route it recommends</th><th>What that means</th></tr></thead><tbody>
+<tr><td>Download, zip, archive, package</td><td><code>resolve_target &rarr; fetch_assets &rarr; verify_integrity &rarr; create_archive &rarr; verify_on_disk</code></td><td>Find the files, build the archive, verify the bytes on disk.</td></tr>
+<tr><td>Scope, malware, forensic, binary, firmware</td><td><code>dropzone_inspect &rarr; scope_analyze &rarr; classify_findings &rarr; quarantine_deep</code></td><td>Route safely through Dropzone/Scope and classify findings.</td></tr>
+<tr><td>RAG, memory, folder, roadmap, search</td><td><code>retrieve_vectors &rarr; rank_hybrid &rarr; attach_citations &rarr; update_memory</code></td><td>Use local folder memory, cite sources and update recall.</td></tr>
+<tr><td>Code, bug, build, test</td><td><code>inspect_workspace &rarr; plan_change &rarr; apply_edit &rarr; run_tests &rarr; summarize_diff</code></td><td>Inspect first, change second, verify before claiming success.</td></tr>
+<tr><td>Cloud, deploy, MCP, connectors, design, reminders</td><td>Cloud / MCP / design / task route families</td><td>Bring in the right tool family and guardrails.</td></tr>
+</tbody></table></div>
+<h2>One engine, every system: where INT runs today</h2>
+<div class="table-scroll"><table><thead><tr><th>System</th><th>How it reaches INT</th><th>What you get</th></tr></thead><tbody>
+<tr><td><b>Cloud (any AI, any language)</b></td><td><code>GET https://ai.ionity.co.za/api/neuro-technology/health</code><br/><code>POST https://ai.ionity.co.za/api/neuro-technology/plan</code></td><td>Canonical INT HTTP API. Legacy aliases <code>/api/neumathway/health</code> and <code>/api/neumathway/plan</code> keep old clients working.</td></tr>
+<tr><td><b>MCP (any AI system)</b></td><td><code>https://ai.ionity.co.za/api/roadmap/mcp</code> and <code>/api/neuro-technology/mcp</code></td><td>Tools: <code>int_plan</code>, <code>int_health</code>, <code>roadmap_recall</code>, <code>roadmap_push</code>, <code>roadmap_append</code>. Works in Claude, OpenCode, Cursor, VS Code or any MCP client.</td></tr>
+<tr><td><b>Fusion desktop app</b></td><td>Bootstrap seeds Ionity tooling and ensures top-level <code>roadmap.ionity</code>; Main AI/AEDi/Agent prompts include the open roadmap items; Chat and CLI can call INT.</td><td>Fusion remembers what matters without you copying context between chats.</td></tr>
+<tr><td><b>Fusion CLI + local server</b></td><td><code>fusion int "..."</code>, <code>fusion plan "..." --remote</code>, <code>fusion roadmap</code>, <code>POST /v1/int/plan</code>, <code>/v1/roadmap</code></td><td>Same INT routes, roadmap file creation and push/recall from terminals and CI.</td></tr>
+<tr><td><b>VM agent worker</b></td><td><code>node tools/neuro-technology-worker.mjs --port 8790</code></td><td>Self-hosted INT HTTP worker behind Cloudflare Tunnel for private networks.</td></tr>
+</tbody></table></div>
+<h2>Try INT in 30 seconds</h2>
+<pre><code># 1. Ask INT for a plan over HTTP (no API key, no model call)
+curl -s https://ai.ionity.co.za/api/neuro-technology/health
+curl -s -X POST https://ai.ionity.co.za/api/neuro-technology/plan \
+  -H "content-type: application/json" \
+  -d '{"query":"build a RAG over my folder and zip the docs","nodes":[{"id":"n1","label":"RAG folder memory"},{"id":"n2","label":"zip archive"}],"relations":[{"from":"n1","to":"n2"}]}'
+
+# 2. Same thing from the CLI
+fusion int "build a RAG over my folder and zip the docs"
+fusion int "build a RAG over my folder and zip the docs" --remote --json
+
+# 3. MCP tool call (any MCP client; shown as JSON-RPC)
+POST https://ai.ionity.co.za/api/roadmap/mcp
+{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"int_plan","arguments":{"query":"zip my docs"}}}</code></pre>
+<h2>ai.ionity: our folder system + top-level roadmap.ionity</h2>
+<p class="lead">The folder system is branded <b>ai.ionity</b> and was built by Ionity Global. It has two visible pieces - and both stay with your files.</p>
+<div class="grid-3">
+  <div class="card"><h3 style="margin-top:0">.ionity.ai - folder memory</h3><p class="note">An append-only, SHA-256 hash-chained note inside each folder. Every edit, decision and chat event is linked to the previous hash, so tampering is detectable. It is the audit trail and recall source for AEDi.</p></div>
+  <div class="card"><h3 style="margin-top:0">roadmap.ionity - top level</h3><p class="note">A JSON roadmap at the <b>workspace root</b> - never hidden in <code>.Ionity Fusion/AEDi</code>. It holds phases (now / next / later / done), status, notes, tags and a random <code>workspace_key</code> used only for server recall. Fusion creates it automatically; edit it, ask AEDi, or use the CLI/MCP.</p></div>
+  <div class="card"><h3 style="margin-top:0">Server memory - recall anywhere</h3><p class="note">Push the roadmap to <code>ai.ionity.co.za</code> (Cloudflare KV). Any AI system can recall it via <code>GET /api/roadmap/recall?key=...</code> or the <code>roadmap_recall</code> MCP tool. Only roadmap items, the folder display name and the key are sent - never file contents, prompts or the full local path.</p></div>
+</div>
+<pre><code># Create / read the top-level roadmap.ionity
+fusion roadmap --workspace .
+
+# Add an item (phases: now | next | later | done; status: planned | in_progress | done | blocked | parked)
+fusion roadmap --workspace . --add "Connect Scope" --phase now --status in_progress --notes "Paste Scope Bearer token in the connector"
+
+# Remember it server-side, then recall/merge from anywhere
+fusion roadmap --workspace . --push
+fusion roadmap --workspace . --recall</code></pre>
+<div class="card"><h3 style="margin-top:0">MCP tools for the ai.ionity roadmap</h3><p class="note" style="margin-bottom:6px">Add <code>https://ai.ionity.co.za/api/roadmap/mcp</code> as a remote MCP server (Fusion does this automatically as the <b>ai.ionity Roadmap + INT (MCP)</b> connector). The <code>workspace_key</code> in your roadmap.ionity file is the capability key for recall and push.</p><div><span class="int-chip">int_plan</span><span class="int-chip">int_health</span><span class="int-chip">roadmap_recall</span><span class="int-chip">roadmap_push</span><span class="int-chip">roadmap_append</span></div></div>
+<h2>Ionity subdomain tooling: auto-added, not hidden</h2>
+<p class="note">On first unlock Fusion seeds these Ionity connectors automatically (one-time; remove any you do not want). Zero-auth endpoints auto-connect on launch. Auth-gated endpoints are installed and enabled, then wait for your signed-in Bearer token.</p>
+<div class="table-scroll"><table><thead><tr><th>Connector</th><th>Endpoint</th><th>Default behaviour</th></tr></thead><tbody>
+<tr><td>Ionity Index</td><td><code>https://index.ionity.co.za/mcp</code></td><td>Auto-connects (zero-auth, read-only).</td></tr>
+<tr><td>SEOPilot</td><td><code>https://mcp.ionity.co.za/seo/mcp</code></td><td>Auto-connects; works for audits/tags/sitemaps.</td></tr>
+<tr><td>PDFPilot</td><td><code>https://mcp.ionity.co.za/pdfpilot/mcp</code></td><td>Auto-connects (info/audit work without token; token unlocks more).</td></tr>
+<tr><td>Ionity Scraper</td><td><code>https://mcp.ionity.co.za/scraper/mcp</code></td><td>Auto-connects.</td></tr>
+<tr><td>Sky AIOS</td><td><code>https://mcp.ionity.co.za/sky/mcp</code></td><td>Auto-connects when the Sky origin is reachable.</td></tr>
+<tr><td>IONITY NFT</td><td><code>https://mcp.ionity.co.za/nft/mcp</code></td><td>Auto-connects when the NFT origin is reachable.</td></tr>
+<tr><td>Scope</td><td><code>https://scope.ionity.co.za/mcp</code></td><td>Installed + enabled; needs a signed-in Scope/Firebase ID token or Ionity <code>mpk_</code> API key in the Authorization header field, then press Connect.</td></tr>
+<tr><td>TaxPilot</td><td><code>https://mcp.ionity.co.za/taxpilot/mcp</code></td><td>Installed + enabled; same Bearer-token requirement as Scope.</td></tr>
+<tr><td>ai.ionity Roadmap + INT</td><td><code>https://ai.ionity.co.za/api/roadmap/mcp</code></td><td>Auto-connects (zero-auth; capability key protects roadmap writes/recall).</td></tr>
+</tbody></table></div>
+<h2>Questions, answered plainly</h2>
+<details><summary>What is Ionity-Neuro-Technology INT in one sentence?</summary><p>INT is Ionity's own deterministic neuro-symbolic layer that sits between any AI and the work: it reads intent with symbolic rules, ranks your context with a tiny graph-attention step, applies POPIA/GDPR/WIPO guardrails and returns a structured plan - without calling another model.</p></details><details><summary>Is Ionity-Neuro-Technology INT a new AI model?</summary><p>No. It is not an LLM and does not generate prose. INT is a deterministic reasoning and memory layer (formerly called Neumathway). The AI model plans or answers; INT decides which route, which context nodes, which guardrails and which memory apply.</p></details><details><summary>Does INT work with more than AEDi?</summary><p>Yes. INT works with the AEDi Framework inside Ionity Fusion and with any AI system: call the HTTP endpoints (plan/health) or connect any MCP client to https://ai.ionity.co.za/api/roadmap/mcp and use int_plan, int_health and the roadmap_* tools.</p></details><details><summary>What is the ai.ionity folder system?</summary><p>ai.ionity is our folder memory system. Each folder carries an append-only, hash-chained .ionity.ai memory note, and each workspace carries a visible top-level roadmap.ionity file. The human folders stay exactly as you organised them.</p></details><details><summary>What is roadmap.ionity?</summary><p>roadmap.ionity is a JSON roadmap file that stays at the top level of a workspace (never nested inside .Ionity Fusion/AEDi). It contains a random workspace_key and roadmap items (phase, status, notes, tags). Fusion creates it automatically on first use, AI reads it as context, and it can be pushed to server-side memory for recall by any AI system.</p></details><details><summary>Where is the server-side roadmap stored?</summary><p>When pushed (fusion roadmap --push, the app's roadmap_push command or the roadmap_push MCP tool), the roadmap is stored in a Cloudflare KV namespace on the ai.ionity.co.za Worker. Recall with GET /api/roadmap/recall?key=<workspace_key> or the roadmap_recall MCP tool. The workspace_key acts as the capability to read/write that roadmap; only the folder name - never the full local path - is sent.</p></details><details><summary>Which Ionity tooling is added automatically?</summary><p>On first unlock Fusion seeds Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and the ai.ionity Roadmap + INT MCP. Zero-auth endpoints auto-connect. Scope and TaxPilot are installed and enabled but stay paused until you paste their signed-in Firebase ID token or Ionity mpk_ API key in the connector's Authorization header field, because those endpoints reject anonymous requests.</p></details><details><summary>Does pushing a roadmap send my files or prompts?</summary><p>No. Only the roadmap JSON items, workspace display name and workspace_key are sent to ai.ionity.co.za. Files, prompts, chats and the full local folder path are never included.</p></details>
+<div class="card"><a class="btn btn-primary" href="/cli">CLI &amp; SDK reference</a> <a class="btn btn-ghost" href="/agent-manager">Agents &amp; IDE parity</a> <a class="btn btn-ghost" href="/local-memory">ai.ionity folder memory</a> <a class="btn btn-ghost" href="/trust">Trust centre</a></div></div></main>
+<footer><div class="wrap foot">
+  <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
+  <span><a href="/">Home</a> · <a href="mailto:ai@ionity.today">ai@ionity.today</a> · <a href="tel:+27646999877">+27 646 999 877</a> · <a href="/download">Download</a> &middot; <a href="/cli">CLI &amp; SDK</a> · <a href="/trust">Trust</a></span>
+</div></footer>
+</body>
+</html>

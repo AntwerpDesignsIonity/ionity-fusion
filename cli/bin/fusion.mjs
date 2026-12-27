@@ -7,13 +7,17 @@ import { CLI_VERSION, findEngine, runPrompt } from "../lib/engine.mjs";
 import { getPlan } from "../lib/planner.mjs";
 import { startServer } from "../lib/server.mjs";
 import { verifyWithCdp } from "../lib/cdp.mjs";
+import { addRoadmapItem, ensureRoadmap, FOLDER_BRAND, pushRoadmap, readRoadmap, recallRoadmap, ROADMAP_FILE, roadmapPath } from "../lib/roadmap.mjs";
 
 const HELP = `Ionity Fusion CLI v${CLI_VERSION} - governed, local-first agentic development
+Ionity-Neuro-Technology INT + ai.ionity folder system
 
 USAGE
   fusion run "<prompt>" [options]          Headless governed run on the OpenCode engine
   fusion --mini ["<prompt>"]               Compact output (pipes, scripts, quick checks)
-  fusion plan "<intent>" [--remote]        Deterministic Neumathway route + GAT-lite graph attention
+  fusion plan "<intent>" [--remote]        Ionity-Neuro-Technology INT plan (route + GAT-lite graph attention)
+  fusion int "<intent>" [--remote]         Alias for fusion plan (INT branding)
+  fusion roadmap [--add <title>] [--push|--recall]  Top-level roadmap.ionity + ai.ionity server memory (MCP)
   fusion serve [--port 8791]               Local HTTP + NDJSON streaming + WebSocket API
   fusion verify --url <url> [options]      CDP browser-agent verify loop with proof screenshot
 
@@ -27,7 +31,7 @@ RUN OPTIONS
       --json                Machine-readable JSON result
       --mini                Compact one-paragraph answer
 
-PLAN OPTIONS
+INT PLAN OPTIONS (fusion plan / fusion int)
       --remote              Call https://ai.ionity.co.za/api/neumathway/plan instead of local engine
       --nodes <json>        JSON array of graph nodes (or @file.json)
       --relations <json>    JSON array of relations (or @file.json)
@@ -59,12 +63,23 @@ EXAMPLES
   fusion --mini "Summarise this repository"
   fusion plan "build RAG over this folder and zip the docs"
   fusion serve --port 8791
+  fusion roadmap --push --workspace .
   fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json
 
-Docs: https://ai.ionity.co.za/cli.html   MIT core (c) Ionity Global (Pty) Ltd
+ROADMAP OPTIONS (ai.ionity folder system)
+  --add <title>         Add/update an item in the top-level roadmap.ionity
+  --status <s>          planned | in_progress | done | blocked | parked
+  --phase <p>           now | next | later | done
+  --notes <text>        Item notes
+  --push                Push roadmap.ionity to server-side ai.ionity memory + MCP
+  --recall              Recall/merge the server-side roadmap into the local top-level file
+  --key <workspace_key> Capability key (defaults to the key in roadmap.ionity)
+  --api-base <url>      Override https://ai.ionity.co.za
+
+Docs: https://ai.ionity.co.za/cli.html and /neuro-technology   MIT core (c) Ionity Global (Pty) Ltd
 `;
 
-const KNOWN_COMMANDS = new Set(["run", "serve", "plan", "verify", "help", "version", "mini"]);
+const KNOWN_COMMANDS = new Set(["run", "serve", "plan", "int", "roadmap", "verify", "help", "version", "mini"]);
 
 function parseArgs(argv) {
   const flags = { _: [], expectText: [], expectNotText: [], expectSelector: [] };
@@ -82,7 +97,7 @@ function parseArgs(argv) {
     const eq = raw.indexOf("=");
     const key = (eq === -1 ? raw.slice(2) : raw.slice(2, eq)).toLowerCase();
     let value = eq === -1 ? undefined : raw.slice(eq + 1);
-    const boolKeys = new Set(["json", "mini", "help", "version", "remote", "local", "strict", "auto", "allow-errors", "no-color"]);
+    const boolKeys = new Set(["json", "mini", "help", "version", "remote", "local", "strict", "auto", "allow-errors", "no-color", "push", "recall"]);
     if (boolKeys.has(key)) {
       if (value === undefined) flags[key] = true;
       else flags[key] = !/^(0|false|no)$/i.test(value);
@@ -178,7 +193,7 @@ async function miniRepl(flags) {
 
 async function cmdPlan(positionals, flags) {
   const query = positionals.join(" ").trim() || (await readStdin());
-  if (!query) throw new Error("A plan query is required. Try: fusion plan \"build RAG over this folder\"");
+  if (!query) throw new Error("A plan query is required. Try: fusion int \"build RAG over this folder\"");
   const nodes = readJsonArg(flags.nodes, "nodes") || [];
   const relations = readJsonArg(flags.relations, "relations") || [];
   const plan = await getPlan({ query, nodes, relations }, { remote: Boolean(flags.remote) });
@@ -204,6 +219,46 @@ async function cmdServe(flags) {
     process.once("SIGTERM", stop);
   });
   return undefined;
+}
+
+async function cmdRoadmap(positionals, flags) {
+  const ws = path.resolve(flags.workspace || process.cwd());
+  const apiBase = flags["api-base"];
+  if (flags.push) {
+    const res = await pushRoadmap(ws, { apiBase, key: flags.key });
+    return printJson(res);
+  }
+  if (flags.recall) {
+    const doc = readRoadmap(ws);
+    const key = flags.key || (doc && doc.workspace_key);
+    if (!key) throw new Error("No local roadmap.ionity with a workspace_key found. Push once or pass --key <workspace_key>.");
+    const res = await recallRoadmap(ws, { apiBase, key });
+    return printJson(res);
+  }
+  let doc = ensureRoadmap(ws);
+  const additions = [];
+  if (flags.add) additions.push(String(flags.add));
+  if (positionals.length) additions.push(positionals.join(" "));
+  for (const title of additions) {
+    let tags = [];
+    if (flags.tags) { try { tags = JSON.parse(String(flags.tags).startsWith("@") ? fs.readFileSync(String(flags.tags).slice(1), "utf8") : String(flags.tags)); } catch { tags = String(flags.tags).split(",").map((t) => t.trim()).filter(Boolean); } }
+    doc = addRoadmapItem(ws, title, { status: flags.status, phase: flags.phase, notes: flags.notes || "", tags });
+  }
+  const result = {
+    ok: true,
+    brand: FOLDER_BRAND,
+    folder_system: "ai.ionity folder system (top-level roadmap.ionity + append-only .ionity.ai memory)",
+    file: ROADMAP_FILE,
+    path: roadmapPath(ws),
+    workspace_key: doc.workspace_key,
+    name: doc.name,
+    updated_at: doc.updated_at,
+    server_synced_at: doc.server_synced_at || null,
+    item_count: doc.items.length,
+    items: doc.items,
+    next: { push: `fusion roadmap push --workspace "${ws}"`, mcp: "https://ai.ionity.co.za/api/roadmap/mcp", recall: `https://ai.ionity.co.za/api/roadmap/recall?key=${doc.workspace_key}` },
+  };
+  return printJson(result);
 }
 
 async function cmdVerify(flags) {
@@ -264,7 +319,8 @@ async function main() {
   if (command === "version") { process.stdout.write(`${CLI_VERSION}\n`); return; }
   if (command === "run") return cmdRun(positionals, flags);
   if (command === "mini") return cmdRun(positionals, flags, { mini: true });
-  if (command === "plan") return cmdPlan(positionals, flags);
+  if (command === "plan" || command === "int") return cmdPlan(positionals, flags);
+  if (command === "roadmap") return cmdRoadmap(positionals, flags);
   if (command === "serve") return cmdServe(flags);
   if (command === "verify") return cmdVerify(flags);
   throw new Error(`Unknown command '${command}'.`);

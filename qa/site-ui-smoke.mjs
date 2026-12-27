@@ -262,13 +262,13 @@ try {
 
   await ctx.close();
 
-  // Worker API unit check (deterministic Neumathway core, no network).
+  // Worker API unit check (deterministic Ionity-Neuro-Technology INT core, no network).
   try {
     const mod = await import(new URL("../cloudflare/worker/worker.mjs", import.meta.url));
     const res = mod.planNeuroSymbolic({ query: "Fix the code and run tests; email a@b.com", nodes: [{ id: "workspace", label: "code workspace" }, { id: "tests", label: "test runner" }], relations: [{ from: "workspace", to: "tests", kind: "verifies" }] });
-    check("worker", "Neumathway plan deterministic + de-identified", res.engine === "Neumathway/1" && res.deterministic === true && res.symbols.some((s) => s.id === "code_engineering") && !res.deidentified_preview.includes("a@b.com") && res.graph_attention.length === 2 && res.guardrails.length >= 4, JSON.stringify({ engine: res.engine, symbols: res.symbols.map((s) => s.id), preview: res.deidentified_preview }));
+    check("worker", "Ionity-Neuro-Technology INT plan deterministic + de-identified", res.engine === "Ionity-Neuro-Technology INT/1" && res.legacy_engine === "Neumathway/1" && res.deterministic === true && res.symbols.some((s) => s.id === "code_engineering") && !res.deidentified_preview.includes("a@b.com") && res.graph_attention.length === 2 && res.guardrails.length >= 4, JSON.stringify({ engine: res.engine, symbols: res.symbols.map((s) => s.id), preview: res.deidentified_preview }));
   } catch (e) {
-    check("worker", "Neumathway plan deterministic + de-identified", false, String(e));
+    check("worker", "Ionity-Neuro-Technology INT plan deterministic + de-identified", false, String(e));
   }
 } finally {
   await browser.close();
