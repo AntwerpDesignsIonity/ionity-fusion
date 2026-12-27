@@ -7315,3 +7315,43 @@ button.source-card:hover { transform: translateY(-1px); border-color: color-mix(
   .cm-meta-right { margin-left: 0; width: 100%; justify-content: flex-start; }
   .cm-meta { gap: 6px; }
 }
+
+/* ===== 27 Dec 2026: AETHER profile pictures, custom photo picker, title-bar profile menu ===== */
+.start-gate-avatar-img { object-fit: cover; padding: 0; background: #0b1b33; border: 1px solid rgba(255, 255, 255, 0.55); }
+.start-gate-avatar-picker {
+  display: flex; align-items: center; gap: 13px; width: min(520px, 100%); margin-top: 18px; padding: 10px 12px;
+  text-align: left; border-radius: 18px; border: 1px solid rgba(87, 70, 227, 0.2);
+  background: linear-gradient(135deg, rgba(87, 70, 227, 0.08), rgba(37, 99, 235, 0.05) 52%, rgba(0, 179, 156, 0.07));
+  box-shadow: 0 14px 32px -26px rgba(79, 70, 229, 0.55), inset 0 1px 0 #fff;
+}
+.start-gate-avatar-preview {
+  width: 70px; height: 70px; border-radius: 50%; object-fit: cover; flex: none; background: #0b1b33;
+  border: 2px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 12px 26px -12px rgba(79, 70, 229, 0.7), 0 0 0 3px rgba(99, 102, 241, 0.14);
+}
+.sg-avatar-copy { display: flex; flex-direction: column; min-width: 0; gap: 2px; }
+.sg-avatar-copy b { display: inline-flex; align-items: center; gap: 5px; font-size: 12.5px; font-weight: 700; color: #111827; }
+.sg-avatar-copy b svg { color: #4f46e5; }
+.sg-avatar-copy small { font-size: 10.8px; line-height: 1.42; color: #667085; }
+.sg-avatar-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.sg-avatar-actions .btn { height: 28px; padding: 0 10px; font-size: 11.5px; }
+.start-gate-avatar-picker + .start-gate-nameform { margin-top: 14px; }
+.profile-btn { width: 42px; padding: 0; display: grid; place-items: center; }
+.profile-btn-img {
+  width: 26px; height: 26px; border-radius: 50%; object-fit: cover; background: #0b1b33;
+  border: 1.5px solid color-mix(in srgb, #6366f1 38%, transparent);
+  box-shadow: 0 5px 12px -7px rgba(79, 70, 229, 0.65);
+  transition: transform 0.15s ease, box-shadow 0.18s ease;
+}
+.profile-btn:hover .profile-btn-img { transform: scale(1.08); box-shadow: 0 7px 14px -6px rgba(6, 182, 212, 0.6); }
+.profile-avatar-editor { display: flex; flex-direction: column; align-items: center; gap: 13px; text-align: center; }
+.profile-avatar-preview-wrap { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.profile-avatar-preview {
+  width: 132px; height: 132px; border-radius: 50%; object-fit: cover; background: #0b1b33;
+  border: 3px solid color-mix(in srgb, #ffffff 78%, transparent);
+  box-shadow: 0 22px 44px -20px rgba(79, 70, 229, 0.7), 0 0 0 4px rgba(99, 102, 241, 0.14);
+}
+.profile-avatar-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; }
+@media (max-width: 520px) {
+  .start-gate-avatar-picker { flex-direction: column; align-items: flex-start; }
+}

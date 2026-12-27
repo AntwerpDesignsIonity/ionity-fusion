@@ -229,8 +229,8 @@ def faq_ld(items):
 # 1) Download page — all binaries, hashes, signing status, install command
 # ---------------------------------------------------------------------------
 WINDOWS = [
-    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.1 MB", "2026-12-27", "17eba4847ec998befed934219a0c69088300e1f65ae03eca37e2f03c6d10a910", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
-    ("Windows Portable (x64)", "IonityFusion.exe", "22.9 MB", "2026-12-27", "c5eaa19cac861deb16fc6ef120a0f1fa3df10b4c3194ef7edd5680211ca18d62", "No installation · run from any folder", "Unsigned"),
+    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.1 MB", "2026-12-27", "81fb1ba0280eeb3bde9950c0e6f96c1f61ff3bbc54ef68b2e80f5b7c63579a75", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
+    ("Windows Portable (x64)", "IonityFusion.exe", "22.9 MB", "2026-12-27", "8614759ef832d2940e58431ed33ed69adc58d7bbccf44c90d493a181f92e0c78", "No installation · run from any folder", "Unsigned"),
 ]
 LINUX = [
     ("Linux AppImage (x64)", "Ionity.Fusion_1.0.0_amd64.AppImage", "193.6 MB", "2026-12-21", "3a3af53219a40f87dcf2f99e7ca052e51857b8340c2f116b0771d745d269b5e4", "Ubuntu 22.04 build · previous release", "Checksums published"),
@@ -568,6 +568,7 @@ changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>Wha
 <li><b>Chat sources &amp; context:</b> every AI reply shows a Sources &amp; context block (local files open Canvas, online sources pre-fill the in-chat browser, no-source replies are labelled); web tools become <code>[Wn]</code> citations and the prompt requires a References section. GFM tables render as scrollable sheets; user bubbles are transparent gradient glass with pointer-follow glare. AI turn metrics sit next to each reply's timestamp: elapsed time the AI took, estimated tokens and tool process count, with live counters while streaming.</li>
 <li><b>Version registry:</b> <code>versions.json</code>, <code>/api/versions</code>, per-domain changelogs in <code>changelogs/</code>, root <code>CHANGELOG.md</code>, version footer on every page and this domain table.</li>
 <li><b>Terraform:</b> real Cloudflare free-tier Terraform in <code>infra/terraform/</code> (KV/D1/R2, Worker custom domain, opt-in DNS records, outputs, tfvars example, validation workflow).</li>
+<li><b>AETHER profile pictures:</b> Ionity's local random AETHER avatar generator (seeded gradient/orbit/particle pictures, shuffleable) plus custom photo upload (resized square on this PC); picker on profile creation and in the title-bar profile menu.</li>
 <li><b>QoL:</b> CLI <code>fusion versions</code> and <code>fusion changelog</code>, <code>npm run test:versions</code> consistency check, <code>.editorconfig</code>, private mirror release <code>v1.0.0</code> with matching assets.</li>
 </ul></div>
 <div class="card"><h3 style="margin-top:0">2026-12-27 &middot; Ionity-Neuro-Technology INT, ai.ionity roadmap.ionity &amp; auto-added Ionity tooling</h3><ul>

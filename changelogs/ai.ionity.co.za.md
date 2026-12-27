@@ -8,6 +8,8 @@
 
 ## 1.0.0 — 2026-12-27
 
+- Profile pictures: Ionity AETHER random avatar generator (gradient/orbit/particle seeds) plus custom local photo upload, in profile creation and the title-bar profile menu.
+
 - Fusion 1.0.0 release stream (2026-12-27): INT API + roadmap MCP, auto Ionity tooling, guided UI/terms, notification bell, Windows toasts, auto-update from GitHub, sources & context, sheet tables; Cloudflare Worker Static Assets; `/api/versions` version registry.
 
 ## Earlier

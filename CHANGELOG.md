@@ -21,6 +21,7 @@ All notable changes to Ionity Fusion, the Ionity-Neuro-Technology INT layer, the
 - GFM tables render as scrollable sheet cards inside chat; in-chat browser, Canvas and Mindmap remain docked inside Chat.
 - StartGate lock and setup card follow the mouse; saved profiles use a dropdown; hub tabs have glare, running light and mouse-follow tilt.
 - Chat welcome wordmark fades in, fades out while typing and returns after 15 seconds idle; composer has a white light running around its border and pointer-follow glow; suggestions are transparent glass with a personalised "Ask AEDi about Ionity Fusion" prompt.
+- **AETHER profile pictures:** Ionity's local random **AETHER** generator creates a unique gradient/orbit/particle avatar for every profile (deterministic from the profile name, shuffle for a new seed); users can upload a custom photo (resized square to 256 px on this PC). Avatar picker appears on profile creation, saved profiles show their pictures, and the title-bar profile button reopens the editor in-app.
 - First-login Terms & Conditions gate per profile (`IF-AI-TERMS-2026.1`) covering AI limits, indemnity, liability, local/shared data, caches, relations, cookies, POPIA and GDPR/PDPR; full text in the legal pack as `ai-terms`.
 
 ### INT, ai.ionity & tooling

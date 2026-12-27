@@ -29,6 +29,7 @@ export function TitleBar({
   isDark,
   onToggleTheme,
   notifications,
+  profile,
 }: {
   context: string;
   onSettings?: () => void;
@@ -37,6 +38,7 @@ export function TitleBar({
   isDark?: boolean;
   onToggleTheme?: () => void;
   notifications?: ReactNode;
+  profile?: ReactNode;
 }) {
   const [maximized, setMaximized] = useState(false);
 
@@ -79,6 +81,7 @@ export function TitleBar({
         </button>
       ) : null}
       <div className="titlebar-controls">
+        {profile}
         {notifications}
         {onToggleTheme ? (
           <button type="button" className="win-btn" onClick={onToggleTheme} aria-label="Toggle theme" title={isDark ? "Switch to light theme" : "Switch to dark theme"}>

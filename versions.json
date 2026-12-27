@@ -24,6 +24,7 @@
   },
   "components": {
     "desktop": "1.0.0",
+    "aether_avatar": "1.0.0",
     "cli": "1.0.0",
     "sdk_python": "1.0.0",
     "sdk_typescript": "1.0.0",

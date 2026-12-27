@@ -37,6 +37,7 @@ and shown in the footer + changelog table on `https://ai.ionity.co.za/changelog.
 | Component | Version |
 | --- | --- |
 | Desktop app (Cargo / Tauri / root package) | `1.0.0` |
+| Ionity AETHER profile avatar generator | `1.0.0` |
 | CLI / Python SDK / TypeScript SDK / VS Code extension / Chrome extension | `1.0.0` |
 | Cloudflare Worker (`ionity-fusion-ai`) | `1.0.0` |
 | Ionity-Neuro-Technology INT engine | `INT/1` |

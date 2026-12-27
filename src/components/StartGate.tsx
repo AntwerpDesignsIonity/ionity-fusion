@@ -1,8 +1,19 @@
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
-import { Check, ChevronDown, ShieldCheck, Sparkles } from "lucide-react";
+import { Check, ChevronDown, ShieldCheck, Sparkles, Upload } from "lucide-react";
 import { api } from "../lib/api";
 import type { CloudStatus } from "../lib/types";
 import { cls } from "../lib/format";
+import {
+  avatarSrcForValue,
+  defaultAetherValue,
+  ensureProfileAvatar,
+  fileToAvatarDataUrl,
+  isCustomAvatar,
+  newAetherValue,
+  profileAvatarSrc,
+  readProfileAvatarValue,
+  saveProfileAvatarValue,
+} from "../lib/aether";
 
 function GoogleMark({ size = 18 }: { size?: number }) {
   return (
@@ -116,10 +127,6 @@ function saveLocalProfile(name: string): LocalProfile[] {
   return list.slice(0, 12);
 }
 
-function initials(name: string): string {
-  return name.trim().split(/\s+/).slice(0, 2).map((p) => p[0]?.toUpperCase() || "").join("") || "?";
-}
-
 /** First landing screen: asks for a name (local profiles are remembered), then a small setup step
  *  ("help me set up everything" or "skip"). Google sign-in remains available as a secondary option
  *  and remembers the profile via the signed-in Google/Firebase account. */
@@ -160,7 +167,11 @@ export function StartGate({
   const openTimer = useRef<number | null>(null);
   const gateRef = useRef<HTMLDivElement | null>(null);
   const profileMenuRef = useRef<HTMLDivElement | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [avatarDraft, setAvatarDraft] = useState<string | null>(null);
+  const [avatarTouched, setAvatarTouched] = useState(false);
+  const [avatarBusy, setAvatarBusy] = useState(false);
 
   // Mouse-follow 3D: the lock and the "Help me set up everything" card tilt with the pointer.
   useEffect(() => {
@@ -243,13 +254,49 @@ export function StartGate({
     } catch { /* ignore */ }
   };
 
-  const chooseName = (raw: string) => {
+  const shuffleAether = () => {
+    setAvatarDraft(newAetherValue(name || "Guest"));
+    setAvatarTouched(true);
+    setNameError("");
+  };
+
+  const uploadAvatar = async (file?: File) => {
+    if (!file) return;
+    setAvatarBusy(true);
+    try {
+      const dataUrl = await fileToAvatarDataUrl(file);
+      setAvatarDraft(dataUrl);
+      setAvatarTouched(true);
+      setNameError("");
+    } catch (err) {
+      setNameError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setAvatarBusy(false);
+      if (avatarInputRef.current) avatarInputRef.current.value = "";
+    }
+  };
+
+  const resetAvatar = () => {
+    const clean = (name || "Guest").trim() || "Guest";
+    setAvatarDraft(null);
+    setAvatarTouched(false);
+    saveProfileAvatarValue(clean, defaultAetherValue(clean));
+  };
+
+  const chooseName = (raw: string, applyDraft = true) => {
     const clean = raw.trim().slice(0, 60);
     if (!clean) {
       setNameError("Please enter your name first.");
       return;
     }
     const list = saveLocalProfile(clean);
+    if (applyDraft && avatarTouched && avatarDraft) {
+      saveProfileAvatarValue(clean, avatarDraft);
+    } else {
+      ensureProfileAvatar(clean);
+    }
+    setAvatarDraft(null);
+    setAvatarTouched(false);
     setProfiles(list);
     setName(clean);
     setProfileName(clean);
@@ -309,6 +356,7 @@ export function StartGate({
       const s = await api.googleSignIn();
       const label = (s.name || (s.email ? s.email.split("@")[0] : "") || "there").trim();
       const list = saveLocalProfile(label);
+      ensureProfileAvatar(label);
       setProfiles(list);
       setProfileName(label);
       setStatus(s);
@@ -429,6 +477,32 @@ export function StartGate({
             <h1 className="start-gate-headline">What&apos;s your <span>name?</span></h1>
             <p className="start-gate-subline">We&apos;ll keep a local profile on this PC so your workspace remembers you.</p>
 
+            {(() => {
+              const previewName = (name || profiles[0]?.name || "Guest").trim() || "Guest";
+              const previewValue = avatarTouched && avatarDraft ? avatarDraft : readProfileAvatarValue(previewName);
+              const previewSrc = avatarSrcForValue(previewValue, previewName);
+              const custom = isCustomAvatar(previewValue);
+              return (
+                <div className="start-gate-avatar-picker">
+                  <img className="start-gate-avatar-preview" src={previewSrc} alt="Profile picture preview" draggable={false} />
+                  <div className="sg-avatar-copy">
+                    <b><Sparkles size={12} /> {custom ? "Custom photo" : "AETHER by Ionity"}</b>
+                    <small>{custom ? "Your local photo · stored only on this PC" : "Generated on this PC from a local seed · shuffle for a new look"}</small>
+                    <div className="sg-avatar-actions">
+                      <button type="button" className="btn btn-soft btn-sm" onClick={shuffleAether} disabled={avatarBusy || opening} title="Generate a new random AETHER profile picture">
+                        <Sparkles size={13} /> Shuffle AETHER
+                      </button>
+                      <button type="button" className="btn btn-ghost btn-sm" onClick={() => avatarInputRef.current?.click()} disabled={avatarBusy || opening} title="Choose your own picture from this PC">
+                        {avatarBusy ? <span className="spinner" style={{ width: 12, height: 12, borderWidth: 1.5 }} /> : <Upload size={13} />} Upload photo
+                      </button>
+                      {avatarTouched ? <button type="button" className="start-gate-linkbtn" onClick={resetAvatar} disabled={avatarBusy}>Reset</button> : null}
+                      <input ref={avatarInputRef} type="file" accept="image/*" hidden onChange={(e) => void uploadAvatar(e.target.files?.[0])} />
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+
             <form className="start-gate-nameform" onSubmit={(e) => { e.preventDefault(); chooseName(name); }}>
               <input
                 className="start-gate-nameinput"
@@ -459,7 +533,14 @@ export function StartGate({
                     aria-expanded={profileOpen}
                     title="Choose a saved local profile"
                   >
-                    <span className="start-gate-avatar">{initials(name || profiles[0].name)}</span>
+                    <img
+                      className="start-gate-avatar start-gate-avatar-img"
+                      src={avatarTouched && avatarDraft
+                        ? avatarSrcForValue(avatarDraft, name || profiles[0].name)
+                        : profileAvatarSrc(name || profiles[0].name)}
+                      alt=""
+                      draggable={false}
+                    />
                     <span className="sg-profile-copy">
                       <b>{name || profiles[0].name}</b>
                       <small>{profiles.length} saved on this PC &middot; switch profile</small>
@@ -477,9 +558,9 @@ export function StartGate({
                             role="option"
                             aria-selected={active}
                             className={cls("sg-profile-option", active && "active")}
-                            onClick={() => { setProfileOpen(false); chooseName(p.name); }}
+                            onClick={() => { setProfileOpen(false); chooseName(p.name, false); }}
                           >
-                            <span className="start-gate-avatar">{initials(p.name)}</span>
+                            <img className="start-gate-avatar start-gate-avatar-img" src={profileAvatarSrc(p.name)} alt="" draggable={false} />
                             <span className="grow">
                               <b>{p.name}</b>
                               <small>Local profile &middot; opens workspace setup</small>
