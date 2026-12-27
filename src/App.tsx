@@ -607,6 +607,7 @@ export default function App() {
               setGate("done");
               navigate("settings");
             }}
+            onOpenLegal={openLegal}
           />
         ) : (
           <div className="start-gate checking">
@@ -622,6 +623,7 @@ export default function App() {
             </div>
           </div>
         )}
+        {legalDoc ? <LegalModal key={legalDoc} initialDoc={legalDoc} onClose={() => setLegalDoc(null)} /> : null}
       </div>
     );
   }

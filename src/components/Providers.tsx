@@ -29,6 +29,7 @@ import {
 import { api } from "../lib/api";
 import type { AiHubView, Bootstrap, Dashboard, DiscoveredSource, EnvScanResult, IndexDoc, IonityIndexStatus, LocalAiInfo, ProviderConnectionView, ScanResult } from "../lib/types";
 import { cls, formatDate, relativeTime, truncate } from "../lib/format";
+import { clearPointerGlare, trackPointerGlare } from "../lib/pointer";
 import { Connectors } from "./Connectors";
 import { CliProvidersPanel } from "./CliProviders";
 import { CopyButton, EmptyState, Modal, Spinner, Toggle, useToast } from "./ui";
@@ -69,7 +70,7 @@ export function ConnectionsHub({
         </div>
       </div>
       <div className="hub-topbar">
-        <div className="hub-tabs" data-guide="hub-tabs">
+        <div className="hub-tabs glare-tabs" data-guide="hub-tabs" onPointerMove={trackPointerGlare} onPointerLeave={clearPointerGlare}>
           <button type="button" className={tab === "providers" ? "active" : ""} onClick={() => setTab("providers")}><Cloud size={14} /> AI Providers</button>
           <button type="button" data-guide="mcp-tab" className={tab === "mcp" ? "active" : ""} onClick={() => setTab("mcp")}><Network size={14} /> MCP Tools{dashboard.mcp_total ? <span className="badge">{dashboard.mcp_online}/{dashboard.mcp_total}</span> : null}</button>
           <button type="button" className={tab === "cli" ? "active" : ""} onClick={() => setTab("cli")}><Terminal size={14} /> CLI Providers</button>

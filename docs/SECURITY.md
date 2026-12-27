@@ -128,6 +128,12 @@ Settings → Vault & privacy → **No-network mode** (default OFF, `settings.no_
 - **Auto-added Ionity connectors:** on first unlock (`ionity_tooling_seeded` one-time flag) Fusion installs Ionity Index, SEOPilot, PDFPilot, Scraper, Sky AIOS, IONITY NFT, Scope, TaxPilot and ai.ionity Roadmap + INT. Ionity Index, Roadmap/INT and the hub endpoints that accept anonymous initialization auto-connect. Scope (`https://scope.ionity.co.za/mcp`) and TaxPilot (`https://mcp.ionity.co.za/taxpilot/mcp`) return `401` to anonymous clients and require a signed-in Google/Firebase ID token or Ionity `mpk_` API key supplied as an Authorization header; those two stay installed and enabled but are not auto-connected. Tokens pasted into the header field are stored encrypted in the vault and passed to the local `mcp-remote` child process only.
 - **No-network mode:** MCP auto-connect is disabled when no-network mode is ON, so seeded remote connectors are not started. Local stdio connectors and local INT planning (`fusion plan`/`fusion int` default, local `fusion serve`) keep working.
 
+## First-login Terms & AI/privacy acceptance
+
+- Every local profile (name entry or Google sign-in) must accept the Terms & Conditions once per profile before entering Fusion (`fusion.terms.<profile>` in local storage stores `{version, acceptedAt}`; `IF-AI-TERMS-2026.1`). A new version prompts again. Full text: `src-tauri/resources/legal/AI-AND-PRIVACY-TERMS.md`, also listed in the in-app legal pack as `ai-terms`.
+- The accepted terms cover AI accuracy limits (outputs can be wrong, not professional advice), user responsibility and indemnity, limitation of liability, local/shared data, Fusion caches, relation graphs and browser cookies/session data; POPIA and GDPR/PDPR rights and the DPO contact `ai@ionity.today`. Third-party AI providers, MCP servers and websites remain governed by their own terms.
+- The personalised "Ask AEDi about Ionity Fusion" suggestion sends only local setup facts the app already holds and the user has consented to use (profile name, hostname/OS/locale/timezone, workspace counts, memory/chunk/chat counts, connector counts, provider route, no-network and location-consent flags, cookie-enabled boolean). Users can inspect and erase memories/data in Workspace → Memory & RAG and Vault & privacy.
+
 ## Threat model notes / residual risks
 
 - A malicious local process or user with your Windows account can read the decrypted vault while it

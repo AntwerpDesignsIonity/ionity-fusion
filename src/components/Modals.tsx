@@ -17,7 +17,7 @@ import { basename, cls, formatBytes, formatDate, renderMarkdown, truncate } from
 import { CopyButton, Modal, Spinner, useToast } from "./ui";
 
 function legalGroup(id: string): string {
-  if (["summary", "eula"].includes(id)) return "Fusion agreement";
+  if (["summary", "eula", "ai-terms"].includes(id)) return "Fusion agreement";
   if (["terms", "privacy"].includes(id)) return "www.ionity.co.za";
   if (id.startsWith("policy986")) return "Policy 986 AED";
   if (id.startsWith("licence900") || id.startsWith("ionity-eula")) return "Licence AED 900 & Ionity EULA";

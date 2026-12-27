@@ -6735,3 +6735,253 @@ summary.help-q::-webkit-details-marker { display: none; }
   .start-gate-lock, .start-gate-setup-btn { transform: none !important; }
   .floating-assist-ping, .guide-pointer, .guide-pointer-ring, .guide-spot { animation: none !important; }
 }
+
+/* ===== 27 Dec 2026: interactive glare tabs, fading chat hero, glass suggestions, running composer border, terms ===== */
+
+@property --tab-run { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+@property --composer-run { syntax: "<angle>"; initial-value: 0deg; inherits: false; }
+
+/* Connections + Settings tabs: moving glare, gradient border light and mouse-follow 3D view */
+.hub-tabs.glare-tabs {
+  position: relative;
+  isolation: isolate;
+  overflow: visible;
+  transform-style: preserve-3d;
+  will-change: transform;
+  border: 1px solid transparent;
+  background:
+    radial-gradient(190px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.24), rgba(99, 102, 241, 0.18) 36%, transparent 66%) padding-box,
+    linear-gradient(135deg, color-mix(in srgb, #2563eb 13%, var(--surface)) 0%, color-mix(in srgb, #7c3aed 10%, var(--surface)) 52%, color-mix(in srgb, #06b6d4 12%, var(--surface)) 100%) padding-box,
+    linear-gradient(120deg, rgba(99, 102, 241, 0.65), rgba(6, 182, 212, 0.55) 50%, rgba(124, 58, 237, 0.65)) border-box;
+  box-shadow: 0 12px 28px -18px rgba(79, 70, 229, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  transition: transform 0.16s ease-out, box-shadow 0.22s ease;
+}
+.hub-tabs.glare-tabs:hover {
+  transform: perspective(760px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-1px);
+  box-shadow: 0 20px 38px -18px rgba(79, 70, 229, 0.72), 0 0 0 1px rgba(255, 255, 255, 0.14) inset;
+}
+.hub-tabs.glare-tabs::before {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  z-index: 2;
+  border-radius: inherit;
+  padding: 1.5px;
+  pointer-events: none;
+  background: conic-gradient(from var(--tab-run), transparent 0deg, rgba(255, 255, 255, 0.95) 30deg, rgba(186, 230, 253, 0.85) 46deg, transparent 80deg, transparent 220deg, rgba(196, 181, 253, 0.7) 260deg, transparent 300deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  animation: tabBorderRun 5.2s linear infinite;
+  opacity: 0.8;
+}
+.hub-tabs.glare-tabs::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.3), rgba(99, 102, 241, 0.15) 42%, transparent 72%);
+  opacity: var(--glare, 0);
+  transition: opacity 0.18s ease;
+  mix-blend-mode: screen;
+}
+.hub-tabs.glare-tabs button {
+  position: relative;
+  z-index: 1;
+  transition: background 0.16s ease, color 0.16s ease, transform 0.16s ease, box-shadow 0.18s ease;
+}
+.hub-tabs.glare-tabs button:hover {
+  transform: translateY(-1px);
+  background: color-mix(in srgb, var(--brand, #2563eb) 10%, transparent);
+}
+.hub-tabs.glare-tabs button.active {
+  background: linear-gradient(135deg, color-mix(in srgb, #2563eb 27%, transparent) 0%, color-mix(in srgb, #7c3aed 21%, transparent) 55%, color-mix(in srgb, #06b6d4 19%, transparent) 100%) !important;
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.17), 0 8px 18px -12px rgba(79, 70, 229, 0.78);
+}
+@keyframes tabBorderRun { to { --tab-run: 360deg; } }
+
+/* Chat: hero fade lifecycle, tagline, pointer-follow view and richer gradients */
+.chat-main {
+  background:
+    radial-gradient(640px circle at var(--chat-gx, 50%) var(--chat-gy, 50%), rgba(99, 102, 241, 0.11), rgba(6, 182, 212, 0.055) 38%, transparent 70%),
+    var(--bg);
+}
+.chat-empty {
+  transition: opacity 0.52s cubic-bezier(0.2, 0.8, 0.2, 1), transform 0.52s cubic-bezier(0.2, 0.8, 0.2, 1), filter 0.42s ease;
+  animation: chatEmptyIn 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+.chat-empty.is-hidden {
+  opacity: 0;
+  transform: translateY(-10px) scale(0.975);
+  filter: blur(3px);
+  pointer-events: none;
+}
+@keyframes chatEmptyIn {
+  0% { opacity: 0; transform: translateY(14px) scale(0.965); filter: blur(6px); }
+  100% { opacity: 1; transform: translateY(0) scale(1); filter: blur(0); }
+}
+.chat-brand-lockup {
+  transition: transform 0.2s ease-out, filter 0.2s ease;
+  transform:
+    perspective(820px)
+    rotateX(calc(var(--chat-my, 0) * -5deg))
+    rotateY(calc(var(--chat-mx, 0) * 7deg))
+    translate3d(calc(var(--chat-mx, 0) * 9px), calc(var(--chat-my, 0) * 6px), 0);
+  will-change: transform;
+}
+.chat-brand-lockup img { filter: drop-shadow(0 10px 22px rgba(79, 70, 229, 0.3)); }
+.chat-empty-tagline {
+  max-width: 500px;
+  margin: 12px auto 0;
+  font-size: 12.8px;
+  font-weight: 560;
+  line-height: 1.55;
+  letter-spacing: 0.002em;
+  background: linear-gradient(100deg, var(--muted) 0%, #4f46e5 32%, #0891b2 62%, var(--muted) 100%);
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  animation: taglineShift 6.5s ease-in-out infinite;
+}
+@keyframes taglineShift { 0%, 100% { background-position: 0% center; } 50% { background-position: 100% center; } }
+.chat-empty .suggestion-grid {
+  transform: translate3d(calc(var(--chat-mx, 0) * 5px), calc(var(--chat-my, 0) * 4px), 0);
+  transition: transform 0.2s ease-out;
+}
+.composer-hint { justify-content: center; }
+
+/* Suggestion cards: transparent glass, richer gradient glow, featured "Ask AEDi about Ionity Fusion" */
+.suggestion {
+  background:
+    radial-gradient(160px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.16), transparent 62%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.07) 0%, color-mix(in srgb, var(--brand) 9%, transparent) 52%, rgba(6, 182, 212, 0.08) 100%) !important;
+  border-color: color-mix(in srgb, var(--brand) 32%, rgba(255, 255, 255, 0.18)) !important;
+  -webkit-backdrop-filter: blur(11px) saturate(145%);
+  backdrop-filter: blur(11px) saturate(145%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 12px 26px -22px rgba(2, 6, 23, 0.55);
+}
+.suggestion:hover, .suggestion:focus-visible {
+  background:
+    radial-gradient(190px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.24), transparent 64%),
+    linear-gradient(135deg, rgba(255, 255, 255, 0.14) 0%, color-mix(in srgb, var(--brand) 17%, transparent) 55%, rgba(34, 211, 238, 0.12) 100%) !important;
+  border-color: color-mix(in srgb, var(--brand) 58%, rgba(255, 255, 255, 0.3)) !important;
+}
+.suggestion-featured {
+  border-color: rgba(255, 255, 255, 0.3) !important;
+  background:
+    radial-gradient(190px circle at var(--mx, 50%) var(--my, 50%), rgba(255, 255, 255, 0.26), transparent 62%),
+    linear-gradient(110deg, color-mix(in srgb, #2563eb 24%, transparent) 0%, color-mix(in srgb, #7c3aed 20%, transparent) 48%, color-mix(in srgb, #06b6d4 20%, transparent) 100%) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 16px 34px -20px rgba(79, 70, 229, 0.72);
+  font-weight: 700;
+  color: color-mix(in srgb, var(--brand-strong, #4338ca) 55%, var(--ink));
+}
+[data-theme="dark"] .suggestion-featured { color: #eff6ff; }
+.suggestion-featured > svg { color: #a5b4fc; }
+[data-theme="dark"] .suggestion-featured > svg { color: #c7d2fe; }
+
+/* Composer: white light running around the border, pointer-follow glow and mouse-follow 3D view */
+.chat-composer-wrap .composer-box {
+  position: relative;
+  border: 1px solid color-mix(in srgb, #6366f1 36%, var(--line));
+  background:
+    radial-gradient(280px circle at var(--comp-mx, var(--chat-gx, 50%)) var(--comp-my, var(--chat-gy, 50%)), rgba(255, 255, 255, 0.2), rgba(99, 102, 241, 0.14) 36%, transparent 68%),
+    linear-gradient(135deg, color-mix(in srgb, #2563eb 7%, var(--surface)) 0%, var(--surface) 40%, color-mix(in srgb, #7c3aed 6%, var(--surface)) 70%, color-mix(in srgb, #06b6d4 7%, var(--surface)) 100%);
+  box-shadow: 0 18px 42px -28px rgba(37, 99, 235, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.1) inset;
+  transform:
+    perspective(1100px)
+    rotateX(calc(var(--chat-my, 0) * -2deg))
+    rotateY(calc(var(--chat-mx, 0) * 2.8deg))
+    translateY(calc(var(--chat-my, 0) * -2px));
+  transition: transform 0.16s ease-out, box-shadow 0.2s ease, border-color 0.2s ease;
+  will-change: transform;
+}
+.chat-composer-wrap .composer-box::before {
+  content: "";
+  position: absolute;
+  inset: -1.5px;
+  z-index: 4;
+  border-radius: inherit;
+  padding: 1.8px;
+  pointer-events: none;
+  background: conic-gradient(from var(--composer-run), transparent 0deg, rgba(255, 255, 255, 0.14) 28deg, rgba(255, 255, 255, 0.98) 56deg, rgba(186, 230, 253, 0.95) 72deg, rgba(255, 255, 255, 0.36) 92deg, transparent 128deg, transparent 360deg);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+  mask-composite: exclude;
+  opacity: 0.9;
+  animation: composerBorderRun 3.8s linear infinite;
+  filter: drop-shadow(0 0 5px rgba(255, 255, 255, 0.55));
+}
+@keyframes composerBorderRun { to { --composer-run: 360deg; } }
+.chat-composer-wrap .composer-box:focus-within {
+  border-color: rgba(255, 255, 255, 0.45);
+  background:
+    radial-gradient(320px circle at var(--comp-mx, var(--chat-gx, 50%)) var(--comp-my, var(--chat-gy, 50%)), rgba(255, 255, 255, 0.24), rgba(99, 102, 241, 0.16) 38%, transparent 70%),
+    linear-gradient(135deg, color-mix(in srgb, #2563eb 8%, var(--surface)) 0%, var(--surface) 42%, color-mix(in srgb, #7c3aed 7%, var(--surface)) 72%, color-mix(in srgb, #06b6d4 8%, var(--surface)) 100%);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.18), 0 20px 46px -26px rgba(79, 70, 229, 0.7);
+}
+
+/* First-login Terms & Conditions step */
+.start-gate-terms {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: min(640px, 100%);
+  margin-top: 8px;
+  animation: gateWelcome 0.35s ease both;
+}
+.start-gate-terms .start-gate-headline { margin-top: 14px; font-size: clamp(28px, 4vw, 42px); }
+.start-gate-terms-scroll {
+  width: 100%;
+  max-height: 252px;
+  overflow-y: auto;
+  margin-top: 18px;
+  padding: 13px 15px;
+  text-align: left;
+  border-radius: 16px;
+  border: 1px solid #dbe2ec;
+  background: linear-gradient(160deg, rgba(255, 255, 255, 0.94) 0%, rgba(244, 247, 255, 0.9) 55%, rgba(240, 253, 250, 0.88) 100%);
+  box-shadow: 0 16px 38px -28px rgba(15, 23, 42, 0.35), inset 0 1px 0 #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+}
+.terms-block b { display: block; font-size: 12.5px; font-weight: 720; color: #111827; }
+.terms-block p { margin: 4px 0 0; font-size: 11.8px; line-height: 1.56; color: #475467; }
+.start-gate-terms-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  margin-top: 14px;
+  padding: 11px 12px;
+  text-align: left;
+  border-radius: 14px;
+  border: 1px solid rgba(87, 70, 227, 0.24);
+  background: linear-gradient(135deg, rgba(87, 70, 227, 0.09) 0%, rgba(37, 99, 235, 0.06) 52%, rgba(0, 179, 156, 0.08) 100%);
+  color: #344054;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.18s ease;
+}
+.start-gate-terms-check:hover { border-color: rgba(87, 70, 227, 0.45); box-shadow: 0 10px 22px -20px rgba(87, 70, 227, 0.55); }
+.start-gate-terms-check input { width: 17px; height: 17px; margin-top: 1px; flex: none; accent-color: #4f46e5; cursor: pointer; }
+.start-gate-terms-check b { color: #111827; }
+.start-gate-terms .terms-actions { margin-top: 14px; }
+.start-gate-terms-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 14px; margin-top: 14px; }
+
+@media (max-width: 640px) {
+  .start-gate-terms-scroll { max-height: 220px; }
+  .suggestion-featured { grid-column: auto; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .chat-empty, .chat-brand-lockup, .chat-empty .suggestion-grid, .chat-composer-wrap .composer-box { animation: none !important; transition: none !important; transform: none !important; }
+  .hub-tabs.glare-tabs, .hub-tabs.glare-tabs button { transition: none !important; transform: none !important; }
+  .hub-tabs.glare-tabs::before, .chat-composer-wrap .composer-box::before, .chat-empty-tagline { animation: none !important; }
+}

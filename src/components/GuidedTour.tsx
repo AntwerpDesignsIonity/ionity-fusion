@@ -31,7 +31,7 @@ export const TOUR_STEPS: TourStep[] = [
     view: "connectors",
     selector: '[data-guide="hub-tabs"]',
     title: "One hub for everything",
-    body: "Switch between AI Providers, MCP Tools, CLI Providers, Environment and Index. CLI providers connect your local cloud CLIs to Agent runs.",
+    body: "Switch between AI Providers, MCP Tools, CLI Providers and Environment. CLI providers connect your local cloud CLIs to Agent runs.",
   },
   {
     view: "connectors",

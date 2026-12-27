@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ClipboardEvent, type KeyboardEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { open } from "@tauri-apps/plugin-dialog";
@@ -253,6 +253,69 @@ export function Chat({
   const endRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const attachmentRefTokens = useMemo(() => attachmentRefs(attachments), [attachments]);
+  const chatRootRef = useRef<HTMLDivElement | null>(null);
+  const emptyTimerRef = useRef<number | null>(null);
+  const [emptyHidden, setEmptyHidden] = useState(false);
+
+  // Welcome wordmark + suggestions fade in on open, fade out while typing, and return only after 15s idle with an empty draft.
+  useEffect(() => {
+    if (emptyTimerRef.current) { window.clearTimeout(emptyTimerRef.current); emptyTimerRef.current = null; }
+    if (message.trim().length > 0 || attachments.length > 0) {
+      setEmptyHidden(true);
+      return;
+    }
+    if (emptyHidden) {
+      emptyTimerRef.current = window.setTimeout(() => setEmptyHidden(false), 15000);
+    }
+    return () => {
+      if (emptyTimerRef.current) { window.clearTimeout(emptyTimerRef.current); emptyTimerRef.current = null; }
+    };
+  }, [message, attachments.length, emptyHidden]);
+
+  useEffect(() => {
+    setEmptyHidden(false);
+    if (emptyTimerRef.current) { window.clearTimeout(emptyTimerRef.current); emptyTimerRef.current = null; }
+  }, [activeId]);
+
+  // The chat surface follows the pointer: subtle 3D view + moving gradient light.
+  useEffect(() => {
+    const el = chatRootRef.current;
+    if (!el) return;
+    const reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const fine = window.matchMedia && window.matchMedia("(pointer: fine)").matches;
+    if (reduce || !fine) return;
+    let raf = 0;
+    let tx = 0, ty = 0, cx = 0, cy = 0;
+    let px = 50, py = 50, cpx = 50, cpy = 50;
+    const tick = () => {
+      raf = 0;
+      cx += (tx - cx) * 0.12; cy += (ty - cy) * 0.12;
+      cpx += (px - cpx) * 0.12; cpy += (py - cpy) * 0.12;
+      el.style.setProperty("--chat-mx", cx.toFixed(3));
+      el.style.setProperty("--chat-my", cy.toFixed(3));
+      el.style.setProperty("--chat-gx", `${cpx.toFixed(1)}%`);
+      el.style.setProperty("--chat-gy", `${cpy.toFixed(1)}%`);
+      if (Math.abs(tx - cx) > 0.002 || Math.abs(ty - cy) > 0.002 || Math.abs(px - cpx) > 0.05 || Math.abs(py - cpy) > 0.05) raf = requestAnimationFrame(tick);
+    };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(tick); };
+    const onMove = (event: PointerEvent) => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height) return;
+      tx = Math.max(-1, Math.min(1, (event.clientX - (r.left + r.width / 2)) / (r.width / 2)));
+      ty = Math.max(-1, Math.min(1, (event.clientY - (r.top + r.height / 2)) / (r.height / 2)));
+      px = ((event.clientX - r.left) / r.width) * 100;
+      py = ((event.clientY - r.top) / r.height) * 100;
+      queue();
+    };
+    const onLeave = () => { tx = 0; ty = 0; px = 50; py = 50; queue(); };
+    window.addEventListener("pointermove", onMove, { passive: true });
+    document.addEventListener("pointerleave", onLeave);
+    return () => {
+      window.removeEventListener("pointermove", onMove);
+      document.removeEventListener("pointerleave", onLeave);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, []);
 
   const active = useMemo(() => chats.find((c) => c.id === activeId) ?? null, [chats, activeId]);
   const activeProject = useMemo(() => projects.find((p) => p.id === active?.project_id) ?? null, [projects, active]);
@@ -1085,14 +1148,56 @@ export function Chat({
     }
   };
 
-  const suggestions = workspace
-    ? [
-      "Open the key files and explain what this project does.",
-      "Find where authentication is implemented and show me the exact files.",
-      "Run git status and summarise what changed.",
-      "Create a short onboarding note for this folder.",
-    ]
-    : ["How does .ionity.ai memory work?", "How is my vault secured?", "Which local or small AI models can I run?", "Draft a secure release checklist."];
+  // Personalised "about Ionity Fusion" prompt built from local, consented setup facts.
+  const personalPrompt = useMemo(() => {
+    const device = bootstrap.settings.device;
+    const profile = (() => { try { return localStorage.getItem("fusion.profile") || ""; } catch { return ""; } })() || device.username || "local user";
+    const provider = bootstrap.settings.provider;
+    const cookies = typeof navigator !== "undefined" ? (navigator.cookieEnabled ? "browser cookies enabled" : "browser cookies disabled") : "";
+    const facts = [
+      `profile ${profile}`,
+      `PC ${device.hostname || "unknown"} running ${device.os || "unknown OS"}`,
+      `locale ${device.locale || "unknown"}, timezone ${device.timezone || "unknown"}`,
+      workspace ? `open folder "${workspaceLabel(workspace.name)}" with ${workspace.files_indexed} indexed files` : "no project folder open yet",
+      `${dashboard.memories} memories, ${dashboard.chunks} indexed chunks, ${dashboard.chats} chats, ${dashboard.recent_workspaces.length} recent workspaces`,
+      `${dashboard.mcp_online}/${dashboard.mcp_total} MCP connectors online`,
+      `Main AI route ${provider.model || provider.style || "auto"}`,
+      bootstrap.settings.no_network_mode ? "no-network mode is ON" : "no-network mode is OFF",
+      bootstrap.settings.geo_consent ? "location sharing is ON with consent" : "location sharing is OFF",
+      cookies,
+    ].filter(Boolean);
+    return `Hi AEDi — tell me about Ionity Fusion and what you can do for me beyond normal RAG. Personalise the answer for my setup using only local data I have consented to share: ${facts.join("; ")}. Legally review only the data I am allowed to share — local folder memory (.ionity.ai), roadmap.ionity, Fusion caches, relation graphs, connected MCP tools, and browser cookies/session data where you have my consent under POPIA and GDPR/PDPR. Summarise what you can see, how those relations and caches help my work, what stays on this PC, and anything that needs my explicit consent.`;
+  }, [bootstrap, dashboard, workspace]);
+
+  // Suggestion cards: short, human labels on screen; the full prompt is what gets sent when clicked.
+  const suggestions: { label: string; prompt: string; featured?: boolean }[] = [
+    { label: "Ask AEDi about Ionity Fusion", prompt: personalPrompt, featured: true },
+    ...(workspace ? [
+      { label: "Where is auth handled?", prompt: "Find where authentication is implemented and show me the exact files." },
+      { label: "What changed in git?", prompt: "Run git status and summarise what changed." },
+      { label: "Write an onboarding note", prompt: "Create a short onboarding note for this folder." },
+    ] : [
+      { label: "How does memory work?", prompt: "How does .ionity.ai memory work?" },
+      { label: "Is my vault secure?", prompt: "How is my vault secured?" },
+      { label: "Which local AI models can I run?", prompt: "Which local or small AI models can I run?" },
+    ]),
+  ];
+
+  // Composer glow follows the pointer across the box.
+  const onComposerMove = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.pointerType === "touch") return;
+    const box = event.currentTarget.querySelector<HTMLElement>(".composer-box");
+    if (!box) return;
+    const r = box.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    box.style.setProperty("--comp-mx", `${(((event.clientX - r.left) / r.width) * 100).toFixed(1)}%`);
+    box.style.setProperty("--comp-my", `${(((event.clientY - r.top) / r.height) * 100).toFixed(1)}%`);
+  };
+  const onComposerLeave = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const box = event.currentTarget.querySelector<HTMLElement>(".composer-box");
+    box?.style.removeProperty("--comp-mx");
+    box?.style.removeProperty("--comp-my");
+  };
 
   const citationLocalPath = (citation: Citation): string | null => {
     if (!citation.path || !workspace) return null;
@@ -1219,7 +1324,7 @@ export function Chat({
   const activeModeOption = modeOptions.find((option) => option.id === mode) ?? modeOptions[0];
 
   return (
-    <div className={cls("chat-page-v2", canvasOpen && "canvas-open", dropActive && "drop-target-active")}>
+    <div ref={chatRootRef} className={cls("chat-page-v2", canvasOpen && "canvas-open", dropActive && "drop-target-active")}>
       {dropActive ? (
         <div className="drop-overlay">
           <div className="drop-overlay-card">
@@ -1449,23 +1554,26 @@ export function Chat({
         <div className="chat-scroll">
           <div className="chat-thread">
             {!active || active.messages.length === 0 ? (
-              <div className="chat-empty">
+              <div className={cls("chat-empty", emptyHidden && "is-hidden")} aria-hidden={emptyHidden}>
                 <div className="chat-brand-lockup" aria-label="Ionity Fusion">
                   <img className="cb-wordmark cb-light" src="/brand/ionity-wordmark.png" alt="Ionity" draggable={false} />
                   <img className="cb-fusion cb-light" src="/brand/ionity-fusion-word.png" alt="Fusion" draggable={false} />
                   <img className="cb-wordmark cb-dark" src="/brand/ionity-wordmark-white.png" alt="Ionity" draggable={false} />
                   <img className="cb-fusion cb-dark" src="/brand/ionity-fusion-word-white.png" alt="Fusion" draggable={false} />
                 </div>
-                <h3>{workspace ? `Ask AEDi about ${workspaceLabel(workspace.name)}` : "Start a conversation with AEDi"}</h3>
-                <p>
-                  {workspace
-                    ? "Answers are grounded in your indexed files, the folder's .ionity.ai memory and your encrypted vault. Open documents yourself and inspect every file, image, relation and local command in the Canvas."
-                    : "Open a folder to ground answers in your files and folder notes. Until then AEDi can still use your saved memories and skills."}
-                </p>
+                <p className="chat-empty-tagline">More than RAG — AEDi reads files, understands folders, runs tools, connects MCP systems and works with agents.</p>
                 <div className="suggestion-grid">
                   {suggestions.map((s) => (
-                    <button key={s} type="button" className="suggestion" onClick={() => void send(s)} disabled={sending}>
-                      <Sparkles size={14} /> {s}
+                    <button
+                      key={s.label}
+                      type="button"
+                      className={cls("suggestion", s.featured && "suggestion-featured")}
+                      title={s.featured ? "Personalised from your local setup, caches, relations and connected tools — used only with your consent under POPIA and GDPR/PDPR." : s.prompt}
+                      onClick={() => void send(s.prompt)}
+                      disabled={sending}
+                    >
+                      <span className="suggestion-glare" aria-hidden="true" />
+                      <Sparkles size={14} /> <span>{s.label}</span>
                     </button>
                   ))}
                 </div>
@@ -1567,7 +1675,7 @@ export function Chat({
           </div>
         ) : null}
 
-        <div className="chat-composer-wrap">
+        <div className="chat-composer-wrap" onPointerMove={onComposerMove} onPointerLeave={onComposerLeave}>
           <div className="chat-composer-inner">
             <div className="composer-box" data-guide="chat-composer" style={{ position: "relative" }}>
               {mentionQuery !== null && mentionOptions.length > 0 ? (
@@ -1768,7 +1876,6 @@ export function Chat({
               </div>
             </div>
             <div className="composer-hint">
-              <span>Type @ for files, #symbols, @git or @terminal &middot; use @image1, @file1 to reference attachments &middot; Enter to send</span>
               <span>AI can make mistakes &mdash; verify important details.</span>
             </div>
           </div>

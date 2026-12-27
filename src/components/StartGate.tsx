@@ -61,6 +61,26 @@ const CONFETTI = [
 type LocalProfile = { name: string; createdAt: string; lastUsedAt: string };
 const PROFILES_KEY = "fusion.profiles";
 const CURRENT_PROFILE_KEY = "fusion.profile";
+export const TERMS_VERSION = "IF-AI-TERMS-2026.1";
+
+function termsKey(name: string): string {
+  return `fusion.terms.${name.trim().toLowerCase()}`;
+}
+function hasAcceptedTerms(name: string): boolean {
+  try {
+    const raw = localStorage.getItem(termsKey(name));
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as { version?: string };
+    return parsed.version === TERMS_VERSION;
+  } catch {
+    return false;
+  }
+}
+function saveTermsAcceptance(name: string): void {
+  try {
+    localStorage.setItem(termsKey(name), JSON.stringify({ version: TERMS_VERSION, acceptedAt: new Date().toISOString() }));
+  } catch { /* storage unavailable */ }
+}
 
 function loadProfiles(): LocalProfile[] {
   try {
@@ -108,15 +128,19 @@ export function StartGate({
   onSkip,
   onConfigure,
   onSetup,
+  onOpenLegal,
 }: {
   onDone: (profileName?: string) => void;
   onSkip: () => void;
   onConfigure: () => void;
   onSetup: (profileName: string) => void;
+  onOpenLegal?: (docId?: string) => void;
 }) {
   const saved = loadProfiles();
   const lastProfile = (() => { try { return localStorage.getItem(CURRENT_PROFILE_KEY) || ""; } catch { return ""; } })();
-  const [step, setStep] = useState<"name" | "setup">("name");
+  const [step, setStep] = useState<"name" | "terms" | "setup">("name");
+  const [termsChecked, setTermsChecked] = useState(false);
+  const [afterTerms, setAfterTerms] = useState<"setup" | "google">("setup");
   const [profiles, setProfiles] = useState<LocalProfile[]>(saved);
   const [name, setName] = useState(lastProfile || saved[0]?.name || "");
   const [profileName, setProfileName] = useState("");
@@ -234,7 +258,37 @@ export function StartGate({
     setGoogleOpen(false);
     setConfigOpen(false);
     primeAudio();
+    if (hasAcceptedTerms(clean)) {
+      setStep("setup");
+    } else {
+      setAfterTerms("setup");
+      setTermsChecked(false);
+      setStep("terms");
+    }
+  };
+
+  const acceptTerms = () => {
+    if (!termsChecked) {
+      setError("Please tick the box to accept the Terms & Conditions to continue.");
+      return;
+    }
+    saveTermsAcceptance(profileName);
+    setError("");
+    if (afterTerms === "google") {
+      setOpening(true);
+      primeAudio();
+      playUnlockChime(audioRef.current);
+      openTimer.current = window.setTimeout(() => onDone(profileName), 1650);
+      return;
+    }
     setStep("setup");
+  };
+
+  const backToName = () => {
+    setStep("name");
+    setTermsChecked(false);
+    setError("");
+    setProfileOpen(true);
   };
 
   const finishWithProfile = (mode: "setup" | "skip") => {
@@ -260,6 +314,13 @@ export function StartGate({
       setStatus(s);
       setGoogleOpen(false);
       setConfigOpen(false);
+      if (!hasAcceptedTerms(label)) {
+        setAfterTerms("google");
+        setTermsChecked(false);
+        setError("");
+        setStep("terms");
+        return;
+      }
       setOpening(true);
       playUnlockChime(audioRef.current);
       openTimer.current = window.setTimeout(() => onDone(label), 1650);
@@ -448,6 +509,65 @@ export function StartGate({
                 <button type="button" className="start-gate-linkbtn muted" onClick={onSkip}>Skip</button>
               </div>
             ) : null}
+          </>
+        ) : step === "terms" ? (
+          <>
+            <div className="start-gate-terms">
+              <span className="badge badge-blue">Terms &amp; Conditions &middot; first login &middot; {TERMS_VERSION}</span>
+              <h1 className="start-gate-headline" style={{ marginTop: 14 }}>Before you continue{profileName ? `, ${profileName}` : ""}.</h1>
+              <p className="start-gate-subline">Please read and accept these terms to use Ionity Fusion and AEDi on this PC. Acceptance is stored locally for your profile.</p>
+
+              <div className="start-gate-terms-scroll" tabIndex={0} role="region" aria-label="Terms and conditions summary">
+                <div className="terms-block">
+                  <b>1. AI can be wrong &mdash; not professional advice</b>
+                  <p>Main AI, AEDi, Agent, Workmode, skills, connectors and local or cloud models can produce wrong, incomplete, biased or fabricated output, including code, commands, legal, tax, financial, medical or security statements. Verify important facts and get a qualified professional before relying on any output. Ionity does not guarantee accuracy, fitness for a purpose, uptime or that output is error-free.</p>
+                </div>
+                <div className="terms-block">
+                  <b>2. Your responsibility &amp; indemnity</b>
+                  <p>You are responsible for prompts, files, images, credentials and commands you provide, for having the rights and consents to process them, for approving edits/downloads/shell actions, and for lawful use (POPIA, GDPR/PDPR, WIPO/IP, consumer and cybercrime law). You may not use Fusion for unlawful surveillance, doxxing, malware, credential theft, copyright infringement or rights circumvention. To the maximum extent permitted by law, you indemnify Ionity Global (Pty) Ltd and its directors, employees and licensors against claims, losses and legal costs arising from your inputs, misuse or breach of these terms.</p>
+                </div>
+                <div className="terms-block">
+                  <b>3. Limitation of liability</b>
+                  <p>To the maximum extent permitted by law, Ionity Global (Pty) Ltd is not liable for indirect, incidental, special or consequential loss, or for lost profits, business, goodwill, data, files, credentials or opportunity, or for claims arising from AI output, third-party connectors, MCP servers, external AI providers or websites. Total aggregate liability is limited to what you paid Ionity for the software in the 12 months before the claim (or ZAR 100 if nothing was paid). Rights that cannot lawfully be limited (including under the South African Consumer Protection Act) are not limited.</p>
+                </div>
+                <div className="terms-block">
+                  <b>4. Local &amp; shared data, caches, relations and cookies</b>
+                  <p>Your encrypted vault, .ionity.ai folder memory, top-level roadmap.ionity, indexes, embeddings, chats, relations, caches and skills stay on this PC unless you enable an external AI provider, cloud backup, connector/MCP server or browser panel. When you ask AEDi to personalise or work for you, it may read on this PC: your profile name; device hostname, username, OS, locale and timezone; open workspace files; folder memory; roadmap; Fusion caches and relation graphs; provider route, connector counts, no-network and location-consent settings; and browser cookies/session data only where you consent or the law permits. We do not sell personal information or use it for advertising. Third-party providers, MCP servers and websites you connect are governed by their own terms and privacy notices.</p>
+                </div>
+                <div className="terms-block">
+                  <b>5. POPIA, GDPR / PDPR &amp; your rights</b>
+                  <p>Personal information is processed lawfully, fairly, transparently and minimally for the features you request, with reasonable security (AES-256-GCM vault, access controls, local redaction guardrails). Subject to law, you may access, correct, delete, restrict, object, withdraw consent, request portability and complain to the Information Regulator (South Africa) or your EU/UK supervisory authority. Data Protection Officer: ai@ionity.today. These terms supplement the EULA, Website Terms of Use, Privacy Notice, Policy 986 AED v8.0 and Licence AED 900; the original legal instruments prevail.</p>
+                </div>
+              </div>
+
+              <label className="start-gate-terms-check" htmlFor="accept-ai-terms">
+                <input id="accept-ai-terms" type="checkbox" checked={termsChecked} onChange={(e) => { setTermsChecked(e.target.checked); setError(""); }} disabled={opening} />
+                <span><b>I have read and accept the Terms &amp; Conditions, AI &amp; Privacy Terms, EULA and Privacy Notice</b>, including the AI accuracy limits, liability and indemnity terms, and the POPIA / GDPR/PDPR processing of local and consented shared data, caches, relations and cookies.</span>
+              </label>
+
+              {error ? <div className="start-gate-error" role="alert"><span>{error}</span></div> : null}
+
+              <div className="start-gate-actions terms-actions">
+                <button type="button" className="start-gate-setup-btn terms-accept-btn" onClick={acceptTerms} disabled={!termsChecked || opening}>
+                  <span className="start-gate-setup-icon" aria-hidden="true"><ShieldCheck size={17} /></span>
+                  <span>
+                    <b>Accept &amp; continue</b>
+                    <small>Required once for this profile before entering Ionity Fusion</small>
+                  </span>
+                </button>
+                <button type="button" className="start-gate-skip-btn" onClick={backToName} disabled={opening}>Back to profile</button>
+              </div>
+
+              {onOpenLegal ? (
+                <div className="start-gate-terms-links">
+                  <button type="button" className="start-gate-linkbtn" onClick={() => onOpenLegal("ai-terms")}>AI, data &amp; privacy terms</button>
+                  <button type="button" className="start-gate-linkbtn" onClick={() => onOpenLegal("eula")}>EULA</button>
+                  <button type="button" className="start-gate-linkbtn" onClick={() => onOpenLegal("terms")}>Terms of use</button>
+                  <button type="button" className="start-gate-linkbtn" onClick={() => onOpenLegal("privacy")}>Privacy notice</button>
+                  <button type="button" className="start-gate-linkbtn" onClick={() => onOpenLegal("policy986")}>Policy 986 AED</button>
+                </div>
+              ) : null}
+            </div>
           </>
         ) : (
           <>

@@ -642,6 +642,7 @@ fn legal_docs(state: &AppState) -> Vec<LegalDocMeta> {
     vec![
         legal_meta(state, "summary", "Legal pack & sources", "md", "LEGAL-SOURCES.md", "How the Ionity Fusion legal pack fits together, with sources and retrieval dates."),
         legal_meta(state, "eula", "Ionity Fusion EULA & Terms", "txt", "EULA.txt", "The agreement you accept in the installer and when creating your vault (IF-LEGAL-2026.1)."),
+        legal_meta(state, "ai-terms", "AI, Data & Privacy Terms (POPIA / GDPR-PDPR)", "md", "AI-AND-PRIVACY-TERMS.md", "First-login Terms & Conditions: AI accuracy limits, liability, indemnity, local and shared data, caches, relations, cookies, POPIA and GDPR/PDPR (IF-AI-TERMS-2026.1)."),
         legal_meta(state, "ionity-index", "Ionity Index — sources, attribution & terms", "md", "IONITY-INDEX-SOURCES.md", "How Ionity Fusion uses index.ionity.co.za, the required Policy 986 AED attribution line, and Index Terms & Conditions."),
         legal_meta(state, "terms", "Website Terms of Use", "md", "Terms-of-Use-ionity.co.za.md", "Terms published at www.ionity.co.za/terms.html (last updated 20 Sep 2026)."),
         legal_meta(state, "privacy", "Website Privacy Notice", "md", "Privacy-Notice-ionity.co.za.md", "Privacy Notice published at www.ionity.co.za/privacy.html (last updated 20 Sep 2026)."),

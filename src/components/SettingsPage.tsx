@@ -21,6 +21,7 @@ import {
 import { api } from "../lib/api";
 import type { Bootstrap, Dashboard, ViewId } from "../lib/types";
 import { formatDate } from "../lib/format";
+import { clearPointerGlare, trackPointerGlare } from "../lib/pointer";
 import { CopyButton, Spinner, Toggle, useToast } from "./ui";
 import { VaultPrivacy } from "./VaultPrivacy";
 import { CloudBackupPanel } from "./CloudBackup";
@@ -47,7 +48,7 @@ export function SettingsHub({
   return (
     <div className="fade-in">
       <div className="hub-topbar">
-        <div className="hub-tabs" data-guide="settings-tabs">
+        <div className="hub-tabs glare-tabs" data-guide="settings-tabs" onPointerMove={trackPointerGlare} onPointerLeave={clearPointerGlare}>
           <button type="button" className={tab === "general" ? "active" : ""} onClick={() => setTab("general")}><Settings2 size={14} /> General &amp; storage</button>
           <button type="button" className={tab === "nest" ? "active" : ""} onClick={() => setTab("nest")}><HardDrive size={14} /> AI Nest &amp; training</button>
           <button type="button" className={tab === "vault" ? "active" : ""} onClick={() => setTab("vault")}><ShieldCheck size={14} /> Vault &amp; privacy</button>
