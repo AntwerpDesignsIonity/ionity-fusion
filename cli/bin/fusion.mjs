@@ -8,6 +8,7 @@ import { getPlan } from "../lib/planner.mjs";
 import { startServer } from "../lib/server.mjs";
 import { verifyWithCdp } from "../lib/cdp.mjs";
 import { addRoadmapItem, ensureRoadmap, FOLDER_BRAND, pushRoadmap, readRoadmap, recallRoadmap, ROADMAP_FILE, roadmapPath } from "../lib/roadmap.mjs";
+import { formatVersionRegistry, loadVersionRegistry, readChangelog } from "../lib/versions.mjs";
 
 const HELP = `Ionity Fusion CLI v${CLI_VERSION} - governed, local-first agentic development
 Ionity-Neuro-Technology INT + ai.ionity folder system
@@ -20,6 +21,8 @@ USAGE
   fusion roadmap [--add <title>] [--push|--recall]  Top-level roadmap.ionity + ai.ionity server memory (MCP)
   fusion serve [--port 8791]               Local HTTP + NDJSON streaming + WebSocket API
   fusion verify --url <url> [options]      CDP browser-agent verify loop with proof screenshot
+  fusion versions [--json]                 Versions for Ionity domains, subdomains, MCP endpoints & components
+  fusion changelog [domain]                Read the repo changelog (root CHANGELOG.md or a domain's changelog)
 
 RUN OPTIONS
   -w, --workspace <dir>     Workspace folder (default: current directory)
@@ -79,7 +82,7 @@ ROADMAP OPTIONS (ai.ionity folder system)
 Docs: https://ai.ionity.co.za/cli.html and /neuro-technology   MIT core (c) Ionity Global (Pty) Ltd
 `;
 
-const KNOWN_COMMANDS = new Set(["run", "serve", "plan", "int", "roadmap", "verify", "help", "version", "mini"]);
+const KNOWN_COMMANDS = new Set(["run", "serve", "plan", "int", "roadmap", "verify", "versions", "changelog", "help", "version", "mini"]);
 
 function parseArgs(argv) {
   const flags = { _: [], expectText: [], expectNotText: [], expectSelector: [] };
@@ -289,6 +292,21 @@ async function cmdVerify(flags) {
   return undefined;
 }
 
+async function cmdVersions(flags) {
+  const registry = loadVersionRegistry();
+  if (flags.json) return process.stdout.write(JSON.stringify(registry, null, 2) + "\n");
+  return process.stdout.write(formatVersionRegistry(registry) + "\n");
+}
+
+async function cmdChangelog(positionals, flags) {
+  const query = (positionals || []).join(" ").trim();
+  const entry = readChangelog(query);
+  if (flags.json) {
+    return process.stdout.write(JSON.stringify({ title: entry.title, file: entry.file, domain: entry.domain, content: entry.text }, null, 2) + "\n");
+  }
+  return process.stdout.write(`${entry.title}\n${entry.file}\n\n${entry.text}\n`);
+}
+
 async function main() {
   const argv = process.argv.slice(2);
   const flags = parseArgs(argv);
@@ -323,6 +341,8 @@ async function main() {
   if (command === "roadmap") return cmdRoadmap(positionals, flags);
   if (command === "serve") return cmdServe(flags);
   if (command === "verify") return cmdVerify(flags);
+  if (command === "versions") return cmdVersions(flags);
+  if (command === "changelog") return cmdChangelog(positionals, flags);
   throw new Error(`Unknown command '${command}'.`);
 }
 

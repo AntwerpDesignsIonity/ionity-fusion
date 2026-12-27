@@ -12,6 +12,7 @@
 //   POST /api/roadmap/append            { key, title, status?, phase? } -> append one item
 //   POST /api/roadmap/mcp               MCP streamable-HTTP endpoint (also /api/neuro-technology/mcp)
 //   GET  /api/roadmap/mcp               MCP server card / tool catalogue
+//   GET  /api/versions                  Platform/domain version registry (mirrors /versions.json)
 //   everything else                     -> static assets (site/)
 
 const ENGINE = "Ionity-Neuro-Technology INT/1";
@@ -24,6 +25,9 @@ const MCP_PROTOCOL = "2025-06-18";
 const ROADMAP_SCHEMA = "ionity.roadmap.remote/1";
 const ROADMAP_PREFIX = "roadmap:v1:";
 const MAX_ROADMAP_ITEMS = 500;
+const PLATFORM_VERSION = "1.0.0";
+const ROADMAP_MCP_VERSION = "2.0.0";
+const VERSIONS_SCHEMA = "ionity.versions/1";
 
 const RULES = [
   { id: "download_archive", match: /\b(download|zip|rar|archive|tar\.gz|compress|package)\b/i, route: ["resolve_target", "fetch_assets", "verify_integrity", "create_archive", "verify_on_disk"], tags: ["tooling", "delivery"] },
@@ -156,6 +160,9 @@ function intHealth() {
     layer: LAYER,
     legacy_engine: LEGACY_ENGINE,
     policy: POLICY,
+    version: PLATFORM_VERSION,
+    roadmap_mcp_version: ROADMAP_MCP_VERSION,
+    versions: "/api/versions",
     deterministic: true,
     modules: MODULES,
     rules: RULES.map((r) => r.id),
@@ -165,6 +172,7 @@ function intHealth() {
       plan: ["/api/neuro-technology/plan", "/api/int/plan"],
       mcp: ["/api/neuro-technology/mcp", "/api/roadmap/mcp"],
       roadmap: ["/api/roadmap/push", "/api/roadmap/recall?key=...", "/api/roadmap/append"],
+      versions: ["/api/versions", "/versions.json", "/.well-known/ionity-versions.json"],
       legacy: ["/api/neumathway/health", "/api/neumathway/plan"],
     },
   };
@@ -448,7 +456,7 @@ async function handleMcp(request, env) {
         result: {
           protocolVersion: params.protocolVersion || MCP_PROTOCOL,
           capabilities: { tools: { listChanged: false } },
-          serverInfo: { name: "ionity-neuro-technology-int", title: "Ionity-Neuro-Technology INT + ai.ionity Roadmap", version: "2.0.0" },
+          serverInfo: { name: "ionity-neuro-technology-int", title: "Ionity-Neuro-Technology INT + ai.ionity Roadmap", version: ROADMAP_MCP_VERSION, platformVersion: PLATFORM_VERSION, versions: "https://ai.ionity.co.za/api/versions" },
           instructions: "Ionity-Neuro-Technology INT (AEDi Framework): call int_plan for deterministic routing/GAT-lite with POPIA redaction, and roadmap_* to remember or recall top-level roadmap.ionity files server-side. No model calls, no telemetry.",
         },
       });
@@ -517,6 +525,24 @@ export default {
     }
     if (HEALTH_PATHS.has(pathname)) {
       return json(intHealth());
+    }
+    if (pathname === "/api/versions" || pathname === "/api/version") {
+      try {
+        if (env && env.ASSETS) {
+          const assetResp = await env.ASSETS.fetch(new Request(new URL("/versions.json", url.origin).toString(), { method: "GET" }));
+          if (assetResp.ok) {
+            const registry = await assetResp.json();
+            return json(registry, 200, { "cache-control": "public, max-age=300" });
+          }
+        }
+      } catch { /* fall through to minimal registry */ }
+      return json({
+        schema: VERSIONS_SCHEMA,
+        updated: "2026-12-27",
+        app: { name: "Ionity Fusion", version: PLATFORM_VERSION, build: "2026-12-27" },
+        registry: "/versions.json",
+        hint: "Static registry not available from ASSETS; see /versions.json.",
+      });
     }
     if (PLAN_PATHS.has(pathname)) {
       if (request.method !== "POST") return json({ ok: false, error: "Use POST JSON { query, nodes?, relations? }." }, 405);

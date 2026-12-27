@@ -13,12 +13,16 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SITE = ROOT / "site"
 SITE.mkdir(parents=True, exist_ok=True)
-UPDATED = "2026-12-26"
+VERSIONS = json.loads((ROOT / "versions.json").read_text(encoding="utf-8"))
+APP_VERSION = VERSIONS["app"]["version"]
+BUILD_DATE = VERSIONS["app"]["build"]
+UPDATED = VERSIONS["updated"]
 BASE = "https://ai.ionity.co.za"
 CONTACT = "ai@ionity.today"
 PHONE = "+27 646 999 877"
 REPO = "https://github.com/AntwerpDesignsIonity/ionity-fusion"
-RELEASES = REPO + "/releases/download/v1.0.0/"
+APP_TAG = VERSIONS["app"].get("release", "").rstrip("/").split("/")[-1] or "v1.0.0"
+RELEASES = f"{REPO}/releases/download/{APP_TAG}/"
 SAME_AS = [
     "https://www.ionity.co.za",
     "https://github.com/AntwerpDesignsIonity",
@@ -143,11 +147,14 @@ def head(title, desc, path, jsonld=None, extra_meta=""):
 <meta name="robots" content="index, follow, max-image-preview:large" />
 <meta name="geo.region" content="ZA-GT" />
 <meta name="theme-color" content="#1565c0" />
+<meta name="ionity-version" content="{APP_VERSION}" />
+<meta name="ionity-build" content="{BUILD_DATE}" />
 <link rel="canonical" href="{canonical}" />
 <link rel="manifest" href="manifest.webmanifest" />
 <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png" />
 <link rel="apple-touch-icon" sizes="180x180" href="assets/icon-180.png" />
 <link rel="alternate" type="text/plain" title="LLMs guide" href="llms.txt" />
+<link rel="alternate" type="application/json" title="Ionity version registry" href="versions.json" />
 <link rel="preload" href="assets/fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <link rel="preload" href="assets/fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
 <meta property="og:title" content="{title}" />
@@ -179,7 +186,7 @@ def foot():
 <footer><div class="wrap foot">
   <span>Ionity Global (Pty) Ltd · Centurion, Gauteng, South Africa · MIT core · License AED 900 · Policy 986 AED · All Rights Reserved</span>
   <span><a href="index.html">Home</a> · <a href="mailto:{CONTACT}">{CONTACT}</a> · <a href="tel:+27646999877">{PHONE}</a> · <a href="download.html">Download</a> &middot; <a href="cli.html">CLI &amp; SDK</a> · <a href="trust.html">Trust</a></span>
-</div></footer>
+</div><div class="wrap" style="margin-top:8px"><span class="note">Platform v{APP_VERSION} · build {BUILD_DATE} · <a href="versions.json">versions.json</a> · <a href=".well-known/ionity-versions.json">all domains</a> · <a href="changelog.html">changelog</a> · <a href="https://ai.ionity.co.za/api/versions">api/versions</a></span></div></footer>
 </body>
 </html>
 """
@@ -540,7 +547,29 @@ write("trust.html", head("Trust Centre — Ionity Fusion governance, POPIA, data
 # ---------------------------------------------------------------------------
 # 7) Changelog
 # ---------------------------------------------------------------------------
-changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>What shipped in Ionity Fusion</h1><p class="lead">Every release is dated, checksummed and versioned. This changelog is linked from the sitemap so people and AI crawlers can see the product is actively maintained.</p>
+MCP_HUB_VERSION = next((d["version"] for d in VERSIONS["domains"] if d["host"] == "mcp.ionity.co.za"), "1.0.1")
+domain_rows = "".join(
+    f"<tr><td><code>{d['host']}</code></td><td><b>{d['version']}</b></td><td>{d['role']}</td><td><a href=\"changelogs/{d['host']}.md\">{d['changelog']}</a></td></tr>"
+    for d in VERSIONS["domains"]
+)
+component_rows = "".join(f"<tr><td><code>{k}</code></td><td><b>{v}</b></td></tr>" for k, v in VERSIONS["components"].items())
+mcp_rows = "".join(f"<tr><td>{m['name']}</td><td><b>{m['version']}</b></td><td><code>{m['url']}</code></td><td>{m['status']}</td></tr>" for m in VERSIONS["mcp_endpoints"])
+versions_card = f"""<div class="card" id="versions"><h3 style="margin-top:0">Version numbers — domains, subdomains &amp; components</h3>
+<p class="note">Single source of truth: <a href="versions.json"><code>versions.json</code></a> (schema <code>{VERSIONS['schema']}</code>, updated {UPDATED}) · live API <a href="https://ai.ionity.co.za/api/versions"><code>/api/versions</code></a> · also served at <code>/.well-known/ionity-versions.json</code>. {VERSIONS['versioning_policy']}</p>
+<div class="table-scroll"><table><thead><tr><th>Domain / subdomain</th><th>Version</th><th>Role</th><th>Changelog in repo</th></tr></thead><tbody>{domain_rows}</tbody></table></div>
+<div class="table-scroll"><table><thead><tr><th>MCP endpoint</th><th>Version</th><th>URL</th><th>Status</th></tr></thead><tbody>{mcp_rows}</tbody></table></div>
+<div class="table-scroll"><table><thead><tr><th>Component / schema</th><th>Version</th></tr></thead><tbody>{component_rows}</tbody></table></div>
+</div>"""
+changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>What shipped in Ionity Fusion</h1><p class="lead">Every release is dated, checksummed and versioned. This changelog is linked from the sitemap so people and AI crawlers can see the product is actively maintained. Current platform version: <b>v{APP_VERSION}</b> · build {BUILD_DATE}.</p>
+{versions_card}
+<div class="card"><h3 style="margin-top:0">2026-12-27 &middot; Notifications, auto-update, source context, version registry &amp; Terraform</h3><ul>
+<li><b>Notifications:</b> top-right title-bar bell with blue idle / green working / orange waiting / red attention states, AI history, system messages, unread badge and native Windows toasts for long waits, replies and errors.</li>
+<li><b>Auto-update:</b> checks private GitHub repo <code>AntwerpDesignsIonity/ionity-fusion-private</code> first (optional token in the bell panel), falls back to the public mirror, checks on launch and every 6 hours, downloads approved GitHub release assets and launches the installer.</li>
+<li><b>Chat sources &amp; context:</b> every AI reply shows a Sources &amp; context block (local files open Canvas, online sources pre-fill the in-chat browser, no-source replies are labelled); web tools become <code>[Wn]</code> citations and the prompt requires a References section. GFM tables render as scrollable sheets; user bubbles are transparent gradient glass with pointer-follow glare.</li>
+<li><b>Version registry:</b> <code>versions.json</code>, <code>/api/versions</code>, per-domain changelogs in <code>changelogs/</code>, root <code>CHANGELOG.md</code>, version footer on every page and this domain table.</li>
+<li><b>Terraform:</b> real Cloudflare free-tier Terraform in <code>infra/terraform/</code> (KV/D1/R2, Worker custom domain, opt-in DNS records, outputs, tfvars example, validation workflow).</li>
+<li><b>QoL:</b> CLI <code>fusion versions</code> and <code>fusion changelog</code>, <code>npm run test:versions</code> consistency check, <code>.editorconfig</code>, private mirror release <code>v1.0.0</code> with matching assets.</li>
+</ul></div>
 <div class="card"><h3 style="margin-top:0">2026-12-27 &middot; Ionity-Neuro-Technology INT, ai.ionity roadmap.ionity &amp; auto-added Ionity tooling</h3><ul>
 <li><b>Rebrand:</b> Neumathway is now <b>Ionity-Neuro-Technology INT</b> across the Worker, agent card, CLI (<code>fusion int</code>), docs and site. Canonical endpoints are <code>/api/neuro-technology/health</code> and <code>/api/neuro-technology/plan</code>; legacy <code>/api/neumathway/*</code> routes remain as aliases. New explainer: <a href="neuro-technology.html">Ionity-Neuro-Technology INT, ai.ionity &amp; roadmap.ionity</a>.</li>
 <li><b>ai.ionity folder system:</b> the folder memory system is branded ai.ionity. Workspaces now carry a visible top-level <code>roadmap.ionity</code> (never nested in .Ionity Fusion/AEDi) with a random workspace_key; Fusion injects open roadmap items into AI prompts.</li>
@@ -568,7 +597,7 @@ changelog_body = f"""<div class="kicker">Changelog · alive product</div><h1>Wha
 </ul></div>
 <div class="card"><h3 style="margin-top:0">Earlier iterations</h3><ul><li>Website redesign: minimal, responsive, installable PWA with 3 download choices (Installer, Portable, Browser Extension).</li><li>Connector catalog: 31 MCP connectors with category sections and uniform icons.</li><li>Vault, device-key login, optional lock screen, StartGate profiles and Google sign-in configuration.</li></ul></div>
 <p class="note">Versioned history is recorded here and on the <a href="download.html">Download</a> page with checksums for every asset. No external trackers are used on this site.</p>"""
-write("changelog.html", head("Changelog — Ionity Fusion", "Ionity Fusion changelog: v1.0.0 release notes covering agentic workspace, local folder memory and RAG, AI Nest, CodeMirror editor, Git checkpoints, live terminal, browser subagent, Scope, Dropzone, PWA and governance.", "changelog.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion Changelog", "publisher": org_ld()}) + changelog_body + foot())
+write("changelog.html", head("Changelog — Ionity Fusion", f"Ionity Fusion changelog and version registry: v{APP_VERSION} release notes, Ionity domain/subdomain versions, changelogs in repo, notifications, auto-update, INT, ai.ionity roadmap, Terraform and governance.", "changelog.html", {"@context": "https://schema.org", "@type": "WebPage", "name": "Ionity Fusion Changelog", "publisher": org_ld()}) + changelog_body + foot())
 
 # ---------------------------------------------------------------------------
 # 8) CLI + SDK page
@@ -813,7 +842,7 @@ agent_card = {
     "description": "Ionity Fusion by Ionity Global (Pty) Ltd: a local-first agentic coding and development workspace with Ionity-Neuro-Technology INT (formerly Neumathway), a deterministic neuro-symbolic layer for the AEDi Framework and any AI system. Use /api/neuro-technology/plan for intent routing, GAT-lite graph attention and POPIA de-identification previews, and /api/roadmap/mcp for the ai.ionity roadmap.ionity server memory (roadmap_push, roadmap_recall, int_plan).",
     "url": BASE + "/",
     "provider": {"organization": "Ionity Global (Pty) Ltd", "url": "https://www.ionity.co.za", "email": CONTACT},
-    "version": "1.0.0",
+    "version": APP_VERSION,
     "protocolVersion": "0.3.0",
     "documentationUrl": BASE + "/neuro-technology",
     "iconUrl": BASE + "/assets/icon-512.png",
@@ -865,6 +894,9 @@ agent_card = {
         "mcpRegistryManifest": BASE + "/server.json",
         "llmsFull": BASE + "/llms-full.txt",
         "cliDocs": BASE + "/cli.html",
+        "versions": BASE + "/versions.json",
+        "versionsApi": BASE + "/api/versions",
+        "changelog": BASE + "/changelog.html",
     },
     "contact": {"email": CONTACT, "phone": "+27646999877", "url": "https://www.ionity.co.za", "security": BASE + "/.well-known/security.txt"},
     "security": {"pgpKey": BASE + "/assets/ionity-security-pgp.asc", "fingerprint": "71D154DB203EABE715579A2EAE8092DC78326CBA"},
@@ -878,7 +910,7 @@ mcp_server = {
     "name": "za.co.ionity/mcp-hub",
     "title": "Ionity MCP Hub",
     "description": "Ionity MCP Hub: PDFPilot plus federated SEO, Scope, Sky AIOS, NFT, TaxPilot and Scraper MCP tools.",
-    "version": "1.0.1",
+    "version": MCP_HUB_VERSION,
     "websiteUrl": "https://mcp.ionity.co.za/",
     "repository": {"url": "https://github.com/AntwerpDesignsIonity/ionity-fusion", "source": "github", "subfolder": "mcp"},
     "icons": [{"src": BASE + "/assets/icon-512.png", "mimeType": "image/png", "sizes": ["512x512"], "theme": "light"}],
@@ -989,6 +1021,24 @@ Ionity Global (Pty) Ltd - Centurion, Gauteng, South Africa - {CONTACT} - +27 646
 Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved. Proudly South African.
 """
 (SITE / "llms-full.txt").write_text(llms_full, encoding="utf-8", newline="\n")
+versions_text = json.dumps(VERSIONS, indent=2, ensure_ascii=False) + "\n"
+(SITE / "versions.json").write_text(versions_text, encoding="utf-8", newline="\n")
+(SITE / ".well-known" / "ionity-versions.json").write_text(versions_text, encoding="utf-8", newline="\n")
+# Publish repo changelogs with the site so every domain row links to a real file.
+_cl_src = ROOT / "changelogs"
+_cl_dst = SITE / "changelogs"
+_cl_dst.mkdir(parents=True, exist_ok=True)
+if _cl_src.exists():
+    for _f in _cl_src.glob("*.md"):
+        (_cl_dst / _f.name).write_text(_f.read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+if (ROOT / "CHANGELOG.md").exists():
+    (_cl_dst / "CHANGELOG.md").write_text((ROOT / "CHANGELOG.md").read_text(encoding="utf-8"), encoding="utf-8", newline="\n")
+llms_versions = "## Versions & changelogs\n- Current platform version: " + APP_VERSION + " (build " + BUILD_DATE + "). Machine-readable registry: " + BASE + "/versions.json and " + BASE + "/api/versions; mirror " + BASE + "/.well-known/ionity-versions.json.\n- Domains/subdomains: " + "; ".join(d["host"] + " " + d["version"] for d in VERSIONS["domains"]) + ".\n- Per-domain changelogs: " + REPO + "/tree/main/changelogs and " + BASE + "/changelog.html; root changelog: " + REPO + "/blob/main/CHANGELOG.md.\n\n"
+llms_path = SITE / "llms-full.txt"
+llms_text = llms_path.read_text(encoding="utf-8")
+if "## Versions & changelogs" not in llms_text:
+    llms_text = llms_text.replace("## Contact\n", llms_versions + "## Contact\n", 1)
+    llms_path.write_text(llms_text, encoding="utf-8", newline="\n")
 
 # 10) Sitemap
 pages = ["", "download.html", "agent-manager.html", "pricing.html", "faq.html", "compare.html", "trust.html", "changelog.html", "cli.html", "neuro-technology.html", "local-memory.html", "vault.html", "mcp.html"]

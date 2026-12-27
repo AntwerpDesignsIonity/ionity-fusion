@@ -78,6 +78,11 @@ Fusion is built for governed, local-first, cross-system agentic development. Pro
 - https://ai.ionity.co.za/neuro-technology - Ionity-Neuro-Technology INT, ai.ionity folder system, roadmap.ionity & auto-added Ionity tooling
 - https://ai.ionity.co.za/llms-full.txt - this file
 
+## Versions & changelogs
+- Current platform version: 1.0.0 (build 2026-12-27). Machine-readable registry: https://ai.ionity.co.za/versions.json and https://ai.ionity.co.za/api/versions; mirror https://ai.ionity.co.za/.well-known/ionity-versions.json.
+- Domains/subdomains: ionity.co.za 2026.12; www.ionity.co.za 2026.12; ai.ionity.co.za 1.0.0; mcp.ionity.co.za 1.0.1; index.ionity.co.za 1.0.0; seo.ionity.co.za 1.0.0; scope.ionity.co.za 1.0.0; notify.ionity.co.za 1.0.0; sso.ionity.co.za 1.0.0; ionity.today 2026.12; ionity.digital 2026.12.
+- Per-domain changelogs: https://github.com/AntwerpDesignsIonity/ionity-fusion/tree/main/changelogs and https://ai.ionity.co.za/changelog; root changelog: https://github.com/AntwerpDesignsIonity/ionity-fusion/blob/main/CHANGELOG.md.
+
 ## Contact
 Ionity Global (Pty) Ltd - Centurion, Gauteng, South Africa - ai@ionity.today - +27 646 999 877 - https://www.ionity.co.za
 Licence: MIT core - License AED 900 - Policy 986 AED - All Rights Reserved. Proudly South African.

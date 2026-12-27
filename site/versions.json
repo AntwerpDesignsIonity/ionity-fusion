@@ -1,0 +1,202 @@
+{
+  "schema": "ionity.versions/1",
+  "updated": "2026-12-27",
+  "organization": "Ionity Global (Pty) Ltd",
+  "policy": "Policy 986 AED v8.0",
+  "licence": "Licence AED 900",
+  "contact": "ai@ionity.today",
+  "versioning_policy": "Semantic Versioning (MAJOR.MINOR.PATCH) for apps/services; calendar releases (YYYY.MM) for corporate web properties. This file is the single source of truth; each entry points to its changelog in CHANGELOG.md or changelogs/<host>.md.",
+  "app": {
+    "name": "Ionity Fusion",
+    "version": "1.0.0",
+    "build": "2026-12-27",
+    "channel": "stable",
+    "release": "https://github.com/AntwerpDesignsIonity/ionity-fusion/releases/tag/v1.0.0",
+    "changelog": "https://ai.ionity.co.za/changelog.html",
+    "repo_changelog": "CHANGELOG.md",
+    "api": "https://ai.ionity.co.za/api/versions",
+    "static": "https://ai.ionity.co.za/versions.json",
+    "update": {
+      "private_repo": "AntwerpDesignsIonity/ionity-fusion-private",
+      "public_mirror": "AntwerpDesignsIonity/ionity-fusion",
+      "check": "on launch and every 6 hours"
+    }
+  },
+  "components": {
+    "desktop": "1.0.0",
+    "cli": "1.0.0",
+    "sdk_python": "1.0.0",
+    "sdk_typescript": "1.0.0",
+    "vscode_extension": "1.0.0",
+    "chrome_extension": "1.0.0",
+    "worker": "1.0.0",
+    "int_engine": "INT/1",
+    "roadmap_mcp": "2.0.0",
+    "site": "2026.12",
+    "legal": "IF-LEGAL-2026.1",
+    "ai_terms": "IF-AI-TERMS-2026.1",
+    "vault": "ionity-vault/1",
+    "folder_memory": "ionity.ai/1.0",
+    "roadmap_schema": "ionity.roadmap/1",
+    "roadmap_remote_schema": "ionity.roadmap.remote/1"
+  },
+  "domains": [
+    {
+      "host": "ionity.co.za",
+      "role": "Corporate apex domain",
+      "version": "2026.12",
+      "status": "live",
+      "url": "https://ionity.co.za",
+      "changelog": "changelogs/ionity.co.za.md",
+      "version_source": "web release calendar"
+    },
+    {
+      "host": "www.ionity.co.za",
+      "role": "Corporate website, legal & contact",
+      "version": "2026.12",
+      "status": "live",
+      "url": "https://www.ionity.co.za",
+      "changelog": "changelogs/www.ionity.co.za.md",
+      "version_source": "web release calendar"
+    },
+    {
+      "host": "ai.ionity.co.za",
+      "role": "Ionity Fusion site, installer hub, INT API, roadmap memory & MCP",
+      "version": "1.0.0",
+      "build": "2026-12-27",
+      "status": "live",
+      "url": "https://ai.ionity.co.za",
+      "changelog": "changelogs/ai.ionity.co.za.md",
+      "version_source": "package.json, Cargo.toml, tauri.conf.json, cli/package.json"
+    },
+    {
+      "host": "mcp.ionity.co.za",
+      "role": "Ionity MCP Hub (PDFPilot, SEOPilot, Scope, Sky AIOS, NFT, TaxPilot, Scraper)",
+      "version": "1.0.1",
+      "status": "live",
+      "url": "https://mcp.ionity.co.za",
+      "manifest": "https://ai.ionity.co.za/server.json",
+      "changelog": "changelogs/mcp.ionity.co.za.md",
+      "version_source": "server.json manifest version 1.0.1"
+    },
+    {
+      "host": "index.ionity.co.za",
+      "role": "Ionity Index corpus, RAG and public knowledge",
+      "version": "1.0.0",
+      "status": "live",
+      "url": "https://index.ionity.co.za",
+      "changelog": "changelogs/index.ionity.co.za.md",
+      "version_source": "tracked repo baseline"
+    },
+    {
+      "host": "seo.ionity.co.za",
+      "role": "SEOPilot zero-mutation SEO/AEO audits",
+      "version": "1.0.0",
+      "status": "live",
+      "url": "https://seo.ionity.co.za",
+      "changelog": "changelogs/seo.ionity.co.za.md",
+      "version_source": "tracked repo baseline"
+    },
+    {
+      "host": "scope.ionity.co.za",
+      "role": "Scope forensic software analysis workbench",
+      "version": "1.0.0",
+      "status": "live",
+      "url": "https://scope.ionity.co.za",
+      "changelog": "changelogs/scope.ionity.co.za.md",
+      "version_source": "tracked repo baseline"
+    },
+    {
+      "host": "notify.ionity.co.za",
+      "role": "Ionity Notify Studio cloud portal",
+      "version": "1.0.0",
+      "status": "live",
+      "url": "https://notify.ionity.co.za",
+      "changelog": "changelogs/notify.ionity.co.za.md",
+      "version_source": "tracked repo baseline"
+    },
+    {
+      "host": "sso.ionity.co.za",
+      "role": "Ionity SSO portal",
+      "version": "1.0.0",
+      "status": "live",
+      "url": "https://sso.ionity.co.za",
+      "changelog": "changelogs/sso.ionity.co.za.md",
+      "version_source": "tracked repo baseline"
+    },
+    {
+      "host": "ionity.today",
+      "role": "Corporate identity and DPO email domain",
+      "version": "2026.12",
+      "status": "live",
+      "url": "https://ionity.today",
+      "changelog": "changelogs/ionity.today.md",
+      "version_source": "web release calendar"
+    },
+    {
+      "host": "ionity.digital",
+      "role": "Corporate identity domain",
+      "version": "2026.12",
+      "status": "live",
+      "url": "https://ionity.digital",
+      "changelog": "changelogs/ionity.digital.md",
+      "version_source": "web release calendar"
+    }
+  ],
+  "mcp_endpoints": [
+    {
+      "name": "INT + ai.ionity Roadmap",
+      "url": "https://ai.ionity.co.za/api/roadmap/mcp",
+      "version": "2.0.0",
+      "status": "live"
+    },
+    {
+      "name": "PDFPilot",
+      "url": "https://mcp.ionity.co.za/pdfpilot/mcp",
+      "version": "1.0.1",
+      "status": "live"
+    },
+    {
+      "name": "SEOPilot",
+      "url": "https://mcp.ionity.co.za/seo/mcp",
+      "version": "1.0.1",
+      "status": "live"
+    },
+    {
+      "name": "Scope",
+      "url": "https://scope.ionity.co.za/mcp",
+      "version": "1.0.0",
+      "status": "live (Bearer required)"
+    },
+    {
+      "name": "Sky AIOS",
+      "url": "https://mcp.ionity.co.za/sky/mcp",
+      "version": "1.0.1",
+      "status": "live"
+    },
+    {
+      "name": "IONITY NFT",
+      "url": "https://mcp.ionity.co.za/nft/mcp",
+      "version": "1.0.1",
+      "status": "live"
+    },
+    {
+      "name": "TaxPilot",
+      "url": "https://mcp.ionity.co.za/taxpilot/mcp",
+      "version": "1.0.1",
+      "status": "live (Bearer required)"
+    },
+    {
+      "name": "Scraper",
+      "url": "https://mcp.ionity.co.za/scraper/mcp",
+      "version": "1.0.1",
+      "status": "live"
+    },
+    {
+      "name": "Ionity Index",
+      "url": "https://index.ionity.co.za/mcp",
+      "version": "1.0.0",
+      "status": "live"
+    }
+  ]
+}

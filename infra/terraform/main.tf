@@ -1,59 +1,71 @@
-terraform {
-  required_version = ">= 1.6.0"
-  required_providers {
-    cloudflare = {
-      source  = "cloudflare/cloudflare"
-      version = "~> 4.40"
-    }
+# Ionity Fusion — Cloudflare free-tier infrastructure
+# Worker code + static assets are deployed by Wrangler (scripts/deploy-site.ps1);
+# Terraform manages/adopts the supporting Cloudflare resources and DNS/domain wiring.
+
+locals {
+  tags = merge(var.labels, { zone = var.zone_name })
+}
+
+# Adopt the existing roadmap KV namespace used by /api/roadmap/* and MCP.
+# The import block is supported by Terraform >= 1.5 and is safe to keep in source:
+# if the namespace is already in state Terraform skips the import.
+import {
+  to = cloudflare_workers_kv_namespace.roadmap
+  id = "${var.cloudflare_account_id}/${var.roadmap_kv_existing_id}"
+}
+
+resource "cloudflare_workers_kv_namespace" "roadmap" {
+  account_id = var.cloudflare_account_id
+  title      = "ionity-fusion-roadmap"
+
+  lifecycle {
+    prevent_destroy = true
   }
 }
 
-provider "cloudflare" {
-  api_token = var.cloudflare_api_token
-}
+resource "cloudflare_workers_kv_namespace" "cache" {
+  count = var.manage_supporting_free_tier ? 1 : 0
 
-# NOTE (free plan only):
-# The Worker + Static Assets for ai.ionity.co.za are deployed by scripts/deploy-site.ps1
-# (wrangler). Terraform here manages only free-tier supporting resources; run `terraform plan`
-# first and never apply paid resources. Firebase/Auth0/GCP resources are intentionally not
-# provisioned here because they require the owner's project credentials and terms acceptance.
-
-resource "cloudflare_workers_kv_namespace" "fusion_cache" {
   account_id = var.cloudflare_account_id
   title      = "ionity-fusion-cache"
 }
 
-resource "cloudflare_d1_database" "fusion_db" {
+resource "cloudflare_d1_database" "fusion" {
+  count = var.manage_supporting_free_tier ? 1 : 0
+
   account_id = var.cloudflare_account_id
   name       = "ionity-fusion-db"
 }
 
-resource "cloudflare_r2_bucket" "fusion_assets" {
+resource "cloudflare_r2_bucket" "assets" {
+  count = var.manage_supporting_free_tier ? 1 : 0
+
   account_id = var.cloudflare_account_id
   name       = "ionity-fusion-assets"
   location   = var.r2_location
 }
 
-# Custom domain route (the Worker must already exist — deploy with wrangler first).
-resource "cloudflare_workers_custom_domain" "fusion_ai" {
+# Workers Custom Domain: ai.ionity.co.za -> existing ionity-fusion-ai Worker.
+resource "cloudflare_workers_custom_domain" "ai" {
+  count = var.manage_worker_custom_domain ? 1 : 0
+
   zone_id     = var.cloudflare_zone_id
-  hostname    = var.site_hostname
+  hostname    = "ai.${var.zone_name}"
   service     = var.worker_name
-  environment = "production"
+  environment = var.worker_environment
 }
 
-output "kv_namespace_id" {
-  value = cloudflare_workers_kv_namespace.fusion_cache.id
-}
+# Opt-in DNS records for other Ionity subdomains (empty by default).
+# Add entries in terraform.tfvars after confirming the target origins.
+resource "cloudflare_record" "subdomains" {
+  for_each = var.dns_records
 
-output "d1_database_id" {
-  value = cloudflare_d1_database.fusion_db.id
-}
-
-output "r2_bucket_name" {
-  value = cloudflare_r2_bucket.fusion_assets.name
-}
-
-output "site_url" {
-  value = "https://${var.site_hostname}/"
+  zone_id         = var.cloudflare_zone_id
+  name            = each.key
+  type            = each.value.type
+  content         = each.value.content
+  proxied         = each.value.proxied
+  ttl             = each.value.proxied ? 1 : each.value.ttl
+  comment         = each.value.comment
+  allow_overwrite = true
 }

@@ -15,6 +15,10 @@
     "extensions/vscode/",
     "cloudflare/worker/worker.mjs",
     "server.json",
+    "versions.json",
+    "CHANGELOG.md",
+    "changelogs/",
+    "docs/VERSIONS.md",
     "README.md",
     "LICENSE"
   ],
@@ -33,6 +37,7 @@
     "test:roadmap": "node qa/roadmap-test.mjs",
     "test:vscode": "node qa/vscode-extension-test.mjs",
     "test:aeo": "node qa/aeo-test.mjs",
+    "test:versions": "node qa/versions-test.mjs",
     "build:pages": "python scripts/build_site_pages.py",
     "build:sbom": "node scripts/generate-sbom.mjs",
     "build:vsix": "node scripts/build-vscode-extension.mjs",

@@ -19,6 +19,8 @@ node cli/bin/fusion.mjs --help
 | `fusion roadmap [--workspace .] [--add "title"] [--push] [--recall]` | Creates/reads the **top-level** `roadmap.ionity` (never nested), adds items, pushes to server-side ai.ionity memory, or recalls/merges from it. `--push`/`--recall` use `https://ai.ionity.co.za` (override with `--api-base` or `IONITY_ROADMAP_API`). |
 | `fusion serve --port 8791` | Local API: `GET /health`, `POST /v1/plan` (alias `/v1/int/plan`), `GET /v1/roadmap?workspace=.`, `POST /v1/roadmap/push`, `POST /v1/roadmap/recall`, `POST /v1/run`, `POST /v1/run/stream` (NDJSON), `POST /v1/fim`, `WS /v1/ws`. |
 | `fusion verify --url https://ai.ionity.co.za/ --expect "Agentic Coding" --screenshot proof.png --json` | Launches headless Chromium/Edge, drives actions over the Chrome DevTools Protocol (click, fill, press, wait, waitFor, eval, screenshot), collects console/network errors, checks assertions and saves proof. |
+| `fusion versions [--json]` | Prints the Ionity platform/domain/subdomain version registry (`versions.json`) with component versions and changelog paths. |
+| `fusion changelog [domain]` | Reads the repo changelog: root `CHANGELOG.md`, or a domain's changelog such as `fusion changelog ai.ionity.co.za`. |
 
 ## Engine resolution
 

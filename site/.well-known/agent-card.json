@@ -101,7 +101,10 @@
     "mcpHub": "https://mcp.ionity.co.za/",
     "mcpRegistryManifest": "https://ai.ionity.co.za/server.json",
     "llmsFull": "https://ai.ionity.co.za/llms-full.txt",
-    "cliDocs": "https://ai.ionity.co.za/cli.html"
+    "cliDocs": "https://ai.ionity.co.za/cli.html",
+    "versions": "https://ai.ionity.co.za/versions.json",
+    "versionsApi": "https://ai.ionity.co.za/api/versions",
+    "changelog": "https://ai.ionity.co.za/changelog.html"
   },
   "contact": {
     "email": "ai@ionity.today",

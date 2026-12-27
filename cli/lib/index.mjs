@@ -5,3 +5,4 @@ export { createFusionServer, startServer } from "./server.mjs";
 export { verifyWithCdp, findBrowser } from "./cdp.mjs";
 export { fimComplete, resolveFimConfig, assertLocalEndpoint } from "./fim.mjs";
 export { addRoadmapItem, ensureRoadmap, FOLDER_BRAND, mergeRoadmapItems, pushRoadmap, ROADMAP_FILE, ROADMAP_SCHEMA, readRoadmap, recallRoadmap, roadmapPath, stableItemId, writeRoadmap } from "./roadmap.mjs";
+export { formatVersionRegistry, loadVersionRegistry, readChangelog } from "./versions.mjs";

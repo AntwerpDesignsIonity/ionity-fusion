@@ -8,6 +8,15 @@ Ionity Fusion is a branded desktop application built on the MIT-licensed OpenCod
 carries an append-only, hash-chained `.ionity.ai` memory, a hybrid semantic index and an encrypted
 memory vault; MCP connectors and skills extend what the agent can do.
 
+## Versions, changelogs, notifications, auto-update, Terraform & QoL (2026-12-27)
+
+- **Version registry:** [`versions.json`](versions.json) is the single source of truth for Ionity Fusion and every Ionity domain/subdomain (11 hosts), components/schemas and changelog paths. It is served at `https://ai.ionity.co.za/versions.json`, `/.well-known/ionity-versions.json` and `https://ai.ionity.co.za/api/versions`; every site page footer states `Platform v1.0.0 · build 2026-12-27`, and the changelog page lists all domains/subdomains. Human guide: [`docs/VERSIONS.md`](docs/VERSIONS.md); history: [`CHANGELOG.md`](CHANGELOG.md) and [`changelogs/`](changelogs/).
+- **Notifications & updates:** top-right title-bar bell (blue idle, green working, orange waiting for AI, red attention) with history/update panel and native Windows toasts; auto-update checks the private repo `AntwerpDesignsIonity/ionity-fusion-private` first (optional token saved in the bell), falls back to the public mirror, and launches approved GitHub release installers.
+- **Chat QoL:** transparent glass user bubble with pointer-follow glare; every AI reply shows a `Sources & context` block (local files open Canvas, online sources pre-fill the in-chat browser, no-source replies labelled); web tools become `[Wn]` citations; GFM tables render as scrollable sheets; in-chat browser, Canvas and Mindmap stay docked in Chat.
+- **Terraform:** real Cloudflare free-tier configuration in [`infra/terraform/`](infra/terraform/) (KV/D1/R2, Workers Custom Domain, opt-in DNS records, outputs, tfvars example, `.github/workflows/terraform.yml`). Worker code/assets remain Wrangler-deployed; Terraform never manages unknown DNS unless you add it.
+- **CLI/maintenance QoL:** `fusion versions [--json]`, `fusion changelog [domain]`, `npm run test:versions`, `.editorconfig`, and `qa/versions-test.mjs` guarding version/changelog/site/Worker/Terraform consistency.
+- **Tests:** `node qa/versions-test.mjs`, `node qa/aeo-test.mjs`, `node qa/roadmap-test.mjs`, `node qa/neumathway-test.mjs`, `node qa/cli-test.mjs`.
+
 ## Ionity-Neuro-Technology INT, ai.ionity roadmap.ionity & auto-added tooling (2026-12-27)
 
 - **Rebrand:** Neumathway is now **Ionity-Neuro-Technology INT** (short name **INT**), Ionity's own deterministic neuro-symbolic layer for the AEDi Framework and any AI system. Canonical API: `GET https://ai.ionity.co.za/api/neuro-technology/health` and `POST https://ai.ionity.co.za/api/neuro-technology/plan`; legacy `/api/neumathway/*` routes and `Neumathway/1` engine id remain as aliases. CLI: `fusion int "<intent>"` (alias `fusion plan`). Explainer: https://ai.ionity.co.za/neuro-technology · `docs/IONITY_NEURO_TECHNOLOGY.md`.
