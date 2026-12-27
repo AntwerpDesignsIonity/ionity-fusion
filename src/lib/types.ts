@@ -664,6 +664,21 @@ export interface SkillDetail {
   instructions: string;
 }
 
+export interface UpdateInfo {
+  current_version: string;
+  latest_version: string;
+  update_available: boolean;
+  repo: string;
+  source: "private" | "public" | string;
+  release_url: string;
+  notes: string;
+  published_at: string;
+  asset_name: string | null;
+  asset_url: string | null;
+  asset_size: number | null;
+  token_configured: boolean;
+}
+
 export interface LegalDocMeta {
   id: string;
   title: string;

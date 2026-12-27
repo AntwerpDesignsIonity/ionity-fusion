@@ -53,6 +53,7 @@ import {
 import { api } from "../lib/api";
 import type { Bootstrap, ChatMessage, ChatProject, ChatSession, ChatStreamEvent, ChatTask, Citation, Dashboard, TaskRunResult, ToolActivity, TreeEntry, WorkspaceSymbol } from "../lib/types";
 import { basename, cls, formatTime, relativeTime, truncate, workspaceLabel } from "../lib/format";
+import { clearPointerGlare, trackPointerGlare } from "../lib/pointer";
 import { aediSightOcr, isImagePath } from "../lib/ocr";
 import { ChatCanvas, type CanvasFileTarget } from "./ChatCanvas";
 import { ArtifactPanel } from "./ArtifactPanel";
@@ -86,6 +87,20 @@ function attachmentRefs(paths: string[]): string[] {
 // "still working" state for the real request only (and old unanswered messages from a previous app
 // session are not mistaken for live work).
 const inflightChats = new Map<string, number>();
+
+/** Publish AI state to the top-right NotificationCenter (icon colour + history + Windows toast). */
+function emitAiStatus(detail: {
+  status?: "idle" | "working" | "waiting" | "attention";
+  label?: string;
+  title?: string;
+  detail?: string;
+  addNotice?: boolean;
+  notify?: boolean;
+  kind?: "ai" | "system" | "update" | "error" | "message";
+}) {
+  if (typeof window === "undefined") return;
+  window.dispatchEvent(new CustomEvent("fusion:ai-status", { detail }));
+}
 
 function formatTaskDue(iso: string | null): { text: string; overdue: boolean } {
   if (!iso) return { text: "No due time", overdue: false };
@@ -844,6 +859,11 @@ export function Chat({
     setDeniedPath(null);
     setPendingMode(modeNow);
     setMessage("");
+    emitAiStatus({
+      status: "waiting",
+      label: "Waiting for AI response",
+      detail: `Waiting for ${modeNow === "agent" ? "Agent" : modeNow === "aedi" ? "AEDi" : "Main AI"} to answer: “${truncate(text.replace(/\s+/g, " "), 90)}”`,
+    });
     lastTurnRef.current = { text, mode: modeNow };
     const outgoingAttachments = [...attachments];
     setAttachments([]);
@@ -855,6 +875,7 @@ export function Chat({
       updated_at: new Date().toISOString(),
       messages: [...c.messages, { id: `local-${Date.now()}`, role: "user", content: text, created_at: new Date().toISOString(), citations: [], mode: modeNow, tools: [], attachments: outgoingAttachments }],
     } : c));
+    let statusTerminal = false;
     try {
       // AEDi Sight: optional, off by default. When enabled, small on-device OCR reads attached
       // images locally and passes the text to the AI as supporting evidence. Nothing is uploaded.
@@ -889,11 +910,44 @@ export function Chat({
       if (denied?.requested_path) {
         setDeniedPath(denied.requested_path);
         toast("info", `Agent asked for an external folder: ${denied.requested_path}. Grant read access below to retry.`);
+        emitAiStatus({
+          status: "attention",
+          label: "Needs attention — permission required",
+          title: "Permission needed",
+          detail: `Agent asked for ${denied.requested_path}. Open Fusion to grant read access and retry.`,
+          addNotice: true,
+          notify: true,
+          kind: "system",
+        });
       }
+      const reply = [...(result.session.messages ?? [])].reverse().find((m) => m.role === "assistant");
+      const replyText = truncate((reply?.content || "Reply ready").replace(/\s+/g, " "), 130);
+      const sourceCount = (result.citations ?? []).length;
+      statusTerminal = true;
+      emitAiStatus({
+        status: denied?.requested_path ? "attention" : "idle",
+        label: denied?.requested_path ? "Waiting for your permission" : "Idle",
+        title: denied?.requested_path ? "AEDi replied — permission needed" : "AEDi replied",
+        detail: `${replyText} · ${sourceCount} source${sourceCount === 1 ? "" : "s"} · ${result.engine}`,
+        addNotice: true,
+        notify: true,
+        kind: "message",
+      });
       await onRefresh();
     } catch (err) {
+      statusTerminal = true;
+      const message = err instanceof Error ? err.message : String(err);
       setAttachments(outgoingAttachments);
-      setError(err instanceof Error ? err.message : String(err));
+      setError(message);
+      emitAiStatus({
+        status: "attention",
+        label: "Needs attention — request failed",
+        title: "AI request failed",
+        detail: truncate(message, 200),
+        addNotice: true,
+        notify: true,
+        kind: "error",
+      });
       try {
         const fresh = sortChats(await api.listChats());
         setChats(fresh);
@@ -901,6 +955,7 @@ export function Chat({
         /* keep optimistic state if reload fails */
       }
     } finally {
+      if (!statusTerminal) emitAiStatus({ status: "idle", label: "Idle" });
       inflightChats.delete(activeId);
       window.dispatchEvent(new CustomEvent("fusion-chat-settled", { detail: activeId }));
       setSending(false);
@@ -965,13 +1020,16 @@ export function Chat({
       if (active?.id && p.session_id !== active.id) return;
       if (p.kind === "status" && p.text) {
         setStreamStatus(p.text);
+        emitAiStatus({ status: "working", label: "AEDi is working", detail: p.text });
       } else if (p.kind === "text" && p.text) {
         setStreamText((prev) => (prev ? `${prev}\n\n${p.text}` : p.text!));
+        emitAiStatus({ status: "working", label: "AEDi is writing the reply", detail: truncate(p.text.replace(/\s+/g, " "), 90) });
       } else if (p.kind === "tool" && p.tool) {
         setStreamTools((prev) => {
           const idx = prev.findIndex((t) => t.id === p.tool!.id);
           return idx === -1 ? [...prev, p.tool!] : prev.map((t, i) => (i === idx ? p.tool! : t));
         });
+        emitAiStatus({ status: "working", label: "AEDi is using tools", detail: `${p.tool.tool || "tool"}: ${truncate((p.tool.summary || p.tool.title || "working").replace(/\s+/g, " "), 90)}` });
       } else if (p.kind === "done" || p.kind === "cancelled" || p.kind === "error") {
         setStreamStatus("");
       }
@@ -1210,24 +1268,72 @@ export function Chat({
     return null;
   };
 
+  const openSourceUrl = (url: string) => {
+    void api.openExternal(url).catch(() => {});
+  };
+
   const renderCitations = (citations: Citation[]) => {
-    if (!citations.length) return null;
+    if (!citations.length) {
+      return (
+        <div className="sources-block sources-empty">
+          <div className="sources-head">
+            <span><Sparkles size={12} /> Sources &amp; context</span>
+            <small>No external sources were retrieved for this reply — treat it as model reasoning and verify critical facts.</small>
+          </div>
+        </div>
+      );
+    }
     return (
-      <div className="citations">
-        {citations.map((c, idx) => {
-          const localPath = citationLocalPath(c);
-          const label = `${c.title}${c.path && c.path !== ".ionity.ai" ? ` · ${c.path}` : ""}`;
-          const tip = `${c.title}${c.path ? ` · ${c.path}` : ""} · score ${c.score.toFixed(2)}${localPath ? "\nClick to open in Canvas" : ""}`;
-          return localPath ? (
-            <button type="button" className="citation clickable" key={`${c.label}-${idx}`} title={tip} onClick={() => openCanvasFile(localPath, c.path ?? c.title)}>
-              <b>{c.label}</b><span>{label}</span>
-            </button>
-          ) : (
-            <span className="citation" key={`${c.label}-${idx}`} title={tip}>
-              <b>{c.label}</b><span>{label}</span>
-            </span>
-          );
-        })}
+      <div className="sources-block">
+        <div className="sources-head">
+          <span><Sparkles size={12} /> Sources &amp; context</span>
+          <small>{citations.length} reference{citations.length === 1 ? "" : "s"} · local files open in Canvas, online sources open in the browser</small>
+        </div>
+        <div className="sources-grid">
+          {citations.map((c, idx) => {
+            const rawPath = c.path ?? "";
+            const isWeb = /^https?:\/\//i.test(rawPath);
+            const localPath = citationLocalPath(c);
+            const kindLabel = isWeb || c.kind === "web"
+              ? "Online source"
+              : c.kind === "index"
+                ? "Ionity Index"
+                : c.kind === "file" || c.kind === "doc"
+                  ? "Local file"
+                  : c.kind === "note"
+                    ? "Folder memory"
+                    : c.kind === "memory"
+                      ? "Saved memory"
+                      : c.kind === "ocr"
+                        ? "Local OCR"
+                        : "Source";
+            const title = c.title || rawPath || kindLabel;
+            const relevance = c.score > 0 && c.score < 0.999 ? ` · relevance ${Math.round(c.score * 100)}%` : "";
+            const detail = isWeb ? rawPath : rawPath ? `${rawPath}${relevance}` : `Retrieved context${relevance}`;
+            const tip = `${c.label} ${title}${rawPath ? ` · ${rawPath}` : ""}${relevance}${isWeb ? "\nOpens the online source" : localPath ? "\nOpens in Canvas" : ""}`;
+            const icon = isWeb || c.kind === "web" ? <Globe size={12} /> : c.kind === "file" || c.kind === "doc" ? <FileText size={12} /> : c.kind === "index" ? <Sparkles size={12} /> : <Database size={12} />;
+            const content = (
+              <>
+                <span className="source-kind">{icon} {kindLabel} <b>{c.label}</b></span>
+                <span className="source-title">{title}</span>
+                <span className="source-detail">{detail}</span>
+              </>
+            );
+            return localPath ? (
+              <button type="button" className="source-card kind-local" key={`${c.label}-${idx}`} title={tip} onClick={() => openCanvasFile(localPath, c.path ?? c.title)}>
+                {content}
+              </button>
+            ) : isWeb ? (
+              <button type="button" className="source-card kind-web" key={`${c.label}-${idx}`} title={tip} onClick={() => openSourceUrl(rawPath)}>
+                {content}
+              </button>
+            ) : (
+              <div className="source-card" key={`${c.label}-${idx}`} title={tip}>
+                {content}
+              </div>
+            );
+          })}
+        </div>
       </div>
     );
   };
@@ -1237,7 +1343,9 @@ export function Chat({
       return (
         <div key={msg.id} className="cm-row user">
           <div className="cm-user-wrap">
-            <div className="cm-user-bubble">{msg.content}</div>
+            <div className="cm-user-bubble" onPointerMove={trackPointerGlare} onPointerLeave={clearPointerGlare}>
+              <span className="cm-user-text">{msg.content}</span>
+            </div>
             {msg.attachments?.length ? (
               <div className="cm-attach-row">
                 {msg.attachments.map((path, idx) => {
@@ -1274,7 +1382,20 @@ export function Chat({
             <Markdown content={msg.content} />
           </div>
           <ToolStrip tools={msg.tools ?? []} onOpenFile={openCanvasFile} />
-          {renderCitations(msg.citations ?? [])}
+          {(() => {
+            const base = msg.citations ?? [];
+            const seen = new Set(base.map((c) => c.path ?? ""));
+            const webExtras: Citation[] = [];
+            (msg.tools ?? []).forEach((t) => {
+              const url = (t.summary || "").trim();
+              if (t.kind === "web" && /^https?:\/\//i.test(url) && !seen.has(url)) {
+                seen.add(url);
+                const host = url.split("://")[1]?.split("/")[0] || "online source";
+                webExtras.push({ label: `[W${webExtras.length + 1}]`, title: `Online: ${host}`, path: url, kind: "web", score: 1, memory_id: null });
+              }
+            });
+            return renderCitations([...base, ...webExtras]);
+          })()}
           <div className="feedback-row">
             <button
               type="button"

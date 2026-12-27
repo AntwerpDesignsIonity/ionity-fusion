@@ -10,6 +10,7 @@ import { SetupAssistant } from "./components/SetupAssistant";
 import { GuidedTour } from "./components/GuidedTour";
 import { FloatingAssistant } from "./components/FloatingAssistant";
 import { HelpTips } from "./components/HelpTips";
+import { NotificationCenter } from "./components/NotificationCenter";
 import { CommandPalette } from "./components/CommandPalette";
 import { useQuietUi } from "./lib/quiet";
 import { Sidebar, TitleBar } from "./components/Chrome";
@@ -637,6 +638,7 @@ export default function App() {
         onPalette={() => setPaletteOpen(true)}
         isDark={document.documentElement.dataset.theme === "dark"}
         onToggleTheme={() => void toggleTheme()}
+        notifications={<NotificationCenter appVersion={bootstrap.app_version} />}
       />
       <div className="shell">
         {!sidebarOpen ? (

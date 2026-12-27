@@ -5,6 +5,7 @@ mod browser_agent;
 mod chat_report;
 mod cloud;
 mod crypto;
+mod desktop;
 mod device_key;
 mod dropzone;
 mod envscan;
@@ -2589,7 +2590,7 @@ async fn send_chat(
     prompt.push_str(&format!(
         "\n\nLOCAL ACCESS SCOPE:\n- Folder: {workspace_label}\n- Permission mode: {permission_mode}\n- Extra granted drives/folders ({grant_mode}): {grant_lines}\n- Download/chat folder: {cache_line}\n- Connected databases for AI use: {db_line}\n- CLI access: in Agent/AEDi tool runs (and delegated workloads) you may run shell/CLI commands such as git, build, test, package and process inspection (tasklist / ps / Get-Process). Never print or log secret values.\n- Process & drive reading: inspect local processes and read granted drives/folders; if a path is outside your grants, ask the user for a path grant instead of assuming access.\n- Active shell/CLI environment variables (cloud CLIs, tokens, keys) are inherited by your commands; use connected databases through their IONITY_DB_* env vars (e.g. psql \"$IONITY_DB_<NAME>_URL\").\n- Use local file tools and the CLI as needed, and always name exact file paths (with line numbers for reads) so Fusion can link them in the Canvas.\n"
     ));
-    prompt.push_str("\nFinish with your reply to the user.");
+    prompt.push_str("\nREFERENCES & EVIDENCE (mandatory):\n- Answer with real substance and context, not a bare answer. Cite the source labels that appear in FUSION CONTEXT (for example [1], [F1], [N], [I]) next to the claims they support.\n- When you use the web, a connector or information beyond the retrieved context, include an ONLINE source URL you actually opened/fetched; never invent URLs, titles or file paths. If you could not verify something online or locally, say so plainly.\n- End every reply with a short `References` section below the answer listing the local files/paths, folder memory, Ionity Index entries or online links you used, with one short line of context for each. If nothing was retrieved, state what the answer is based on.\n- Format tables as GitHub-flavoured Markdown tables so they render as sheets inside the chat; code blocks stay fenced so they can open in the in-chat Canvas.\n\nFinish with your reply to the user.");
 
     // Auto-create a lightweight restore checkpoint before tool-using Agent/AEDi/Prep/Work/Horse turns.
     if tool_use_mode && active_ws.is_some() {
@@ -2702,6 +2703,29 @@ async fn send_chat(
                 file_idx += 1;
                 let title = Path::new(rel).file_name().and_then(|n| n.to_str()).unwrap_or(rel.as_str()).to_string();
                 tool_citations.push(Citation { label: format!("[F{file_idx}]"), title, path: Some(rel.clone()), kind: "file".into(), score: 1.0, memory_id: None });
+            }
+        }
+    }
+    let mut web_idx = 0usize;
+    for tool in &tools {
+        if tool.kind == "web" {
+            let candidate = tool.summary.trim().to_string();
+            if (candidate.starts_with("http://") || candidate.starts_with("https://")) && seen_paths.insert(candidate.clone()) {
+                web_idx += 1;
+                let host = candidate
+                    .split("://")
+                    .nth(1)
+                    .and_then(|rest| rest.split('/').next())
+                    .unwrap_or("online source")
+                    .to_string();
+                tool_citations.push(Citation {
+                    label: format!("[W{web_idx}]"),
+                    title: format!("Online: {host}"),
+                    path: Some(candidate),
+                    kind: "web".into(),
+                    score: 1.0,
+                    memory_id: None,
+                });
             }
         }
     }
@@ -3798,6 +3822,11 @@ pub fn run() {
             get_engine_info,
             sync_opencode_config,
             open_external_url,
+            desktop::notify_desktop,
+            desktop::set_update_token,
+            desktop::check_for_updates,
+            desktop::download_update,
+            desktop::install_update,
             get_legal_documents,
             read_legal_document,
             get_dashboard,

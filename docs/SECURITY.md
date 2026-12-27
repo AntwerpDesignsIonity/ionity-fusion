@@ -134,6 +134,13 @@ Settings → Vault & privacy → **No-network mode** (default OFF, `settings.no_
 - The accepted terms cover AI accuracy limits (outputs can be wrong, not professional advice), user responsibility and indemnity, limitation of liability, local/shared data, Fusion caches, relation graphs and browser cookies/session data; POPIA and GDPR/PDPR rights and the DPO contact `ai@ionity.today`. Third-party AI providers, MCP servers and websites remain governed by their own terms.
 - The personalised "Ask AEDi about Ionity Fusion" suggestion sends only local setup facts the app already holds and the user has consented to use (profile name, hostname/OS/locale/timezone, workspace counts, memory/chunk/chat counts, connector counts, provider route, no-network and location-consent flags, cookie-enabled boolean). Users can inspect and erase memories/data in Workspace → Memory & RAG and Vault & privacy.
 
+## Notifications, AI status and self-update
+
+- **Top-right status bell:** blue = idle, green = working, orange = waiting for the AI response, red = needs attention (error or external-folder permission needed). The panel keeps recent AI notices and system/update messages. Chat publishes state to the bell via the local `fusion:ai-status` window event; nothing is sent to Ionity.
+- **Windows toasts:** `notify_desktop` shows a native Windows toast (best-effort, via PowerShell WinRT); Chat toasts when a request is still waiting after ~3.5s while Fusion is in the background and when a reply/error arrives while the window is unfocused.
+- **Auto-update:** `check_for_updates` runs on unlock and every 6 hours. It checks the private repo first (`IONITY_UPDATE_REPO`, default `AntwerpDesignsIonity/ionity-fusion-private`) with a GitHub read token from `IONITY_UPDATE_TOKEN`, `GITHUB_TOKEN`, `GH_TOKEN` or `<app-data>/update-token.txt` (the bell panel can save this token locally), then falls back to the public mirror `AntwerpDesignsIonity/ionity-fusion`. `download_update` accepts only GitHub release URLs and saves into `<app-data>/updates/`; `install_update` only launches an `.exe` from that folder. No token is logged or sent anywhere except GitHub. Release binaries remain unsigned; verify SHA-256 checksums.
+- **Sources & context:** assistant replies now include a source block below the answer (local files open in Canvas, online links pre-fill the in-chat browser); web tools used in a turn are added as `[Wn]` online citations. GFM tables are wrapped as scrollable sheets inside the chat bubble. Chat guidance requires a References section and forbids inventing URLs, titles or paths.
+
 ## Threat model notes / residual risks
 
 - A malicious local process or user with your Windows account can read the decrypted vault while it

@@ -74,13 +74,16 @@ export function BrowserPage({
   onBack,
   onOpenConnections,
   onAsk,
+  initialUrl,
 }: {
   onBack: () => void;
   onOpenConnections: () => void;
   onAsk?: (prompt: string) => void;
+  /** Pre-fill the address bar when a chat source link is clicked. */
+  initialUrl?: string;
 }) {
   const toast = useToast();
-  const [url, setUrl] = useState("https://www.canva.com/");
+  const [url, setUrl] = useState(initialUrl || "https://www.canva.com/");
   const [agentUrl, setAgentUrl] = useState("https://ai.ionity.co.za");
   const [agentActions, setAgentActions] = useState<BrowserAction[]>([]);
   const [agentBusy, setAgentBusy] = useState(false);
@@ -109,6 +112,14 @@ export function BrowserPage({
   }, []);
 
   useEffect(() => { void loadMcp(); }, [loadMcp]);
+
+  // When a chat source link targets a URL, keep the in-chat browser pointed at it.
+  useEffect(() => {
+    if (initialUrl && initialUrl.trim()) {
+      setUrl(initialUrl.trim());
+      setError("");
+    }
+  }, [initialUrl]);
 
   const open = async (target: string, name: string) => {
     const trimmed = target.trim();

@@ -99,7 +99,9 @@ export function parentName(path: string): string {
 
 export function renderMarkdown(markdown: string): string {
   try {
-    const html = marked.parse(markdown, { async: false, gfm: true, breaks: true }) as string;
+    const raw = marked.parse(markdown, { async: false, gfm: true, breaks: true }) as string;
+    // Wrap GFM tables so wide sheets scroll cleanly inside chat replies instead of breaking layout.
+    const html = raw.replace(/<table>/g, '<div class="md-table-wrap"><table>').replace(/<\/table>/g, "</table></div>");
     return DOMPurify.sanitize(html, {
       USE_PROFILES: { html: true },
       FORBID_TAGS: ["style", "script", "iframe", "form", "input", "button", "textarea", "select", "object", "embed"],

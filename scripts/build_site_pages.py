@@ -222,8 +222,8 @@ def faq_ld(items):
 # 1) Download page — all binaries, hashes, signing status, install command
 # ---------------------------------------------------------------------------
 WINDOWS = [
-    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.1 MB", "2026-12-27", "b7375375ca882ed150d87212eb2b56b72beb286147595b7464400ebe14ca3b63", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
-    ("Windows Portable (x64)", "IonityFusion.exe", "22.9 MB", "2026-12-27", "c4fafd645dd0b3f3f071e2884e443d09e044319282198a8cefe1b897974a8ad3", "No installation · run from any folder", "Unsigned"),
+    ("Windows Installer (x64)", "Ionity.Fusion_1.0.0_x64-setup.exe", "112.1 MB", "2026-12-27", "a827f60af209014fd80d050326d2008c2c2dddde26cd7a49dc42b2da3fd45327", "NSIS per-user install · Start Menu shortcuts · bundled OpenCode engine", "Unsigned"),
+    ("Windows Portable (x64)", "IonityFusion.exe", "22.9 MB", "2026-12-27", "615c45f557fad5a8f04c65884dfa67556c6e747d1dd6fe4a53c098ceb3629c56", "No installation · run from any folder", "Unsigned"),
 ]
 LINUX = [
     ("Linux AppImage (x64)", "Ionity.Fusion_1.0.0_amd64.AppImage", "193.6 MB", "2026-12-21", "3a3af53219a40f87dcf2f99e7ca052e51857b8340c2f116b0771d745d269b5e4", "Ubuntu 22.04 build · previous release", "Checksums published"),
@@ -942,7 +942,7 @@ Canonical site: {BASE}/  |  Governing law/region: South Africa (POPIA) + GDPR po
 - Governance PDFs: Fusion Governance Statement v1.0 ({BASE}/assets/Fusion-Governance-Statement-v1.0.pdf) and Vault & Folder-Memory Crypto Specification v1.0 ({BASE}/assets/Fusion-Vault-Crypto-Spec-v1.0.pdf; source docs/VAULT_CRYPTO_SPEC.md).
 
 ## Platforms & downloads
-- Windows x64: installer (Ionity.Fusion_1.0.0_x64-setup.exe, 112.1 MB) and portable (IonityFusion.exe, 22.9 MB), v1.0.0, 2026-12-27, unsigned (SmartScreen may warn), SHA-256 published.
+- Windows x64: installer (Ionity.Fusion_1.0.0_x64-setup.exe, 112.1 MB) and portable (IonityFusion.exe, 22.9 MB), v1.0.0, 2026-12-27, unsigned (SmartScreen may warn), SHA-256 published; private GitHub mirror release carries the same assets for in-app auto-update.
 - Linux x64: AppImage, .deb, portable tar.gz, binary; v1.0.0, 2026-12-21 previous build; SHA-256 published.
 - iOS / Android: installable PWA from {BASE}/.
 - macOS universal: NOT yet published (request via {CONTACT}); no binary or hash is claimed.

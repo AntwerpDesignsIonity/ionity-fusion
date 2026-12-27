@@ -66,6 +66,7 @@ import type {
   TreeEntry,
   WorkspaceSummary,
   EngineInfo,
+  UpdateInfo,
 } from "./types";
 
 async function call<T>(command: string, args?: Record<string, unknown>): Promise<T> {
@@ -132,6 +133,11 @@ export const api = {
   getEngineInfo: () => call<EngineInfo>("get_engine_info"),
   syncOpencodeConfig: () => call<string>("sync_opencode_config"),
   openExternal: (url: string) => call<void>("open_external_url", { url }),
+  notifyDesktop: (title: string, body: string) => call<void>("notify_desktop", { title, body }),
+  setUpdateToken: (token: string) => call<void>("set_update_token", { token }),
+  checkForUpdates: (force?: boolean) => call<UpdateInfo>("check_for_updates", { force: force ?? false }),
+  downloadUpdate: (assetUrl: string, assetName: string) => call<string>("download_update", { assetUrl, assetName }),
+  installUpdate: (path: string) => call<string>("install_update", { path }),
 
   getLegalDocuments: () => call<LegalDocMeta[]>("get_legal_documents"),
   readLegalDocument: (id: string) => call<LegalDocContent>("read_legal_document", { id }),

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type ReactElement } from "react";
+import { useEffect, useMemo, useState, type ReactElement, type ReactNode } from "react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { FolderOpen, FileText, Gauge, LogOut, Minus, Moon, PanelLeftClose, Rocket, ShieldAlert, Square, Sun, Crosshair, X } from "lucide-react";
 import { api } from "../lib/api";
@@ -28,6 +28,7 @@ export function TitleBar({
   onPalette,
   isDark,
   onToggleTheme,
+  notifications,
 }: {
   context: string;
   onSettings?: () => void;
@@ -35,6 +36,7 @@ export function TitleBar({
   onPalette?: () => void;
   isDark?: boolean;
   onToggleTheme?: () => void;
+  notifications?: ReactNode;
 }) {
   const [maximized, setMaximized] = useState(false);
 
@@ -77,6 +79,7 @@ export function TitleBar({
         </button>
       ) : null}
       <div className="titlebar-controls">
+        {notifications}
         {onToggleTheme ? (
           <button type="button" className="win-btn" onClick={onToggleTheme} aria-label="Toggle theme" title={isDark ? "Switch to light theme" : "Switch to dark theme"}>
             {isDark ? <Sun size={16} /> : <Moon size={16} />}
