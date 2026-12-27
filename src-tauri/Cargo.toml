@@ -41,7 +41,7 @@ sys-locale = "0.3"
 iana-time-zone = "0.1"
 zeroize = "1"
 portable-pty = "0.8"
-zip = { version = "0.6", default-features = false, features = ["deflate"] }
+zip = { version = "9.0", default-features = false, features = ["deflate"] }
 flate2 = "1.0"
 tar = "0.4"
 
